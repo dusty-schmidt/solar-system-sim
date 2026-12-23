@@ -1,6 +1,8 @@
 // Detects touching pairs and applies the configured collision model (../collisions.js).
 import { collisionModels } from '../collisions.js';
 import { EARTH } from '../params.js';
+import { TRACKED } from '../materials.js';
+import { recordBounce, recordMerge } from './history.js';
 
 // Swept test: closest approach along the straight chord of this step (prevents tunnelling).
 function detect(s) {
@@ -29,12 +31,15 @@ function merge(s, a, b, dead) {
   if (s.isBig(i, j)) s.event(`Big impact: #${s.id[j]} merged into #${s.id[i]}, now ${+(M / EARTH).toPrecision(2)} Earth masses`);
   for (const k of ['x', 'y', 'z', 'vx', 'vy', 'vz']) s[k][i] = wi * s[k][i] + wj * s[k][j];
   s.record({ t: s.t, kind: 'merge', into: s.id[i], from: s.id[j], mass: M });
+  recordMerge(s, i, j);
+  for (const k of TRACKED) s[k][i] += s[k][j];
   s.m[i] = M; s.ice[i] += s.ice[j]; s.gas[i] += s.gas[j]; dead.add(j); s.mergers++;
 }
 
 // Momentum-conserving bounce: the normal relative velocity is reversed and damped.
 function hitAndRun(s, i, j, o) {
   s.state.collisions.hitRuns++;
+  recordBounce(s, i, j);
   s.record({ t: s.t, kind: 'hitrun', into: s.id[i], from: s.id[j] });
   if (s.isBig(i, j)) s.event(`Big impact: #${s.id[i]} and #${s.id[j]} grazed and flew apart`);
   if (!o.normal) return; // already passed each other within this step

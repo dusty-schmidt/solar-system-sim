@@ -1,5 +1,6 @@
 import { Sim } from './core/sim.js';
-let sim = null, playing = false, speed = 5, lastPost = 0, lastDiag = 0, diag = null, follow = null;
+import { biography } from './core/biography.js';
+let sim = null, playing = false, speed = 5, lastPost = 0, lastDiag = 0, lastDetail = 0, diag = null, follow = null;
 
 function post(force) {
   const now = performance.now();
@@ -8,10 +9,8 @@ function post(force) {
   if (force || !diag || now - lastDiag > 1000) { diag = sim.diagnostics(); lastDiag = now; }
   const n = sim.n, pos = new Float32Array(3 * n), m = new Float64Array(sim.m), id = new Uint32Array(sim.id), ice = new Float64Array(sim.ice), gas = new Float64Array(sim.gas);
   for (let i = 0; i < n; i++) { pos[3 * i] = sim.x[i]; pos[3 * i + 1] = sim.y[i]; pos[3 * i + 2] = sim.z[i]; }
-  let sel = null;
-  const k = follow === null ? -1 : sim.id.indexOf(follow);
-  if (k >= 0) sel = { id: follow, m: sim.m[k], ice: sim.ice[k], gas: sim.gas[k], ...sim.elements(k) };
-  postMessage({ type: 'frame', t: sim.t, pos, m, id, sel, diag: { ...diag, t: sim.t, n }, ice, gas, cfg: sim.cfg, events: sim.events.slice(-12), playing }, [pos.buffer, m.buffer, id.buffer, ice.buffer, gas.buffer]);
+  postMessage({ type: 'frame', t: sim.t, pos, m, id, diag: { ...diag, t: sim.t, n }, ice, gas, cfg: sim.cfg, events: sim.events.slice(-12), playing }, [pos.buffer, m.buffer, id.buffer, ice.buffer, gas.buffer]);
+  if (follow !== null && (force || now - lastDetail > 1000)) { lastDetail = now; postMessage({ type: 'detail', detail: biography(sim, follow) }); }
 }
 function fail(e) { playing = false; postMessage({ type: 'error', message: e.message }); }
 // speed = simulated years per wall second (upper bound; limited by CPU).

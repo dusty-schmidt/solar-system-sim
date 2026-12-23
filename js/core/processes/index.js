@@ -8,8 +8,9 @@ import drag from './drag.js';
 import collisions from './collisions.js';
 import star from './star.js';
 import gas from './gas.js';
+import history from './history.js';
 
-export const PROCESSES = [collisions, star, drag, gas];
+export const PROCESSES = [collisions, star, drag, gas, history];
 export function registerProcess(p) {
   if (!p.name || !['drift', 'post'].includes(p.phase) || typeof p.step !== 'function') throw new Error('Invalid process module');
   if (PROCESSES.some(q => q.name === p.name)) throw new Error(`Duplicate process: ${p.name}`);

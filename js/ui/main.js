@@ -1,5 +1,6 @@
 import { Canvas2DRenderer } from './renderer.js';
 import { SCHEMA, PRESETS, EARTH, forStar, isBoosted, makeConfig } from '../core/params.js';
+import { DetailWindow } from './detail.js';
 import { saveCheckpoint, loadCheckpoint } from './store.js';
 const $ = id => document.getElementById(id);
 const worker = new Worker(new URL('../worker.js', import.meta.url), { type: 'module' });
@@ -21,12 +22,15 @@ $('diskMass').oninput = () => { $('preset').value = 'custom'; };
 showConfig(makeConfig());
 const status = s => { $('status').textContent = s; };
 const send = m => worker.postMessage(m);
+function select(id) { view.selected = id; if (id === null) detail.hide(); send({ type: 'select', id }); render(); }
+const detail = new DetailWindow($('detail'), { onClose: () => select(null), onSelect: select });
 function setPlaying(v) { playing = v; send({ type: 'play', value: v }); $('play').textContent = v ? 'Pause' : 'Play'; }
 const checkpoint = () => { if (ready) send({ type: 'snapshot', reason: 'checkpoint' }); };
 
 worker.onerror = e => status('Worker error: ' + e.message);
 worker.onmessage = async ({ data: d }) => {
   if (d.type === 'frame') { frame = d; ready = true; render(); }
+  else if (d.type === 'detail') { if (d.detail.id === view.selected) detail.show(d.detail); }
   else if (d.type === 'loaded') { showConfig(d.cfg); status(`Loaded run at ${d.t.toFixed(1)} yr`); }
   else if (d.type === 'error') { setPlaying(false); status('Error: ' + d.message); }
   else if (d.reason === 'export') {
@@ -47,9 +51,6 @@ function render() {
   $('boost').textContent = `BOOSTED RUN: ${earths(frame.cfg.diskMass)} Earth masses of solids (default ${earths(param('diskMass').default)})`;
   const d = frame.diag;
   $('diag').textContent = `t        ${d.t.toFixed(1)} yr\nbodies   ${d.n}\nmergers  ${d.mergers}\nbounces  ${d.hitRuns}\ngiants   ${d.giants}\nlargest  ${d.largestEarth.toPrecision(3)} Earth\ngas left ${Math.round(d.gasLeft / EARTH)} Earth masses\nstar     ${d.starMass.toPrecision(3)} x Sun\nto star  ${d.accreted}\n|dE/E0|  ${Math.abs(d.dE).toExponential(2)}\n|dL/L0|  ${d.dL.toExponential(2)}`;
-  const s = frame.sel;
-  $('inspect').textContent = view.selected === null ? 'Click a body' : s && s.id === view.selected
-    ? `id ${s.id}\nmass ${(s.m * 332946).toPrecision(3)} Earth\nrock ${(100 * (s.m - s.ice - s.gas) / s.m).toFixed(0)}%  ice ${(100 * s.ice / s.m).toFixed(0)}%  gas ${(100 * s.gas / s.m).toFixed(0)}%\na ${s.a.toFixed(4)} AU\ne ${s.e.toFixed(4)}` : `id ${view.selected}: ${i < 0 ? 'merged or accreted' : 'loading'}`;
   $('log').textContent = frame.events.slice().reverse().map(e => `year ${e.t.toFixed(0)}: ${e.text}`).join('\n') || 'Nothing big yet';
   histogram(frame.m);
 }
@@ -69,8 +70,8 @@ function restart() {
   const n = Math.min(2000, Math.max(2, Math.round(+$('n').value) || 500)), seed = Math.round(+$('seed').value) || 1;
   const mp = param('diskMass'), diskMass = Math.min(mp.max, Math.max(mp.min, (+$('diskMass').value || earths(mp.default)) * EARTH));
   const cfg = { ...PRESETS[$('preset').value]?.config, ...forStar(Math.min(3, Math.max(0.1, +$('starMass').value || 1))), n, seed, diskMass };
-  setPlaying(false); view.selected = null; view.cx = view.cy = 0; view.follow = $('follow').checked = false;
-  showConfig(makeConfig(cfg)); send({ type: 'select', id: null }); ready = false;
+  setPlaying(false); select(null); view.cx = view.cy = 0; view.follow = $('follow').checked = false;
+  showConfig(makeConfig(cfg)); ready = false;
   send({ type: 'new', cfg });
 }
 $('play').onclick = () => setPlaying(!playing);
@@ -81,7 +82,7 @@ $('dust').onchange = e => { view.dust = e.target.checked; render(); };
 $('save').onclick = checkpoint;
 $('export').onclick = () => send({ type: 'snapshot', reason: 'export' });
 $('import').onchange = async e => {
-  try { const f = e.target.files[0]; if (f) { const snapshot = JSON.parse(await f.text()); setPlaying(false); view.selected = null; send({ type: 'select', id: null }); send({ type: 'load', snapshot }); } }
+  try { const f = e.target.files[0]; if (f) { const snapshot = JSON.parse(await f.text()); setPlaying(false); select(null); send({ type: 'load', snapshot }); } }
   catch (err) { status('Import failed: ' + err.message); }
   e.target.value = '';
 };
@@ -118,11 +119,12 @@ cv.onpointerup = e => {
       (cv.clientHeight / 2 - (frame.pos[3 * i + 1] - view.cy) * view.scale - (e.clientY - b.top)) ** 2;
     if (d < best) { best = d; id = frame.id[i]; }
   }
-  view.selected = id; send({ type: 'select', id }); render();
+  select(id);
 };
 setInterval(() => { if (playing) checkpoint(); }, 10000);
 document.addEventListener('visibilitychange', () => { if (document.hidden) checkpoint(); });
 window.addEventListener('resize', render);
+window.addEventListener('keydown', e => { if (e.key === 'Escape') select(null); });
 
 try {
   const cp = await loadCheckpoint();

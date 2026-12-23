@@ -1,6 +1,7 @@
 // Versioned save format. MIGRATIONS[v] turns a version v save into version v+1.
+import { TRACKED, splitSolids } from './materials.js';
 import { defaults } from './params.js';
-export const VERSION = 4;
+export const VERSION = 5;
 
 export const MIGRATIONS = {
   // v1: no composition or gas. Bodies are plain solids and keep perfect merging.
@@ -18,6 +19,12 @@ export const MIGRATIONS = {
   }),
   // v3: no close-encounter integration. Old runs keep the physics they were made with.
   3: o => ({ ...o, version: 4, cfg: { encounterMass: 1000, ...o.cfg } }),
+  // v4: no materials or history. Rock gets the average mix and ice is water (170 K); history starts at this point.
+  4: o => {
+    const parts = o.m.map((m, i) => splitSolids(m - o.gas[i] - o.ice[i], o.ice[i], 170));
+    return { ...o, version: 5, ...Object.fromEntries(TRACKED.map(k => [k, parts.map(p => p[k])])),
+      state: { ...o.state, history: { since: o.t, estimated: true } } };
+  },
 };
 
 export function migrate(save) {

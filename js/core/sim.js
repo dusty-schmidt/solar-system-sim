@@ -3,17 +3,19 @@
 // with hybrid close-encounter integration for massive pairs (encounter.js).
 // State: q = heliocentric position (x,y,z), v = barycentric velocity (vx,vy,vz).
 import { EARTH, makeConfig } from './params.js';
+import { TRACKED, diskTemperature, splitSolids } from './materials.js';
 import { rng } from './rng.js';
 import { hybridDrift, splitForces } from './encounter.js';
 import { solvers } from './solvers.js';
 import { PROCESSES } from './processes/index.js';
 import { collide } from './processes/collisions.js';
+import { recordBirth } from './processes/history.js';
 import { VERSION, migrate } from './save.js';
 
 export const G = 4 * Math.PI ** 2;
 export const DENSITY = 3000 * 1.495978707e11 ** 3 / 1.98892e30; // 3000 kg/m^3 in Msun/AU^3
 export { EARTH };
-const FIELDS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'm', 'id', 'ice', 'gas'];
+const FIELDS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'm', 'id', 'ice', 'gas', ...TRACKED];
 
 export class Sim {
   constructor(cfg = {}, bodies) {
@@ -49,7 +51,8 @@ export class Sim {
       const v = Math.sqrt(G * c.starMass / r);
       const jr = (R() - 0.5) * 0.02, jt = (R() - 0.5) * 0.02, inc = (R() - 0.5) * 0.01;
       const cs = Math.cos(th), sn = Math.sin(th);
-      out.push({ ice: r >= c.iceLine ? m * c.iceFraction : 0, x: r * cs, y: r * sn, z: 0, m, id: i + 1,
+      const mi = r >= c.iceLine ? m * c.iceFraction : 0;
+      out.push({ ice: mi, ...splitSolids(m - mi, mi, diskTemperature(r, c.iceLine)), x: r * cs, y: r * sn, z: 0, m, id: i + 1,
         vx: v * (-sn * (1 + jt) + cs * jr), vy: v * (cs * (1 + jt) + sn * jr), vz: v * inc });
     }
     // Shift velocities to the barycentric frame.
@@ -128,6 +131,7 @@ export class Sim {
     list.forEach((b, j) => {
       for (const k of FIELDS) this[k][n0 + j] = b[k] ?? (k === 'id' ? ++id : 0);
       this.px[n0 + j] = this.x[n0 + j]; this.py[n0 + j] = this.y[n0 + j]; this.pz[n0 + j] = this.z[n0 + j];
+      recordBirth(this, n0 + j);
     });
   }
   record(e) { this.log.push(e); if (this.log.length > 500) this.log.shift(); }
@@ -142,14 +146,15 @@ export class Sim {
     this.n = w;
     for (const k of [...FIELDS, 'ax', 'ay', 'az', 'px', 'py', 'pz']) this[k] = this[k].subarray(0, w);
   }
-  // Osculating heliocentric a and e.
+  // Osculating heliocentric a, e and inclination (radians).
   elements(i) {
     const [px, py, pz] = this.momentum();
     const r = [this.x[i], this.y[i], this.z[i]];
     const v = [this.vx[i] + px / this.M, this.vy[i] + py / this.M, this.vz[i] + pz / this.M];
     const mu = G * (this.M + this.m[i]), d = Math.hypot(...r), v2 = v[0] ** 2 + v[1] ** 2 + v[2] ** 2;
     const rv = r[0] * v[0] + r[1] * v[1] + r[2] * v[2];
-    return { a: 1 / (2 / d - v2 / mu), e: Math.hypot(...r.map((q, k) => ((v2 - mu / d) * q - rv * v[k]) / mu)) };
+    return { a: 1 / (2 / d - v2 / mu), e: Math.hypot(...r.map((q, k) => ((v2 - mu / d) * q - rv * v[k]) / mu)),
+      inc: Math.atan2(Math.hypot(r[1] * v[2] - r[2] * v[1], r[2] * v[0] - r[0] * v[2]), r[0] * v[1] - r[1] * v[0]) };
   }
   serialize() {
     const o = { version: VERSION, cfg: this.cfg, t: this.t, steps: this.steps, M: this.M, m0: this.m0, mergers: this.mergers,
