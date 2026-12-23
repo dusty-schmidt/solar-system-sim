@@ -3,7 +3,7 @@
 Setup for all rows: n=500, 30000 simulated years, diskEarths 5/60/150/300 x gasTau 1000/10000 x seeds 1-3.
 
 - sweep-before-fix.csv: 18 of 24 rows from the run made before the hybrid close-encounter integrator. The six
-diskEarths=5 runs were killed by an outer timeout and never recorded. Residual |dE/E0| in the 16 heavy rows ran
+diskEarths=5 runs were killed by an outer timeout and never recorded. Residual |dE/E0| in these 18 heavy rows ran
 from 0.2% to 29%, so giant masses and timings from this file are unreliable.
 - sweep-after-fix.csv: all 24 of 24 rows, recorded after the integrator fix (commit 8581a16). Complete.
 

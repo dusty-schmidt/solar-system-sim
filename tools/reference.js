@@ -1,4 +1,7 @@
-// Fixed-seed reference results. `node tools/reference.js --write` records; without it, compares.
+// Fixed-seed reference results. `node tools/reference.js [case ...]` compares; --write records all cases.
+// Counts must be equal and dE, dL, gasTaken must agree within TOL. A different state hash alone is only
+// reported: Math functions round differently between V8 versions (seen between Node 22 and Node 26).
+import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { Sim, G, EARTH } from '../js/core/sim.js';
@@ -21,12 +24,28 @@ export function run([cfg, steps, bodies]) {
   const d = s.diagnostics();
   return { hash: h.digest('hex'), n: d.n, mergers: d.mergers, hitRuns: d.hitRuns, accreted: d.accreted, gasTaken: d.gasTaken, dE: d.dE, dL: d.dL };
 }
-if (process.argv[1].endsWith('reference.js')) {
-  const file = new URL('../tests/reference.json', import.meta.url);
-  const got = Object.fromEntries(Object.entries(CASES).map(([k, c]) => [k, run(c)]));
-  if (process.argv[2] === '--write') { writeFileSync(file, JSON.stringify(got, null, 1)); console.log(got); }
+const TOL = 1e-10, FLOATS = ['gasTaken', 'dE', 'dL'];
+export function compare(want, got) {
+  const bad = Object.keys(want).filter(k => k !== 'hash' && (FLOATS.includes(k) ? !(Math.abs(got[k] - want[k]) <= TOL) : got[k] !== want[k]));
+  return bad.length ? 'DIFF' : got.hash === want.hash ? 'MATCH' : 'MATCH (state differs by rounding)';
+}
+const inWorker = name => new Promise((resolve, reject) => {
+  const w = new Worker(new URL(import.meta.url), { workerData: { referenceCase: name } });
+  w.once('message', resolve); w.once('error', reject);
+});
+if (!isMainThread && workerData?.referenceCase) parentPort.postMessage(run(CASES[workerData.referenceCase]));
+else if (isMainThread && process.argv[1]?.endsWith('reference.js')) {
+  const file = new URL('../tests/reference.json', import.meta.url), args = process.argv.slice(2), write = args.includes('--write');
+  const names = write || !args.length ? Object.keys(CASES) : args;
+  for (const k of names) if (!CASES[k]) throw new Error(`Unknown case ${k}; use ${Object.keys(CASES).join(', ')}`);
+  const got = Object.fromEntries(await Promise.all(names.map(async k => [k, await inWorker(k)])));
+  if (write) { writeFileSync(file, JSON.stringify(got, null, 1)); console.log(got); }
   else {
     const want = JSON.parse(readFileSync(file));
-    for (const k of Object.keys(CASES)) console.log(k, JSON.stringify(got[k]) === JSON.stringify(want[k]) ? 'MATCH' : 'DIFF ' + JSON.stringify([want[k], got[k]]));
+    for (const k of names) {
+      const r = compare(want[k], got[k]);
+      console.log(k, r);
+      if (r === 'DIFF') { console.log(' want', want[k], '\n got ', got[k]); process.exitCode = 1; }
+    }
   }
 }

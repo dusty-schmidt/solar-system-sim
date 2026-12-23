@@ -37,5 +37,7 @@ or add it to PROCESSES. For the browser the module must be imported by the worke
 Bump VERSION in save.js, add `MIGRATIONS[old]`, and commit a real old save under tests/fixtures.
 
 ## Checking a refactor
-`node tools/reference.js` must print MATCH for every case. Use `--write` only for an intended physics change.
-Hashes can differ between JavaScript engines or CPUs.
+`node tools/reference.js` must print MATCH for every case (exit code 1 otherwise). Counts must be equal, and
+energy, momentum and gas totals must agree within 1e-10. "State differs by rounding" is not a failure: the
+references were recorded on Node 22, and Node 26 rounds some Math functions differently.
+Use `--write` only for an intended physics change.
