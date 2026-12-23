@@ -59,7 +59,8 @@ export const PRESETS = {
 // A body counts as a planet once it has grown from at least 5 starting bodies and has about Mercury's mass.
 export const planetMass = cfg => Math.max(0.05 * EARTH, 5 * cfg.diskMass / cfg.n);
 // Settings that go with a star's mass: snow line 2.7 AU (M/Msun)^2 (ASSUMPTION: luminosity ~ M^4 and
-// a thin disk; newer models, e.g. arXiv:0710.1065, find a weaker dependence), and a shorter step for heavier stars so that every orbit keeps the same number of steps. Solid mass is not changed.
+// a thin disk; newer models, e.g. arXiv:0710.1065, find a weaker dependence), and a shorter step for heavier stars
+// so that every orbit keeps the same number of steps. Solid mass is not changed.
 export function forStar(starMass) {
   const p = SCHEMA.find(q => q.key === 'iceLine'), d = defaults();
   return { starMass, iceLine: Math.min(p.max, Math.max(p.min, d.iceLine * starMass ** 2)), dt: d.dt / Math.sqrt(Math.max(1, starMass)) };

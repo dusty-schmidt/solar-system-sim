@@ -8,13 +8,15 @@
 | core/sim.js | state arrays, Wisdom-Holman step, diagnostics, save/load |
 | core/encounter.js | hybrid close-encounter integration |
 | core/processes/ | physics processes run by the step loop |
+| core/materials.js | materials, elements, disk temperature |
+| core/biography.js | everything the detail window shows about a body |
 | core/collisions.js | collision outcome models |
 | core/solvers.js | gravity solvers |
 | core/save.js | save version and migrations |
-| worker.js, ui/ | browser front end |
+| worker.js, ui/ | browser front end; ui/detail.js is the detail window |
 | tools/ | headless run, reference check, parameter sweep |
 
-Step: half kick, jump, drift (Kepler, or numerical for close massive pairs), jump, `drift` processes (collisions, star), accelerations (close-pair share removed), half kick, `post` processes (drag, gas).
+Step: half kick, jump, drift (Kepler, or numerical for close massive pairs), jump, `drift` processes (collisions, star), accelerations (close-pair share removed), half kick, `post` processes (drag, gas, history).
 
 ## Add a parameter
 Add one entry to SCHEMA in params.js (name, units, default, range, description, kind), then read `s.cfg.name`.
@@ -32,6 +34,10 @@ or add it to PROCESSES. For the browser the module must be imported by the worke
 - Collision model: add to `collisionModels`; `resolve(sim, i, j)` returns `{type}` or `{apply(sim, i, j, dead)}`.
   Fragmentation can create bodies with `sim.addBodies`.
 - Gravity solver: see core/solvers.js; select it with the `solver` parameter.
+
+## Materials and history
+Both are records and must never change the motion: tools/reference.js has to keep matching. Stored material fields are in
+TRACKED (materials.js); silicate and water are what is left over. processes/history.js records births, mergers, bounces and gas growth.
 
 ## Saves
 Bump VERSION in save.js, add `MIGRATIONS[old]`, and commit a real old save under tests/fixtures.

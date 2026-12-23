@@ -1,0 +1,121 @@
+== disk 300 seed 3 base n 26 escaping 5 a>10: 12 to star 0 dE 4.0e-5
+ first giant orbit: #7 born 1.67 giant at t542 a1.53 | #32 born 0.99 giant at t843 a0.93 | #35 born 2.79 giant at t353 a2.67 | #287 born 3.64 giant at t294 a3.85
+ t100: 
+ t300: #287 318Me a3.8 e0
+ t900: #32 323Me a0.92 e0.01 | #7 343Me a1.55 e0.01 | #35 349Me a2.6 e0.03 | #287 371Me a3.77 e0.02
+ t2700: #32 334Me a0.92 e0.03 | #7 356Me a1.56 e0.01 | #35 352Me a2.59 e0.04 | #287 384Me a3.81 e0.01
+ t8100: #32 336Me a0.92 e0.03 | #7 365Me a1.57 e0.01 | #35 359Me a2.58 e0.04 | #287 400Me a3.91 e0.02
+ t24300: #32 337Me a0.92 e0.02 | #7 367Me a1.56 e0.03 | #35 367Me a2.6 e0.04 | #287 403Me a3.92 e0.01
+ end #32 337Me a0.92 e0.05 | #7 367Me a1.57 e0.02 | #35 367Me a2.61 e0.01 | #287 403Me a3.92 e0.02
+ booked E/E0: drag -0.0038, collisions -0.0474, star 0.0000, gas -5.6135, history 0.0000
+== disk 150 seed 3 base n 25 escaping 5 a>10: 13 to star 0 dE 7.5e-5
+ first giant orbit: #38 born 2.76 giant at t1190 a2.37 | #40 born 4.17 giant at t615 a4.14 | #198 born 1.41 giant at t1565 a1.44
+ t100: 
+ t300: 
+ t900: #40 339Me a4.05 e0.01
+ t2700: #198 323Me a1.41 e0.02 | #38 335Me a2.29 e0.01 | #40 350Me a4.04 e0.02
+ t8100: #198 334Me a1.39 e0.02 | #38 340Me a2.37 e0.02 | #40 353Me a4.13 e0.04
+ t24300: #198 335Me a1.36 e0.02 | #38 344Me a2.39 e0.02 | #40 353Me a4.21 e0.03
+ end #198 335Me a1.36 e0.02 | #38 344Me a2.39 e0.03 | #40 354Me a4.16 e0.01
+ booked E/E0: drag -0.0021, collisions -0.0588, star 0.0000, gas -6.5673, history 0.0000
+== disk 300 seed 1 base n 30 escaping 10 a>10: 15 to star 0 dE -1.5e-4
+ first giant orbit: #20 born 1.41 giant at t1124 a1.38 | #143 born 0.84 giant at t1412 a0.83 | #203 born 3.86 giant at t259 a3.53 | #357 born 2.77 giant at t252 a2.62
+ t100: 
+ t300: #357 331Me a2.59 e0.04 | #203 337Me a3.51 e0.04
+ t900: #357 353Me a2.55 e0.05 | #203 365Me a3.64 e0.04
+ t2700: #143 325Me a0.82 e0.07 | #20 345Me a1.39 e0.03 | #357 361Me a2.45 e0.06 | #203 382Me a3.63 e0.01
+ t8100: #143 327Me a0.82 e0.02 | #20 353Me a1.38 e0.04 | #357 367Me a2.5 e0.06 | #203 401Me a3.72 e0.05
+ t24300: #143 330Me a0.82 e0.1 | #20 357Me a1.35 e0.08 | #357 368Me a2.45 e0.1 | #203 422Me a4.02 e0.15
+ end #143 331Me a0.83 e0.14 | #20 358Me a1.35 e0.14 | #357 370Me a2.43 e0.05 | #203 423Me a4.04 e0.12
+ booked E/E0: drag -0.0054, collisions -0.0794, star 0.0000, gas -6.2830, history 0.0000
+== disk 300 seed 1 nodrag n 37 escaping 13 a>10: 18 to star 1 dE 9.0e-5
+ first giant orbit: #63 born 1.35 giant at t1787 a1.22 | #100 born 2.88 giant at t108 a2.84 | #143 born 0.84 giant at t2094 a0.68 | #171 born 4.12 giant at t557 a4.24 | #357 born 2.77 giant at t152 a2.35
+ t100: 
+ t300: #357 341Me a1.98 e0.02 | #100 337Me a2.91 e0.02
+ t900: #357 357Me a1.92 e0.04 | #100 356Me a2.95 e0.04 | #171 335Me a4.14 e0.02
+ t2700: #143 40Me a0.68 e0.15 | #63 327Me a1.16 e0.1 | #357 713Me a2.24 e0.08 | #100 365Me a4.96 e0.27
+ t8100: #143 44Me a0.67 e0.17 | #63 330Me a1.15 e0.1 | #357 719Me a2.27 e0.19 | #100 368Me a4.72 e0.12
+ t24300: #143 44Me a0.67 e0.21 | #63 332Me a1.16 e0.16 | #357 734Me a2.3 e0.09 | #100 388Me a4.76 e0.18
+ end #143 44Me a0.67 e0.21 | #63 332Me a1.16 e0.16 | #357 736Me a2.29 e0.05 | #100 388Me a4.8 e0.22
+ booked E/E0: drag 0.0000, collisions -0.0348, star 0.0034, gas -5.0100, history 0.0000
+== disk 300 seed 2 base n 35 escaping 14 a>10: 17 to star 1 dE 2.1e-5
+ first giant orbit: #8 born 0.94 giant at t206 a0.92 | #22 born 1.93 giant at t524 a1.88 | #47 born 3.69 giant at t308 a3.34 | #157 born 1.16 giant at t304 a1.3 | #198 born 1.9 giant at t475 a2.08
+ t100: 
+ t300: #8 323Me a0.91 e0
+ t900: #8 329Me a0.87 e0.11 | #157 329Me a1.3 e0.16 | #198 406Me a2.04 e0.06 | #47 393Me a3.4 e0.03
+ t2700: #8 669Me a1.03 e0.08 | #198 417Me a2.14 e0.11 | #47 426Me a3.5 e0.12
+ t8100: #8 676Me a1.03 e0.04 | #198 424Me a2.17 e0.03 | #47 432Me a3.53 e0.13
+ t24300: #8 681Me a1.03 e0.08 | #198 427Me a2.14 e0.08 | #47 436Me a3.57 e0.03
+ end #8 681Me a1.02 e0.07 | #198 427Me a2.17 e0.11 | #47 436Me a3.53 e0.08
+ booked E/E0: drag -0.0100, collisions 0.0073, star 0.0096, gas -6.4405, history 0.0000
+== disk 300 seed 3 nodrag n 53 escaping 33 a>10: 13 to star 1 dE -2.2e-4
+ first giant orbit: #7 born 1.67 giant at t594 a1.64 | #32 born 0.99 giant at t758 a1.02 | #35 born 2.79 giant at t349 a2.67 | #55 born 0.75 giant at t1039 a0.76 | #96 born 3.17 giant at t379 a3.12 | #259 born 4.06 giant at t269 a4.24
+ t100: 
+ t300: #259 326Me a4.09 e0.01
+ t900: #32 318Me a1 e0.04 | #35 667Me a2.02 e0.06 | #259 693Me a3.88 e0.06
+ t2700: #55 313Me a0.57 e0.41 | #35 1003Me a1.79 e0.09 | #259 717Me a3.93 e0.05
+ t8100: #55 318Me a0.57 e0.37 | #35 1009Me a1.79 e0.09 | #259 719Me a3.96 e0.07
+ t24300: #55 318Me a0.57 e0.38 | #35 1013Me a1.79 e0.1 | #259 731Me a4 e0.07
+ end #55 318Me a0.57 e0.42 | #35 1013Me a1.79 e0.04 | #259 733Me a4.01 e0.08
+ booked E/E0: drag 0.0000, collisions -0.2177, star 0.0058, gas -8.8220, history 0.0000
+== disk 150 seed 2 base n 30 escaping 1 a>10: 16 to star 0 dE 1.1e-5
+ first giant orbit: #164 born 3.54 giant at t1788 a3.49 | #198 born 1.9 giant at t2968 a2.11
+ t100: 
+ t300: 
+ t900: 
+ t2700: #164 344Me a3.39 e0.01
+ t8100: #198 99Me a2.04 e0.02 | #164 368Me a3.4 e0.01
+ t24300: #198 102Me a2.04 e0.04 | #164 374Me a3.42 e0.01
+ end #198 102Me a2.04 e0.01 | #164 377Me a3.41 e0.01
+ booked E/E0: drag -0.0012, collisions -0.0092, star 0.0000, gas -1.8818, history 0.0000
+== disk 150 seed 1 base n 42 escaping 3 a>10: 19 to star 0 dE 1.2e-5
+ first giant orbit: #3 born 3.12 giant at t479 a3.46 | #20 born 1.41 giant at t3080 a1.51
+ t100: 
+ t300: 
+ t900: #3 354Me a3.38 e0
+ t2700: #3 380Me a3.4 e0
+ t8100: #20 152Me a1.51 e0.02 | #3 386Me a3.36 e0
+ t24300: #20 154Me a1.51 e0.02 | #3 390Me a3.34 e0.01
+ end #20 154Me a1.51 e0.02 | #3 394Me a3.33 e0.01
+ booked E/E0: drag -0.0019, collisions -0.0054, star 0.0000, gas -2.8058, history 0.0000
+== disk 300 seed 2 nodrag n 56 escaping 33 a>10: 17 to star 2 dE -1.8e-3
+ first giant orbit: #44 born 3.65 giant at t549 a4.45 | #113 born 1.94 giant at t539 a1.91 | #121 born 1.06 giant at t479 a1.08 | #127 born 3.39 giant at t428 a3.61 | #192 born 1.45 giant at t519 a1.47 | #287 born 0.92 giant at t466 a0.92
+ t100: 
+ t300: 
+ t900: #287 333Me a0.77 e0.3 | #121 662Me a1.41 e0.13 | #127 703Me a2.63 e0.19 | #44 323Me a5.51 e0.25
+ t2700: #121 1001Me a1.1 e0.04 | #127 711Me a2.72 e0.09 | #44 328Me a5.68 e0.35
+ t8100: #121 1015Me a1.1 e0.19 | #127 719Me a2.74 e0.12 | #44 332Me a5.69 e0.26
+ t24300: #121 1017Me a1.1 e0.22 | #127 726Me a2.7 e0.14 | #44 334Me a5.65 e0.17
+ end #121 1018Me a1.1 e0.21 | #127 727Me a2.7 e0.12 | #44 335Me a5.64 e0.21
+ booked E/E0: drag 0.0000, collisions 0.0037, star 0.0110, gas -8.4721, history 0.0000
+== disk 150 seed 1 nodrag n 49 escaping 4 a>10: 12 to star 0 dE 2.2e-5
+ first giant orbit: #20 born 1.41 giant at t2504 a1.5 | #49 born 2.92 giant at t803 a2.91
+ t100: 
+ t300: 
+ t900: #49 335Me a2.87 e0
+ t2700: #20 229Me a1.47 e0.01 | #49 352Me a2.87 e0.02
+ t8100: #20 238Me a1.48 e0.01 | #49 359Me a2.87 e0.01
+ t24300: #20 240Me a1.47 e0.02 | #49 368Me a2.91 e0.03
+ end #20 240Me a1.47 e0.02 | #49 371Me a2.89 e0.01
+ booked E/E0: drag 0.0000, collisions -0.0271, star 0.0000, gas -3.9917, history 0.0000
+== disk 60 seed 3 base n 35 escaping 0 a>10: 1 to star 0 dE 2.4e-6
+ first giant orbit: #220 born 2.81 giant at t3194 a3.15
+ t100: 
+ t300: 
+ t900: 
+ t2700: 
+ t8100: #220 156Me a3.14 e0
+ t24300: #220 162Me a3.12 e0
+ end #220 162Me a3.13 e0.01
+ booked E/E0: drag -0.0011, collisions -0.0034, star 0.0000, gas -1.6531, history 0.0000
+== disk 60 seed 1 base n 58 escaping 0 a>10: 0 to star 0 dE 1.5e-7
+ first giant orbit: 
+ t100: 
+ t300: 
+ t900: 
+ t2700: 
+ t8100: 
+ t24300: 
+ end 
+ booked E/E0: drag -0.0010, collisions -0.0034, star 0.0000, gas 0.0000, history 0.0000
+

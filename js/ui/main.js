@@ -7,6 +7,7 @@ const worker = new Worker(new URL('../worker.js', import.meta.url), { type: 'mod
 const renderer = new Canvas2DRenderer($('view'));
 const view = { cx: 0, cy: 0, scale: 150, selected: null, follow: false, dust: true };
 view.scale = Math.max(20, Math.min($('view').clientWidth, $('view').clientHeight) / 9.4); // fit the 4.5 AU disk
+const MIN_ZOOM = 1; // pixels per AU; far enough out to see scattered planets
 let frame = null, playing = false, ready = false;
 
 const param = k => SCHEMA.find(p => p.key === k);
@@ -87,11 +88,11 @@ $('import').onchange = async e => {
   e.target.value = '';
 };
 const cv = $('view');
-cv.onwheel = e => { e.preventDefault(); view.scale = Math.min(1e5, Math.max(20, view.scale * Math.exp(-e.deltaY * 0.001))); render(); };
+cv.onwheel = e => { e.preventDefault(); view.scale = Math.min(1e5, Math.max(MIN_ZOOM, view.scale * Math.exp(-e.deltaY * 0.001))); render(); };
 let drag = null, pinch = 0;
 const touches = new Map();
 const spread = () => { const [p, q] = [...touches.values()]; return Math.hypot(p.x - q.x, p.y - q.y); };
-const zoom = k => { view.scale = Math.min(1e5, Math.max(20, view.scale * k)); render(); };
+const zoom = k => { view.scale = Math.min(1e5, Math.max(MIN_ZOOM, view.scale * k)); render(); };
 cv.onpointerdown = e => {
   touches.set(e.pointerId, { x: e.clientX, y: e.clientY }); cv.setPointerCapture(e.pointerId);
   if (touches.size === 2) { pinch = spread(); drag = null; }

@@ -51,3 +51,9 @@ Still not trustworthy: absolute giant masses and formation times. Radii stay inf
 compressed timescale and a hard mass cap rather than a sourced model, and the residual energy error, though far
 smaller, is still a few times larger in heavy runs than in default ones. Treat these as trends across disk mass,
 not as measurements.
+
+## Where giants end up (giant-orbits.txt)
+
+12 runs of 40,000 yr, 4 of them without gas drag. Asked because long runs end with a few giants near the star. Most giants keep the
+orbit they formed on to within about 15%; the exceptions are giants that hit or scattered each other, mostly without
+drag. So they form close in and do not migrate. Drag is not the cause.
