@@ -1,6 +1,7 @@
 // DOM-free physics core. Units: AU, solar masses, years.
 // Integrator: democratic-heliocentric Wisdom-Holman (symplectic without drag/mergers).
 // State: q = heliocentric position (x,y,z), v = barycentric velocity (vx,vy,vz).
+import { EARTH, defaults, makeConfig } from './params.js';
 import { rng } from './rng.js';
 import { keplerDrift } from './kepler.js';
 import { solvers } from './solvers.js';
@@ -8,23 +9,13 @@ import { collisionModels } from './collisions.js';
 
 export const G = 4 * Math.PI ** 2;
 export const DENSITY = 3000 * 1.495978707e11 ** 3 / 1.98892e30; // 3000 kg/m^3 in Msun/AU^3
-export const EARTH = 1 / 332946; // solar masses
-export const DEFAULTS = {
-  seed: 1, n: 500, starMass: 1, diskMass: 1.5e-5, rIn: 0.5, rOut: 4.5, dt: 0.01,
-  radiusInflation: 50, softening: 1e-4, accreteRadius: 0.1,
-  drag: true, eta: 0.002, stopTime0: 2000, gasPower: 1.5, gasTau: 1000,
-  solver: 'direct', collisionModel: 'outcomes',
-  // ASSUMPTIONS (not derived or fitted):
-  iceLine: 2.7, iceBoost: 3, iceFraction: 0.5, // AU; solid density jump; ice mass fraction beyond the line
-  gasAccretion: true, critCore: 10 * EARTH, gasDiskMass: 0.01, // H/He reservoir, Msun; also decays with gasTau
-  gasKH: 500, maxPlanet: 318 * EARTH, // envelope e-folding time at critCore (compressed), yr; crude gap limit
-  hitRunSpeed: 1.2, restitution: 0.5,
-};
+export { EARTH };
+export const DEFAULTS = defaults();
 const FIELDS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'm', 'id', 'ice', 'gas'];
 
 export class Sim {
   constructor(cfg = {}, bodies) {
-    this.cfg = { ...DEFAULTS, ...cfg };
+    this.cfg = makeConfig(cfg);
     this.G = G;
     this.M = this.cfg.starMass;
     this.t = 0; this.steps = 0;

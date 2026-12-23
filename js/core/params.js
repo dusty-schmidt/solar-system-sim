@@ -1,0 +1,58 @@
+// Single source of truth for parameters. kind: 'assumption' (chosen, not derived or fitted),
+// 'numerical' (accuracy/cost setting), 'setup' (scenario choice). None is fitted to published data.
+export const EARTH = 1 / 332946; // solar masses
+
+const num = (key, def, min, max, units, kind, desc) => ({ key, type: 'number', default: def, min, max, units, kind, desc });
+const bool = (key, def, kind, desc) => ({ key, type: 'boolean', default: def, units: '', kind, desc });
+const str = (key, def, kind, desc) => ({ key, type: 'string', default: def, units: '', kind, desc });
+
+export const SCHEMA = [
+  num('seed', 1, -2147483648, 4294967295, '', 'setup', 'random seed of the initial disk'),
+  num('n', 500, 1, 5000, 'bodies', 'setup', 'initial planetesimal count (UI allows 2000)'),
+  num('starMass', 1, 0.05, 20, 'Msun', 'setup', 'initial star mass'),
+  num('diskMass', 1.5e-5, 1e-9, 0.05, 'Msun', 'assumption', 'total solid mass'),
+  num('rIn', 0.5, 0.05, 100, 'AU', 'assumption', 'disk inner edge'),
+  num('rOut', 4.5, 0.1, 200, 'AU', 'assumption', 'disk outer edge'),
+  num('dt', 0.01, 1e-5, 1, 'yr', 'numerical', 'time step'),
+  num('radiusInflation', 50, 1, 5000, 'x', 'assumption', 'collision radius multiplier; speeds up growth'),
+  num('softening', 1e-4, 0, 0.1, 'AU', 'numerical', 'Plummer softening'),
+  num('accreteRadius', 0.1, 0, 10, 'AU', 'numerical', 'bodies inside this join the star'),
+  bool('drag', true, 'setup', 'enable gas drag'),
+  num('eta', 0.002, 0, 0.5, '', 'assumption', 'gas speed is (1-eta) v_Kepler'),
+  num('stopTime0', 2000, 1e-3, 1e12, 'yr', 'assumption', 'drag stopping time of an initial body at 1 AU'),
+  num('gasPower', 1.5, 0, 5, '', 'assumption', 'radial exponent of stopping time'),
+  num('gasTau', 1000, 1, 1e12, 'yr', 'assumption', 'gas dissipation e-folding time'),
+  str('solver', 'direct', 'numerical', 'gravity solver module'),
+  str('collisionModel', 'outcomes', 'setup', 'collision module'),
+  num('iceLine', 2.7, 0.1, 100, 'AU', 'assumption', 'snow line radius'),
+  num('iceBoost', 3, 0.1, 20, 'x', 'assumption', 'solid density jump at the snow line'),
+  num('iceFraction', 0.5, 0, 1, '', 'assumption', 'ice mass fraction beyond the snow line'),
+  bool('gasAccretion', true, 'setup', 'enable gas accretion'),
+  num('critCore', 10 * EARTH, 0.01 * EARTH, 1000 * EARTH, 'Msun', 'assumption', 'core mass that starts gas accretion'),
+  num('gasDiskMass', 0.01, 0, 0.5, 'Msun', 'assumption', 'H/He reservoir'),
+  num('gasKH', 500, 1, 1e9, 'yr', 'assumption', 'envelope e-folding time at critCore (compressed)'),
+  num('maxPlanet', 318 * EARTH, EARTH, 0.1, 'Msun', 'assumption', 'gas growth stops here (crude gap limit)'),
+  num('hitRunSpeed', 1.2, 1, 10, 'v_esc', 'assumption', 'hit-and-run speed threshold'),
+  num('restitution', 0.5, 0, 1, '', 'assumption', 'normal velocity kept after a bounce'),
+];
+
+export function addParams(list = []) {
+  for (const p of list) if (!SCHEMA.some(q => q.key === p.key)) SCHEMA.push(p);
+}
+export const defaults = () => Object.fromEntries(SCHEMA.map(p => [p.key, p.default]));
+
+// Full config from partial input; unknown keys and out-of-range values throw.
+export function makeConfig(input = {}) {
+  for (const [k, v] of Object.entries(input)) {
+    const p = SCHEMA.find(q => q.key === k);
+    if (!p) throw new Error(`Unknown parameter: ${k}`);
+    if (typeof v !== p.type || (p.type === 'number' && !(v >= p.min && v <= p.max))) throw new Error(`Bad value for ${k}: ${v}`);
+  }
+  return { ...defaults(), ...input };
+}
+
+export const PRESETS = {
+  default: { label: 'Default', config: {} },
+  'heavy-disk': { label: 'Heavy disk (BOOSTED: 60 Earth masses of solids)', config: { diskMass: 60 * EARTH } },
+};
+export const isBoosted = cfg => cfg.diskMass > SCHEMA.find(p => p.key === 'diskMass').default * 1.01;
