@@ -64,3 +64,7 @@ Plain JavaScript with no dependencies or build step. Tests and tools need Node 2
 
 [ARCHITECTURE.md](ARCHITECTURE.md) explains the code, [ROADMAP.md](ROADMAP.md) what comes next, and
 [results/](results/NOTES.md) the experiments so far.
+
+## Licence
+
+[MIT](LICENSE): use it, change it and share it, as long as you keep the licence text.

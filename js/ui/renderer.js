@@ -1,5 +1,5 @@
 import { EARTH, planetMass } from '../core/params.js';
-// Renderer interface: draw(frame, view). 2D canvas now; 3D is a stub (state is already 3D).
+// Draws the view from above. The simulation itself is 3D.
 export class Canvas2DRenderer {
   constructor(canvas) { this.c = canvas; this.g = canvas.getContext('2d'); }
   draw(f, view) {
@@ -38,4 +38,3 @@ function color(m, ice, gas) {
   const mix = (a, b, t) => a.map((v, k) => v + (b[k] - v) * t);
   return `rgb(${mix(mix([222, 140, 80], [130, 205, 255], i), [200, 120, 255], q).map(Math.round)})`;
 }
-export class Renderer3D { draw() { throw new Error('STUB: 3D renderer not implemented'); } }

@@ -19,5 +19,4 @@ export const directSolver = {
     }
   },
 };
-export const barnesHutSolver = { name: 'barnes-hut', accelerations() { throw new Error('STUB: Barnes-Hut not implemented'); } };
-export const solvers = { direct: directSolver, 'barnes-hut': barnesHutSolver };
+export const solvers = { direct: directSolver };

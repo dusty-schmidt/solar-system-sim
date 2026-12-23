@@ -23,7 +23,7 @@ export class Sim {
     this.G = G;
     this.M = this.cfg.starMass;
     this.t = 0; this.steps = 0;
-    this.log = []; this.events = []; this.mergers = 0; this.accreted = 0;
+    this.events = []; this.mergers = 0; this.accreted = 0;
     // [E,Lx,Ly,Lz] booked per process. The first four keys keep a fixed summation order.
     this.lost = Object.fromEntries(['drag', 'collisions', 'star', 'gas', ...PROCESSES.map(p => p.name)].map(k => [k, [0, 0, 0, 0]]));
     const list = bodies ?? this.makeDisk();
@@ -134,7 +134,6 @@ export class Sim {
       recordBirth(this, n0 + j);
     });
   }
-  record(e) { this.log.push(e); if (this.log.length > 500) this.log.shift(); }
   compact(dead) {
     if (!dead.size) return;
     let w = 0;
@@ -158,7 +157,7 @@ export class Sim {
   }
   serialize() {
     const o = { version: VERSION, cfg: this.cfg, t: this.t, steps: this.steps, M: this.M, m0: this.m0, mergers: this.mergers,
-      accreted: this.accreted, lost: this.lost, initial: this.initial, log: this.log, events: this.events, state: this.state };
+      accreted: this.accreted, lost: this.lost, initial: this.initial, events: this.events, state: this.state };
     for (const k of FIELDS) o[k] = Array.from(this[k]);
     return structuredClone(o);
   }
@@ -168,7 +167,7 @@ export class Sim {
     const s = new Sim(o.cfg, []);
     s.alloc(n);
     for (const k of FIELDS) s[k].set(o[k]);
-    for (const k of ['t', 'steps', 'M', 'm0', 'mergers', 'accreted', 'initial', 'log', 'events']) s[k] = structuredClone(o[k]);
+    for (const k of ['t', 'steps', 'M', 'm0', 'mergers', 'accreted', 'initial', 'events']) s[k] = structuredClone(o[k]);
     Object.assign(s.lost, structuredClone(o.lost));
     for (const k in o.state) s.state[k] = { ...s.state[k], ...o.state[k] };
     s.px.set(s.x); s.py.set(s.y); s.pz.set(s.z);

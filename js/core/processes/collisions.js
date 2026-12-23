@@ -30,7 +30,6 @@ function merge(s, a, b, dead) {
   const M = s.m[i] + s.m[j], wi = s.m[i] / M, wj = s.m[j] / M;
   if (s.isBig(i, j)) s.event(`Big impact: #${s.id[j]} merged into #${s.id[i]}, now ${+(M / EARTH).toPrecision(2)} Earth masses`);
   for (const k of ['x', 'y', 'z', 'vx', 'vy', 'vz']) s[k][i] = wi * s[k][i] + wj * s[k][j];
-  s.record({ t: s.t, kind: 'merge', into: s.id[i], from: s.id[j], mass: M });
   recordMerge(s, i, j);
   for (const k of TRACKED) s[k][i] += s[k][j];
   s.m[i] = M; s.ice[i] += s.ice[j]; s.gas[i] += s.gas[j]; dead.add(j); s.mergers++;
@@ -40,7 +39,6 @@ function merge(s, a, b, dead) {
 function hitAndRun(s, i, j, o) {
   s.state.collisions.hitRuns++;
   recordBounce(s, i, j);
-  s.record({ t: s.t, kind: 'hitrun', into: s.id[i], from: s.id[j] });
   if (s.isBig(i, j)) s.event(`Big impact: #${s.id[i]} and #${s.id[j]} grazed and flew apart`);
   if (!o.normal) return; // already passed each other within this step
   const M = s.m[i] + s.m[j], J = (1 + s.cfg.restitution) * o.vn;

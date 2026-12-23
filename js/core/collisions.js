@@ -33,5 +33,4 @@ export const outcomeModel = {
     return type === 'hit-and-run' && vn > 0 ? { type, vn, normal: r.map(q => -q / d) } : { type };
   },
 };
-export const fragmentationModel = { name: 'fragmentation', resolve() { throw new Error('STUB: fragmentation not implemented'); } };
-export const collisionModels = { merge: mergeModel, outcomes: outcomeModel, fragmentation: fragmentationModel };
+export const collisionModels = { merge: mergeModel, outcomes: outcomeModel };

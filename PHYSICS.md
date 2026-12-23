@@ -38,7 +38,3 @@ The star moves consistently (barycentric velocities, heliocentric positions).
 - Around one Sun the whole inner disk is cool enough for every rock material, so rocky planets share one mix. Its 9% carbon
   is far more than the real Earth has: carbon loss in a hotter early disk is not modelled.
 - Saves from before version 5 get an average mix, and their history starts when they were converted.
-
-## Stubs
-Fragmentation (js/core/collisions.js), Barnes-Hut (js/core/solvers.js), 3D renderer (js/ui/renderer.js).
-State vectors are already 3D.
