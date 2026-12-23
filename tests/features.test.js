@@ -35,8 +35,8 @@ test('gas accretion: mass budget, limit and diagnostics', () => {
   for (let i = 0; i < 20000; i++) s.step();
   const d = s.diagnostics();
   assert.ok(s.gas[0] > 0.5 * s.m[0], 'became a giant');
-  near(s.m[0], m + s.gasTaken, 1e-15);
-  near(s.gas[0], s.gasTaken, 1e-15);
+  near(s.m[0], m + s.state.gas.taken, 1e-15);
+  near(s.gas[0], s.state.gas.taken, 1e-15);
   assert.ok(s.m[0] <= s.cfg.maxPlanet * (1 + 1e-12));
   assert.ok(Math.abs(d.dE) < 1e-4 && d.dL < 1e-6, JSON.stringify(d));
   assert.ok(s.lost.gas[3] > 0, 'angular momentum gained is booked');
@@ -46,10 +46,10 @@ test('gas accretion: mass budget, limit and diagnostics', () => {
 test('gas accretion cannot exceed the remaining gas; small cores get none', () => {
   const s = core({ gasDiskMass: 1e-5 });
   for (let i = 0; i < 5000; i++) s.step();
-  assert.ok(s.gasTaken <= 1e-5 && s.gasTaken > 0);
+  assert.ok(s.state.gas.taken <= 1e-5 && s.state.gas.taken > 0);
   const small = core({ critCore: 20 * EARTH });
   for (let i = 0; i < 1000; i++) small.step();
-  assert.equal(small.gasTaken, 0);
+  assert.equal(small.state.gas.taken, 0);
 });
 
 test('outcome rule', () => {
@@ -70,7 +70,7 @@ function pair(b, v) {
 test('grazing fast impact bounces, conserving mass and momentum, and does not repeat', () => {
   const s = pair(0.9, 2), p = s.momentum(), v = s.vx[1];
   s.collide([[0, 1]]);
-  assert.equal(s.n, 2); assert.equal(s.hitRuns, 1);
+  assert.equal(s.n, 2); assert.equal(s.state.collisions.hitRuns, 1);
   assert.ok(s.vx[1] > v);
   s.momentum().forEach((q, k) => near(q, p[k], 1e-20));
   near(sum(s.m), 2e-7, 1e-20);
@@ -86,6 +86,8 @@ test('head-on impact merges', () => {
 test('version 1 checkpoint loads with defaults for new fields', () => {
   const o = new Sim({ n: 50 }).serialize();
   o.version = 1;
+  delete o.state;
+  o.lost.merge = o.lost.collisions; delete o.lost.collisions;
   for (const k of ['ice', 'gas', 'events', 'hitRuns', 'gasLeft', 'gasTaken', 'flags']) delete o[k];
   for (const k of ['collisionModel', 'rOut', 'iceLine', 'gasAccretion']) delete o.cfg[k];
   delete o.lost.gas;
