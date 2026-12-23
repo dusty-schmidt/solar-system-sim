@@ -1,0 +1,115 @@
+import { Canvas2DRenderer } from './renderer.js';
+import { saveCheckpoint, loadCheckpoint } from './store.js';
+const $ = id => document.getElementById(id);
+const worker = new Worker(new URL('../worker.js', import.meta.url), { type: 'module' });
+const renderer = new Canvas2DRenderer($('view'));
+const view = { cx: 0, cy: 0, scale: 150, selected: null, follow: false, dust: true };
+view.scale = Math.max(20, Math.min($('view').clientWidth, $('view').clientHeight) / 9.4); // fit the 4.5 AU disk
+let frame = null, playing = false, ready = false;
+
+const status = s => { $('status').textContent = s; };
+const send = m => worker.postMessage(m);
+function setPlaying(v) { playing = v; send({ type: 'play', value: v }); $('play').textContent = v ? 'Pause' : 'Play'; }
+const checkpoint = () => { if (ready) send({ type: 'snapshot', reason: 'checkpoint' }); };
+
+worker.onerror = e => status('Worker error: ' + e.message);
+worker.onmessage = async ({ data: d }) => {
+  if (d.type === 'frame') { frame = d; ready = true; render(); }
+  else if (d.type === 'loaded') { $('n').value = d.cfg.n; $('seed').value = d.cfg.seed; status(`Loaded run at ${d.t.toFixed(1)} yr`); }
+  else if (d.type === 'error') { setPlaying(false); status('Error: ' + d.message); }
+  else if (d.reason === 'export') {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(d.snapshot)], { type: 'application/json' }));
+    a.download = `solar-sim-${Math.round(d.snapshot.t)}yr.json`; a.click(); URL.revokeObjectURL(a.href);
+  } else {
+    try { await saveCheckpoint(d.snapshot); status(`Checkpoint saved at ${d.snapshot.t.toFixed(1)} yr`); }
+    catch (e) { status('Checkpoint failed: ' + e?.message); }
+  }
+};
+function render() {
+  if (!frame) return;
+  const i = view.selected === null ? -1 : frame.id.indexOf(view.selected);
+  if (view.follow && i >= 0) { view.cx = frame.pos[3 * i]; view.cy = frame.pos[3 * i + 1]; }
+  renderer.draw(frame, view);
+  const d = frame.diag;
+  $('diag').textContent = `t        ${d.t.toFixed(1)} yr\nbodies   ${d.n}\nmergers  ${d.mergers}\nbounces  ${d.hitRuns}\ngiants   ${d.giants}\nlargest  ${d.largestEarth.toPrecision(3)} Earth\ngas left ${(d.gasLeft * 332946).toPrecision(3)} Earth\nto star  ${d.accreted}\n|dE/E0|  ${Math.abs(d.dE).toExponential(2)}\n|dL/L0|  ${d.dL.toExponential(2)}`;
+  const s = frame.sel;
+  $('inspect').textContent = view.selected === null ? 'Click a body' : s && s.id === view.selected
+    ? `id ${s.id}\nmass ${(s.m * 332946).toPrecision(3)} Earth\nrock ${(100 * (s.m - s.ice - s.gas) / s.m).toFixed(0)}%  ice ${(100 * s.ice / s.m).toFixed(0)}%  gas ${(100 * s.gas / s.m).toFixed(0)}%\na ${s.a.toFixed(4)} AU\ne ${s.e.toFixed(4)}` : `id ${view.selected}: ${i < 0 ? 'merged or accreted' : 'loading'}`;
+  $('log').textContent = frame.events.slice().reverse().map(e => `year ${e.t.toFixed(0)}: ${e.text}`).join('\n') || 'Nothing big yet';
+  histogram(frame.m);
+}
+function histogram(m) { // log2 mass bins relative to the lightest body
+  const c = $('hist'), g = c.getContext('2d'), bins = new Array(12).fill(0);
+  let lo = Infinity; for (const v of m) lo = Math.min(lo, v);
+  for (const v of m) bins[Math.min(11, Math.floor(Math.log2(v / lo) + 1e-9))]++;
+  const top = Math.log(1 + Math.max(...bins));
+  g.clearRect(0, 0, c.width, c.height);
+  bins.forEach((n, k) => {
+    const h = n ? 60 * Math.log(1 + n) / top : 0;
+    g.fillStyle = '#9fd0ff'; g.fillRect(k * 19, 64 - h, 17, h);
+    g.fillStyle = '#aaa'; g.font = '9px monospace'; g.fillText(2 ** k >= 1000 ? '2k' : String(2 ** k), k * 19, 76);
+  });
+}
+function restart() {
+  const n = Math.min(2000, Math.max(2, Math.round(+$('n').value) || 500)), seed = Math.round(+$('seed').value) || 1;
+  setPlaying(false); view.selected = null; view.cx = view.cy = 0; view.follow = $('follow').checked = false;
+  $('n').value = n; $('seed').value = seed; send({ type: 'select', id: null }); ready = false;
+  send({ type: 'new', cfg: { n, seed } });
+}
+$('play').onclick = () => setPlaying(!playing);
+$('speed').oninput = e => { const v = 10 ** +e.target.value; $('speedv').textContent = v.toFixed(v < 10 ? 1 : 0); send({ type: 'speed', value: v }); };
+$('restart').onclick = () => { if (confirm('Restart? This replaces the saved checkpoint at the next save.')) restart(); };
+$('follow').onchange = e => { view.follow = e.target.checked; render(); };
+$('dust').onchange = e => { view.dust = e.target.checked; render(); };
+$('save').onclick = checkpoint;
+$('export').onclick = () => send({ type: 'snapshot', reason: 'export' });
+$('import').onchange = async e => {
+  try { const f = e.target.files[0]; if (f) { const snapshot = JSON.parse(await f.text()); setPlaying(false); view.selected = null; send({ type: 'select', id: null }); send({ type: 'load', snapshot }); } }
+  catch (err) { status('Import failed: ' + err.message); }
+  e.target.value = '';
+};
+const cv = $('view');
+cv.onwheel = e => { e.preventDefault(); view.scale = Math.min(1e5, Math.max(20, view.scale * Math.exp(-e.deltaY * 0.001))); render(); };
+let drag = null, pinch = 0;
+const touches = new Map();
+const spread = () => { const [p, q] = [...touches.values()]; return Math.hypot(p.x - q.x, p.y - q.y); };
+const zoom = k => { view.scale = Math.min(1e5, Math.max(20, view.scale * k)); render(); };
+cv.onpointerdown = e => {
+  touches.set(e.pointerId, { x: e.clientX, y: e.clientY }); cv.setPointerCapture(e.pointerId);
+  if (touches.size === 2) { pinch = spread(); drag = null; }
+  else drag = { x: e.clientX, y: e.clientY, moved: false };
+};
+cv.onpointermove = e => {
+  if (!touches.has(e.pointerId)) return;
+  touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (touches.size === 2) { const d = spread(); if (pinch && d) zoom(d / pinch); pinch = d; return; }
+  if (!drag) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (!drag.moved && Math.hypot(dx, dy) < 4) return;
+  drag = { x: e.clientX, y: e.clientY, moved: true };
+  view.follow = $('follow').checked = false; view.cx -= dx / view.scale; view.cy += dy / view.scale; render();
+};
+cv.onpointercancel = e => { touches.delete(e.pointerId); drag = null; };
+cv.onpointerup = e => {
+  touches.delete(e.pointerId);
+  const click = drag && !drag.moved; drag = null;
+  if (!click || !frame) return;
+  const b = cv.getBoundingClientRect();
+  let best = 100, id = null;
+  for (let i = 0; i < frame.id.length; i++) {
+    const d = (cv.clientWidth / 2 + (frame.pos[3 * i] - view.cx) * view.scale - (e.clientX - b.left)) ** 2 +
+      (cv.clientHeight / 2 - (frame.pos[3 * i + 1] - view.cy) * view.scale - (e.clientY - b.top)) ** 2;
+    if (d < best) { best = d; id = frame.id[i]; }
+  }
+  view.selected = id; send({ type: 'select', id }); render();
+};
+setInterval(() => { if (playing) checkpoint(); }, 10000);
+document.addEventListener('visibilitychange', () => { if (document.hidden) checkpoint(); });
+window.addEventListener('resize', render);
+
+try {
+  const cp = await loadCheckpoint();
+  if (cp) { send({ type: 'load', snapshot: cp }); $('seed').value = cp.cfg.seed; $('n').value = cp.cfg.n; status(`Resumed checkpoint at ${cp.t.toFixed(1)} yr`); }
+  else { restart(); status('New run'); }
+} catch (e) { restart(); status('Checkpoint unavailable: ' + e.message); }
