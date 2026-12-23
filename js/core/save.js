@@ -1,6 +1,6 @@
 // Versioned save format. MIGRATIONS[v] turns a version v save into version v+1.
 import { defaults } from './params.js';
-export const VERSION = 3;
+export const VERSION = 4;
 
 export const MIGRATIONS = {
   // v1: no composition or gas. Bodies are plain solids and keep perfect merging.
@@ -16,6 +16,8 @@ export const MIGRATIONS = {
     lost: { drag: lost.drag, collisions: lost.merge, star: lost.star, gas: lost.gas },
     state: { collisions: { hitRuns }, gas: { left: gasLeft, taken: gasTaken, core: !!flags.core, giant: !!flags.giant } },
   }),
+  // v3: no close-encounter integration. Old runs keep the physics they were made with.
+  3: o => ({ ...o, version: 4, cfg: { encounterMass: 1000, ...o.cfg } }),
 };
 
 export function migrate(save) {

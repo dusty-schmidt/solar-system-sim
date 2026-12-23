@@ -3,7 +3,7 @@
 // State: q = heliocentric position (x,y,z), v = barycentric velocity (vx,vy,vz).
 import { EARTH, defaults, makeConfig } from './params.js';
 import { rng } from './rng.js';
-import { keplerDrift } from './kepler.js';
+import { hybridDrift, splitForces } from './encounter.js';
 import { solvers } from './solvers.js';
 import { PROCESSES } from './processes/index.js';
 import { collide } from './processes/collisions.js';
@@ -30,7 +30,7 @@ export class Sim {
     this.m0 = this.cfg.diskMass / this.cfg.n;
     this.px.set(this.x); this.py.set(this.y); this.pz.set(this.z);
     this.state = Object.fromEntries(PROCESSES.map(p => [p.name, p.init?.(this) ?? {}]));
-    this.solver.accelerations(this);
+    this.forces();
     this.initial = this.totals();
   }
   get solver() { return solvers[this.cfg.solver]; }
@@ -102,21 +102,15 @@ export class Sim {
     const [px, py, pz] = this.momentum(), k = h / this.M;
     for (let i = 0; i < this.n; i++) { this.x[i] += k * px; this.y[i] += k * py; this.z[i] += k * pz; }
   }
-  drift(h) {
-    const s = [0, 0, 0, 0, 0, 0], mu = G * this.M;
-    for (let i = 0; i < this.n; i++) {
-      s[0] = this.x[i]; s[1] = this.y[i]; s[2] = this.z[i]; s[3] = this.vx[i]; s[4] = this.vy[i]; s[5] = this.vz[i];
-      keplerDrift(s, mu, h);
-      this.x[i] = s[0]; this.y[i] = s[1]; this.z[i] = s[2]; this.vx[i] = s[3]; this.vy[i] = s[4]; this.vz[i] = s[5];
-    }
-  }
+  drift(h) { hybridDrift(this, h, G * this.M); }
+  forces() { this.solver.accelerations(this); splitForces(this); }
   step() {
     const h = this.cfg.dt;
     this.px.set(this.x); this.py.set(this.y); this.pz.set(this.z);
     this.kick(h / 2); this.jump(h / 2); this.drift(h); this.jump(h / 2);
     this.t += h; this.steps++;
     this.run('drift', h);
-    this.solver.accelerations(this);
+    this.forces();
     this.kick(h / 2);
     this.run('post', h);
   }
@@ -173,7 +167,7 @@ export class Sim {
     Object.assign(s.lost, structuredClone(o.lost));
     for (const k in o.state) s.state[k] = { ...s.state[k], ...o.state[k] };
     s.px.set(s.x); s.py.set(s.y); s.pz.set(s.z);
-    s.solver.accelerations(s);
+    s.forces();
     return s;
   }
 }
