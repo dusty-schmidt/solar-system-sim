@@ -2,20 +2,23 @@
 
 Watch planets form. You start with a star and a disk of a few hundred small rocky and icy bodies. Gravity does the rest:
 they collide, merge and grow, and the biggest can pull in gas and become giants. It runs in your browser, with nothing to
-install except a way to serve the files.
+install except Python to serve the files.
 
 ![A gas giant selected in a heavy disk, with its details window open](docs/screenshot.png)
 
 ## Run it
 
-You need [Python 3](https://www.python.org/) (any simple web server works) and a current browser.
+You need [Python 3](https://www.python.org/) and a current browser.
 
     git clone https://github.com/dusty-schmidt/solar-system-sim.git
     cd solar-system-sim
-    python3 -m http.server 8765 --bind 127.0.0.1
+    python3 serve.py
 
 Then open http://127.0.0.1:8765/ and press **Play**. On Windows, use `python` if `python3` is not found. Ctrl+C stops it.
 Opening `index.html` directly does not work, because browsers block its modules without a server.
+
+To update, run `git pull` and reload the page; the server can keep running. If you see an error right after an update, your
+browser may still hold old files: clear its cached files (not site data, which holds your saved run) and reload.
 
 ## Things to try
 
