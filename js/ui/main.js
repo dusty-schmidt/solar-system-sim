@@ -1,12 +1,13 @@
 import { Canvas2DRenderer } from './renderer.js';
-import { SCHEMA, PRESETS, EARTH, forStar, isBoosted, makeConfig } from '../core/params.js';
+import { SCHEMA, PRESETS, EARTH, forDisk, forStar, isBoosted, makeConfig } from '../core/params.js';
 import { DetailWindow } from './detail.js';
 import { saveCheckpoint, loadCheckpoint } from './store.js';
 const $ = id => document.getElementById(id);
 const worker = new Worker(new URL('../worker.js', import.meta.url), { type: 'module' });
 const renderer = new Canvas2DRenderer($('view'));
 const view = { cx: 0, cy: 0, scale: 150, selected: null, follow: false, dust: true };
-view.scale = Math.max(20, Math.min($('view').clientWidth, $('view').clientHeight) / 9.4); // fit the 4.5 AU disk
+const fit = cfg => { view.cx = view.cy = 0; view.scale = Math.min($('view').clientWidth, $('view').clientHeight) / (2.1 * cfg.rOut); };
+fit(makeConfig());
 const MIN_ZOOM = 1; // pixels per AU; far enough out to see scattered planets
 let frame = null, playing = false, ready = false;
 
@@ -32,7 +33,7 @@ worker.onerror = e => status('Worker error: ' + e.message);
 worker.onmessage = async ({ data: d }) => {
   if (d.type === 'frame') { frame = d; ready = true; render(); }
   else if (d.type === 'detail') { if (d.detail.id === view.selected) detail.show(d.detail); }
-  else if (d.type === 'loaded') { showConfig(d.cfg); status(`Loaded run at ${d.t.toFixed(1)} yr`); }
+  else if (d.type === 'loaded') { showConfig(d.cfg); fit(d.cfg); status(`Loaded run at ${d.t.toFixed(1)} yr`); }
   else if (d.type === 'error') { setPlaying(false); status('Error: ' + d.message); }
   else if (d.reason === 'export') {
     const a = document.createElement('a');
@@ -70,8 +71,8 @@ function histogram(m) { // log2 mass bins relative to the lightest body
 function restart() {
   const n = Math.min(2000, Math.max(2, Math.round(+$('n').value) || 500)), seed = Math.round(+$('seed').value) || 1;
   const mp = param('diskMass'), diskMass = Math.min(mp.max, Math.max(mp.min, (+$('diskMass').value || earths(mp.default)) * EARTH));
-  const cfg = { ...PRESETS[$('preset').value]?.config, ...forStar(Math.min(3, Math.max(0.1, +$('starMass').value || 1))), n, seed, diskMass };
-  setPlaying(false); select(null); view.cx = view.cy = 0; view.follow = $('follow').checked = false;
+  const cfg = { ...PRESETS[$('preset').value]?.config, ...forStar(Math.min(3, Math.max(0.1, +$('starMass').value || 1))), ...forDisk(diskMass), n, seed };
+  setPlaying(false); select(null); fit(makeConfig(cfg)); view.follow = $('follow').checked = false;
   showConfig(makeConfig(cfg)); ready = false;
   send({ type: 'new', cfg });
 }

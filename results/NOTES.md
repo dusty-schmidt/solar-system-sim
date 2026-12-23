@@ -1,9 +1,22 @@
 # Sweep notes
 
-## Current: sweep-all-pairs.csv
+## Current: sweep-wide-disk.csv
+
+Current defaults: disk to 12 AU, gas 100x the solids and limited to what is near a planet, gasTau 3000, n=500, 30000 yr, seeds 1-3.
+
+| diskEarths | giants | where (AU) | giant masses (Earth) | first giant (yr) | worst peak |dE/E0| |
+|---|---|---|---|---|---|
+| 30 (default) | 0 | | largest planet 1.1 to 1.3 | | 6.9e-9 |
+| 240 (Heavy disk) | 1 to 2 | 2.8 to 6.1 | 293 to 354 | 1754 to 3384 | 2.5e-5 |
+| 400 | 2 to 4 | 1.6 to 10.2 | 186 to 693 | 323 to 516 | 6.7e-5 |
+
+Other stars (sweep-wide-disk-stars.csv, 240 Earth masses, 10000 yr, 2 seeds): around 0.5 Suns giants at 1.0 to 3.3 AU, around 2 Suns
+at 1.9 to 6.4 AU, later and lighter. How the settings were chosen: outer-giants-explore.txt.
+
+## Older: narrow disk (0.5 to 4.5 AU), sweep-all-pairs.csv
 
 Setup: n=500, 30000 simulated years, diskEarths 5/60/150/300 x gasTau 1000/10000 x seeds 1-3, dt=0.01, all pairs with
-close-encounter integration (the current defaults). 24 of 24 rows complete.
+close-encounter integration. 24 of 24 rows complete.
 
 | diskEarths | peak |dE/E0| | giants per run at the end | largest body (Earth masses) |
 |---|---|---|---|

@@ -6,13 +6,15 @@ const num = (key, def, min, max, units, kind, desc) => ({ key, type: 'number', d
 const bool = (key, def, kind, desc) => ({ key, type: 'boolean', default: def, units: '', kind, desc });
 const str = (key, def, kind, desc) => ({ key, type: 'string', default: def, units: '', kind, desc });
 
+const GAS_TO_SOLIDS = 100; // usual ratio for young disks
+
 export const SCHEMA = [
   num('seed', 1, -2147483648, 4294967295, '', 'setup', 'random seed of the initial disk'),
   num('n', 500, 1, 5000, 'bodies', 'setup', 'initial planetesimal count (UI allows 2000)'),
   num('starMass', 1, 0.05, 20, 'Msun', 'setup', 'initial star mass'),
-  num('diskMass', 1.5e-5, 1e-9, 0.05, 'Msun', 'assumption', 'total solid mass'),
+  num('diskMass', 30 * EARTH, 1e-9, 0.05, 'Msun', 'assumption', 'total solid mass'),
   num('rIn', 0.5, 0.05, 100, 'AU', 'assumption', 'disk inner edge'),
-  num('rOut', 4.5, 0.1, 200, 'AU', 'assumption', 'disk outer edge'),
+  num('rOut', 12, 0.1, 200, 'AU', 'assumption', 'disk outer edge'),
   num('dt', 0.01, 1e-5, 1, 'yr', 'numerical', 'time step'),
   num('radiusInflation', 50, 1, 5000, 'x', 'assumption', 'collision radius multiplier; speeds up growth'),
   num('softening', 1e-4, 0, 0.1, 'AU', 'numerical', 'Plummer softening'),
@@ -21,7 +23,7 @@ export const SCHEMA = [
   num('eta', 0.002, 0, 0.5, '', 'assumption', 'gas speed is (1-eta) v_Kepler'),
   num('stopTime0', 2000, 1e-3, 1e12, 'yr', 'assumption', 'drag stopping time of an initial body at 1 AU'),
   num('gasPower', 1.5, 0, 5, '', 'assumption', 'radial exponent of stopping time'),
-  num('gasTau', 1000, 1, 1e12, 'yr', 'assumption', 'gas dissipation e-folding time'),
+  num('gasTau', 3000, 1, 1e12, 'yr', 'assumption', 'gas dissipation e-folding time'),
   num('encounterMass', 0, 0, 1000, 'Msun', 'numerical', 'pairs at least this heavy (combined) get close-encounter integration; 0 = all pairs, 1000 = off'),
   str('solver', 'direct', 'numerical', 'gravity solver module'),
   str('collisionModel', 'outcomes', 'setup', 'collision module'),
@@ -30,9 +32,10 @@ export const SCHEMA = [
   num('iceFraction', 0.5, 0, 1, '', 'assumption', 'ice mass fraction beyond the snow line'),
   bool('gasAccretion', true, 'setup', 'enable gas accretion'),
   num('critCore', 10 * EARTH, 0.01 * EARTH, 1000 * EARTH, 'Msun', 'assumption', 'core mass that starts gas accretion'),
-  num('gasDiskMass', 0.01, 0, 0.5, 'Msun', 'assumption', 'H/He reservoir'),
+  num('gasDiskMass', GAS_TO_SOLIDS * 30 * EARTH, 0, 0.5, 'Msun', 'assumption', 'H/He reservoir'),
   num('gasKH', 500, 1, 1e9, 'yr', 'assumption', 'envelope e-folding time at critCore (compressed)'),
   num('maxPlanet', 318 * EARTH, EARTH, 0.1, 'Msun', 'assumption', 'gas growth stops here (crude gap limit)'),
+  num('gasExtent', 30, 0, 1000, 'AU', 'assumption', 'outer radius of the gas; sets how much is near a planet. 0 = gas is available everywhere'),
   num('hitRunSpeed', 1.2, 1, 10, 'v_esc', 'assumption', 'hit-and-run speed threshold'),
   num('restitution', 0.5, 0, 1, '', 'assumption', 'normal velocity kept after a bounce'),
 ];
@@ -52,9 +55,14 @@ export function makeConfig(input = {}) {
   return { ...defaults(), ...input };
 }
 
+// Gas goes with the solids.
+export function forDisk(diskMass) {
+  return { diskMass, gasDiskMass: Math.min(SCHEMA.find(p => p.key === 'gasDiskMass').max, GAS_TO_SOLIDS * diskMass) };
+}
+
 export const PRESETS = {
   default: { label: 'Default', config: {} },
-  'heavy-disk': { label: 'Heavy disk (BOOSTED: 60 Earth masses of solids)', config: { diskMass: 60 * EARTH } },
+  'heavy-disk': { label: 'Heavy disk (BOOSTED: 240 Earth masses of solids)', config: forDisk(240 * EARTH) },
 };
 // A body counts as a planet once it has grown from at least 5 starting bodies and has about Mercury's mass.
 export const planetMass = cfg => Math.max(0.05 * EARTH, 5 * cfg.diskMass / cfg.n);

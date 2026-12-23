@@ -4,7 +4,7 @@ Watch planets form. You start with a star and a disk of a few hundred small rock
 they collide, merge and grow, and the biggest can pull in gas and become giants. It runs in your browser, with nothing to
 install except Python to serve the files.
 
-![A gas giant selected in a heavy disk, with its details window open](docs/screenshot.png)
+![A rocky planet and its details window, with a gas giant (violet) farther out](docs/screenshot.png)
 
 ## Run it
 
@@ -24,10 +24,11 @@ browser may still hold old files: clear its cached files (not site data, which h
 
 Changes to the disk or star apply when you press **Restart from seed**.
 
-- **Make gas giants.** Set solids to 300 Earth masses, restart, and turn the speed all the way up. The first giants usually
-  appear after 100 to 300 simulated years.
-- **See a quieter system.** The default disk has 5 Earth masses of solids. It grows small rocky and icy worlds, no giants.
-- **Change the star.** Try 0.3 or 2 Suns. Around a star of 2 Suns, the whole disk is too warm for ice.
+- **Make gas giants.** Set solids to 400 Earth masses and N to 300, restart, and turn the speed all the way up. The first
+  giants usually appear after a few hundred simulated years. The Heavy disk preset (240) makes fewer, and takes 2,000 to 3,000.
+- **Grow Earths.** The default disk has 30 Earth masses of solids, about what the young solar system had out to 12 AU. It
+  makes rocky and icy worlds up to about Earth's mass, no giants.
+- **Change the star.** Around 0.5 Suns the ice line, and the giants, sit much closer in. Around 2 Suns only the outer edge is icy.
 - **Click any body** to see what it is made of, how it grew, where its material came from and what hit it.
 - **Change the seed** for a different starting disk. The same settings and seed start the same system.
 - **Scroll to zoom out** (pinch on a phone) to find planets that were thrown far out.
@@ -36,11 +37,12 @@ Colours: orange is rock, blue is ice, violet is gas. Labels show mass in Earth m
 
 ## How realistic is it?
 
-The gravity is careful: every body pulls on every other, and energy is conserved to about 0.02% or better over 30,000 years
+The gravity is careful: every body pulls on every other, and energy is conserved to about 0.01% or better over 30,000 years
 in our tests. The rest is simplified, so enjoy the patterns but do not trust the exact numbers:
 
 - **Bodies collide far too easily.** They count as 50 times wider than they are, so planets form in thousands of years, not millions.
-- **Gas giants form too close to the star.** The disk ends at 4.5 AU, inside Jupiter's real orbit, and cores gather gas at any distance.
+- **Giants depend on simple rules.** They form near and beyond the ice line, as expected, but their exact masses and distances
+  follow from assumptions about how much gas a planet can reach.
 - **Collisions only merge or bounce.** Nothing shatters, and there are no lasting moons yet.
 - **It starts with small bodies, not dust.** The faint haze is decoration.
 

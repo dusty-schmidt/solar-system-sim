@@ -1,13 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Sim, G, EARTH } from '../js/core/sim.js';
+import { gasIsolationMass } from '../js/core/processes/gas.js';
 import { classify } from '../js/core/collisions.js';
 
 const sum = a => a.reduce((x, y) => x + y, 0);
 const near = (a, b, tol) => assert.ok(Math.abs(a - b) <= tol, `${a} != ${b}`);
 
 test('snow line: ice only beyond it, denser solids outside, total mass unchanged', () => {
-  const s = new Sim({ n: 2000 }), c = s.cfg;
+  const s = new Sim({ n: 2000, rOut: 4.5 }), c = s.cfg;
   let inner = 0, outer = 0;
   for (let i = 0; i < s.n; i++) {
     const r = Math.hypot(s.x[i], s.y[i]), out = r >= c.iceLine;
@@ -44,7 +45,7 @@ test('gas accretion: mass budget, limit and diagnostics', () => {
 });
 
 test('gas accretion cannot exceed the remaining gas; small cores get none', () => {
-  const s = core({ gasDiskMass: 1e-5 });
+  const s = core({ gasDiskMass: 1e-5, gasExtent: 0 });
   for (let i = 0; i < 5000; i++) s.step();
   assert.ok(s.state.gas.taken <= 1e-5 && s.state.gas.taken > 0);
   const small = core({ critCore: 20 * EARTH });
@@ -96,4 +97,13 @@ test('version 1 checkpoint loads with defaults for new fields', () => {
   assert.equal(s.cfg.collisionModel, 'merge');
   assert.equal(sum(s.ice) + sum(s.gas), 0);
   assert.ok(Number.isFinite(s.diagnostics().dE));
+});
+
+test('gas supply limits planets near the star, but not far out', () => {
+  const at = r => gasIsolationMass(r, 0.01, 1, 30) / EARTH;
+  assert.ok(at(1) > 15 && at(1) < 25 && at(5.2) > 200);
+  near(at(4) / at(1), 8, 1e-9); // grows as r^1.5
+  assert.equal(gasIsolationMass(1, 0.01, 1, 0), Infinity);
+  const grow = a => { const s = new Sim({ drag: false, gasKH: 50, gasTau: 1e6 }, [{ x: a, m: 15 * EARTH, vy: Math.sqrt(G / a) }]); for (let i = 0; i < 20000; i++) s.step(); return s.m[0] / EARTH; };
+  assert.ok(grow(1) < 25 && grow(8) > 300);
 });
