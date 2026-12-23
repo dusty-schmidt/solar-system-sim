@@ -1,7 +1,8 @@
 // DOM-free physics core. Units: AU, solar masses, years.
-// Integrator: democratic-heliocentric Wisdom-Holman (symplectic without drag/mergers).
+// Integrator: democratic-heliocentric Wisdom-Holman (symplectic without drag/mergers),
+// with hybrid close-encounter integration for massive pairs (encounter.js).
 // State: q = heliocentric position (x,y,z), v = barycentric velocity (vx,vy,vz).
-import { EARTH, defaults, makeConfig } from './params.js';
+import { EARTH, makeConfig } from './params.js';
 import { rng } from './rng.js';
 import { hybridDrift, splitForces } from './encounter.js';
 import { solvers } from './solvers.js';
@@ -12,7 +13,6 @@ import { VERSION, migrate } from './save.js';
 export const G = 4 * Math.PI ** 2;
 export const DENSITY = 3000 * 1.495978707e11 ** 3 / 1.98892e30; // 3000 kg/m^3 in Msun/AU^3
 export { EARTH };
-export const DEFAULTS = defaults();
 const FIELDS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'm', 'id', 'ice', 'gas'];
 
 export class Sim {

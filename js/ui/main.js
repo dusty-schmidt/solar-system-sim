@@ -46,7 +46,7 @@ function render() {
   $('boost').hidden = !isBoosted(frame.cfg);
   $('boost').textContent = `BOOSTED RUN: ${earths(frame.cfg.diskMass)} Earth masses of solids (default ${earths(param('diskMass').default)})`;
   const d = frame.diag;
-  $('diag').textContent = `t        ${d.t.toFixed(1)} yr\nbodies   ${d.n}\nmergers  ${d.mergers}\nbounces  ${d.hitRuns}\ngiants   ${d.giants}\nlargest  ${d.largestEarth.toPrecision(3)} Earth\ngas left ${(d.gasLeft * 332946).toPrecision(3)} Earth\nto star  ${d.accreted}\n|dE/E0|  ${Math.abs(d.dE).toExponential(2)}\n|dL/L0|  ${d.dL.toExponential(2)}`;
+  $('diag').textContent = `t        ${d.t.toFixed(1)} yr\nbodies   ${d.n}\nmergers  ${d.mergers}\nbounces  ${d.hitRuns}\ngiants   ${d.giants}\nlargest  ${d.largestEarth.toPrecision(3)} Earth\ngas left ${Math.round(d.gasLeft / EARTH)} Earth masses\nto star  ${d.accreted}\n|dE/E0|  ${Math.abs(d.dE).toExponential(2)}\n|dL/L0|  ${d.dL.toExponential(2)}`;
   const s = frame.sel;
   $('inspect').textContent = view.selected === null ? 'Click a body' : s && s.id === view.selected
     ? `id ${s.id}\nmass ${(s.m * 332946).toPrecision(3)} Earth\nrock ${(100 * (s.m - s.ice - s.gas) / s.m).toFixed(0)}%  ice ${(100 * s.ice / s.m).toFixed(0)}%  gas ${(100 * s.gas / s.m).toFixed(0)}%\na ${s.a.toFixed(4)} AU\ne ${s.e.toFixed(4)}` : `id ${view.selected}: ${i < 0 ? 'merged or accreted' : 'loading'}`;

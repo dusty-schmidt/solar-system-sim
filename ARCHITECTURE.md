@@ -6,6 +6,7 @@
 |---|---|
 | core/params.js | parameter schema, presets, validation |
 | core/sim.js | state arrays, Wisdom-Holman step, diagnostics, save/load |
+| core/encounter.js | hybrid close-encounter integration |
 | core/processes/ | physics processes run by the step loop |
 | core/collisions.js | collision outcome models |
 | core/solvers.js | gravity solvers |
@@ -13,7 +14,7 @@
 | worker.js, ui/ | browser front end |
 | tools/ | headless run, reference check, parameter sweep |
 
-Step: half kick, jump, Kepler drift, jump, `drift` processes (collisions, star), accelerations, half kick, `post` processes (drag, gas).
+Step: half kick, jump, drift (Kepler, or numerical for close massive pairs), jump, `drift` processes (collisions, star), accelerations (close-pair share removed), half kick, `post` processes (drag, gas).
 
 ## Add a parameter
 Add one entry to SCHEMA in params.js (name, units, default, range, description, kind), then read `s.cfg.name`.

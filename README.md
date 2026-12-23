@@ -16,8 +16,9 @@ The star moves consistently (barycentric velocities, heliocentric positions).
 ## Approximations
 - Starts with planetesimals, not micron dust. The dust haze is cosmetic only.
 - Radii are inflated 50x (3000 kg/m^3) so growth is visible on short runs; this speeds up accretion unrealistically.
-- Close encounters: Plummer softening 1e-4 AU and a swept (straight-chord) collision test. No hybrid/adaptive
-  integrator, so strong encounters are less accurate than the far field. Bodies inside 0.1 AU are absorbed by the star.
+- Close encounters: pairs of at least 3 Earth masses combined use a hybrid integrator (Chambers 1999,
+  js/core/encounter.js), tested to |dE/E0| < 1e-3. Lighter pairs rely on Plummer softening 1e-4 AU only, so their
+  strong encounters are less accurate. Collisions use a swept (straight-chord) test once per step. Bodies inside 0.1 AU are absorbed by the star.
 - Collisions either merge or hit-and-run (see js/core/collisions.js for the rule, its sources and the assumed threshold).
   No fragmentation or spin. A bounce is an impulse along the line of centres with restitution 0.5 (assumed).
 - Drag is a parametrised stopping time toward (1-eta) v_K, ~r^1.5 (radial density profile) and growing as exp(t/1000 yr).

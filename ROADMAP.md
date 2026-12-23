@@ -1,6 +1,6 @@
 # Roadmap (in order)
-1. Accuracy with massive bodies: heavy-disk runs show large residual energy drift. Add close-encounter handling
-   (hybrid or adaptive integrator) and a time-step convergence test before trusting giant results.
+1. Time-step convergence study of heavy runs; then decide the encounter mass threshold (now 3 Earth masses) and
+   make the encounter integrator faster, so lighter pairs can use it too.
 2. Replace the constant hit-and-run threshold with the Genda et al. 2012 fitted critical speed (check the formula in the PDF).
 3. Gas accretion: replace the compressed timescale and hard mass cap with a sourced model and gap opening.
 4. Barnes-Hut or GPU gravity for larger N.
