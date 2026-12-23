@@ -1,8 +1,12 @@
 // Collision model interface: resolve(sim, i, j) -> {type: 'merge' | 'hit-and-run' | 'none', ...}.
-// 'outcomes': an impact is grazing when b = sin(angle) > R_big / (R_big + R_small) (Asphaug 2010;
-// Leinhardt & Stewart 2012). A grazing impact is hit-and-run if v_imp / v_esc > cfg.hitRunSpeed.
-// The single speed threshold is a simplification of the fitted critical speed of Genda, Kokubo & Ida
-// 2012. Citations are from memory. v_esc uses PHYSICAL (un-inflated) radii; v_imp^2 = v_inf^2 + v_esc^2.
+// 'outcomes': an impact is grazing when b = sin(angle) > b_crit = R_big / (R_big + R_small).
+// Definition: Asphaug 2010 (Chemie der Erde 70, 199), as restated by Leinhardt & Stewart 2012
+// (ApJ 745, 79; https://iopscience.iop.org/article/10.1088/0004-637X/745/1/79). The formula was
+// checked against a secondary quotation, not the Asphaug original.
+// A grazing impact is hit-and-run if v_imp / v_esc > cfg.hitRunSpeed. The constant threshold is OUR
+// ASSUMPTION: Genda, Kokubo & Ida 2012 (ApJ 744, 137) report critical speeds of about 1.09-1.57 v_esc
+// in quoted cases, varying with impact angle and mass ratio. Their fitted formula is not implemented.
+// v_esc uses PHYSICAL (un-inflated) radii; v_imp^2 = v_inf^2 + v_esc^2.
 export const mergeModel = { name: 'merge', resolve: () => ({ type: 'merge' }) };
 
 export function classify(vInfOverVesc, b, bCrit, threshold) {
