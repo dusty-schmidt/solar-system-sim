@@ -1,5 +1,5 @@
 import { Canvas2DRenderer } from './renderer.js';
-import { SCHEMA, PRESETS, EARTH, isBoosted, makeConfig } from '../core/params.js';
+import { SCHEMA, PRESETS, EARTH, forStar, isBoosted, makeConfig } from '../core/params.js';
 import { saveCheckpoint, loadCheckpoint } from './store.js';
 const $ = id => document.getElementById(id);
 const worker = new Worker(new URL('../worker.js', import.meta.url), { type: 'module' });
@@ -13,7 +13,7 @@ for (const [id, p] of Object.entries(PRESETS)) $('preset').add(new Option(p.labe
 $('preset').add(new Option('Custom disk mass', 'custom'));
 const earths = m => +(m / EARTH).toPrecision(3);
 function showConfig(cfg) {
-  $('n').value = cfg.n; $('seed').value = cfg.seed; $('diskMass').value = earths(cfg.diskMass);
+  $('n').value = cfg.n; $('seed').value = cfg.seed; $('diskMass').value = earths(cfg.diskMass); $('starMass').value = +cfg.starMass.toPrecision(3);
   $('preset').value = Object.keys(PRESETS).find(k => earths(makeConfig(PRESETS[k].config).diskMass) === earths(cfg.diskMass)) ?? 'custom';
 }
 $('preset').onchange = () => { const p = PRESETS[$('preset').value]; if (p) $('diskMass').value = earths(makeConfig(p.config).diskMass); };
@@ -46,7 +46,7 @@ function render() {
   $('boost').hidden = !isBoosted(frame.cfg);
   $('boost').textContent = `BOOSTED RUN: ${earths(frame.cfg.diskMass)} Earth masses of solids (default ${earths(param('diskMass').default)})`;
   const d = frame.diag;
-  $('diag').textContent = `t        ${d.t.toFixed(1)} yr\nbodies   ${d.n}\nmergers  ${d.mergers}\nbounces  ${d.hitRuns}\ngiants   ${d.giants}\nlargest  ${d.largestEarth.toPrecision(3)} Earth\ngas left ${Math.round(d.gasLeft / EARTH)} Earth masses\nto star  ${d.accreted}\n|dE/E0|  ${Math.abs(d.dE).toExponential(2)}\n|dL/L0|  ${d.dL.toExponential(2)}`;
+  $('diag').textContent = `t        ${d.t.toFixed(1)} yr\nbodies   ${d.n}\nmergers  ${d.mergers}\nbounces  ${d.hitRuns}\ngiants   ${d.giants}\nlargest  ${d.largestEarth.toPrecision(3)} Earth\ngas left ${Math.round(d.gasLeft / EARTH)} Earth masses\nstar     ${d.starMass.toPrecision(3)} x Sun\nto star  ${d.accreted}\n|dE/E0|  ${Math.abs(d.dE).toExponential(2)}\n|dL/L0|  ${d.dL.toExponential(2)}`;
   const s = frame.sel;
   $('inspect').textContent = view.selected === null ? 'Click a body' : s && s.id === view.selected
     ? `id ${s.id}\nmass ${(s.m * 332946).toPrecision(3)} Earth\nrock ${(100 * (s.m - s.ice - s.gas) / s.m).toFixed(0)}%  ice ${(100 * s.ice / s.m).toFixed(0)}%  gas ${(100 * s.gas / s.m).toFixed(0)}%\na ${s.a.toFixed(4)} AU\ne ${s.e.toFixed(4)}` : `id ${view.selected}: ${i < 0 ? 'merged or accreted' : 'loading'}`;
@@ -68,7 +68,7 @@ function histogram(m) { // log2 mass bins relative to the lightest body
 function restart() {
   const n = Math.min(2000, Math.max(2, Math.round(+$('n').value) || 500)), seed = Math.round(+$('seed').value) || 1;
   const mp = param('diskMass'), diskMass = Math.min(mp.max, Math.max(mp.min, (+$('diskMass').value || earths(mp.default)) * EARTH));
-  const cfg = { ...PRESETS[$('preset').value]?.config, n, seed, diskMass };
+  const cfg = { ...PRESETS[$('preset').value]?.config, ...forStar(Math.min(3, Math.max(0.1, +$('starMass').value || 1))), n, seed, diskMass };
   setPlaying(false); view.selected = null; view.cx = view.cy = 0; view.follow = $('follow').checked = false;
   showConfig(makeConfig(cfg)); send({ type: 'select', id: null }); ready = false;
   send({ type: 'new', cfg });

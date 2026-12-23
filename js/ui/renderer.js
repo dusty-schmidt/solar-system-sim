@@ -1,3 +1,4 @@
+import { EARTH, planetMass } from '../core/params.js';
 // Renderer interface: draw(frame, view). 2D canvas now; 3D is a stub (state is already 3D).
 export class Canvas2DRenderer {
   constructor(canvas) { this.c = canvas; this.g = canvas.getContext('2d'); }
@@ -10,8 +11,6 @@ export class Canvas2DRenderer {
       g.beginPath(); g.arc(sx(0), sy(0), 4.5 * view.scale, 0, 7); g.moveTo(sx(0.5), sy(0)); g.arc(sx(0), sy(0), 0.5 * view.scale, 0, 7, true); g.fill();
     }
     g.fillStyle = '#ffd35a'; g.beginPath(); g.arc(sx(0), sy(0), 7, 0, 7); g.fill();
-    g.setLineDash([4, 6]); g.strokeStyle = '#5b86a8'; g.beginPath(); g.arc(sx(0), sy(0), f.iceLine * view.scale, 0, 7); g.stroke(); g.setLineDash([]);
-    g.fillStyle = '#5b86a8'; g.font = '11px monospace'; g.fillText('ice line', sx(0) - 24, sy(f.iceLine) - 4);
     let m0 = Infinity; for (const m of f.m) m0 = Math.min(m0, m);
     const radius = i => Math.min(11, 1.5 * Math.cbrt(f.m[i] / m0)); // marker size, not physical radius
     for (let i = 0; i < f.m.length; i++) {
@@ -20,14 +19,16 @@ export class Canvas2DRenderer {
       g.beginPath(); g.arc(x, y, radius(i), 0, 7); g.fill();
       if (f.id[i] === view.selected) { g.strokeStyle = '#ff4d6d'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, radius(i) + 4, 0, 7); g.stroke(); g.lineWidth = 1; }
     }
-    // Label the three largest bodies, skipping labels that would overlap.
-    const top = Array.from(f.m.keys()).sort((a, b) => f.m[b] - f.m[a]).slice(0, 3), used = [];
+    // Label every planet, largest first; a label that would cover another one moves to a free side if there is one.
+    const used = [], big = planetMass(f.cfg);
     g.font = '11px monospace'; g.fillStyle = '#fff';
-    for (const i of top) {
-      const text = `#${f.id[i]} ${(f.m[i] * 332946).toPrecision(2)} Me`;
-      const x = Math.min(w - 90, sx(f.pos[3 * i]) + radius(i) + 2), y = sy(f.pos[3 * i + 1]) - 4;
-      if (used.some(([u, v]) => Math.abs(u - x) < 90 && Math.abs(v - y) < 12)) continue;
-      used.push([x, y]); g.fillText(text, x, y);
+    for (const i of Array.from(f.m.keys()).filter(i => f.m[i] >= big).sort((a, b) => f.m[b] - f.m[a])) {
+      const text = `#${f.id[i]} ${+(f.m[i] / EARTH).toPrecision(2)} Me`, tw = g.measureText(text).width, r = radius(i) + 2;
+      const x = sx(f.pos[3 * i]), y = sy(f.pos[3 * i + 1]);
+      if (x < 0 || x > w || y < 0 || y > h) continue;
+      const spots = [[x + r, y - 4], [x - r - tw, y - 4], [x - tw / 2, y - r - 3], [x - tw / 2, y + r + 9]].filter(([u]) => u >= 0 && u + tw <= w);
+      const spot = spots.find(([u, v]) => !used.some(([p, q, t]) => u < p + t + 4 && p < u + tw + 4 && Math.abs(v - q) < 12)) ?? spots[0];
+      if (spot) { used.push([...spot, tw]); g.fillText(text, ...spot); }
     }
   }
 }

@@ -11,7 +11,7 @@ function post(force) {
   let sel = null;
   const k = follow === null ? -1 : sim.id.indexOf(follow);
   if (k >= 0) sel = { id: follow, m: sim.m[k], ice: sim.ice[k], gas: sim.gas[k], ...sim.elements(k) };
-  postMessage({ type: 'frame', t: sim.t, pos, m, id, sel, diag: { ...diag, t: sim.t, n }, ice, gas, iceLine: sim.cfg.iceLine, cfg: sim.cfg, events: sim.events.slice(-12), playing }, [pos.buffer, m.buffer, id.buffer, ice.buffer, gas.buffer]);
+  postMessage({ type: 'frame', t: sim.t, pos, m, id, sel, diag: { ...diag, t: sim.t, n }, ice, gas, cfg: sim.cfg, events: sim.events.slice(-12), playing }, [pos.buffer, m.buffer, id.buffer, ice.buffer, gas.buffer]);
 }
 function fail(e) { playing = false; postMessage({ type: 'error', message: e.message }); }
 // speed = simulated years per wall second (upper bound; limited by CPU).

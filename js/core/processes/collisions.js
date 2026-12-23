@@ -26,7 +26,7 @@ function detect(s) {
 function merge(s, a, b, dead) {
   const [i, j] = s.m[a] >= s.m[b] ? [a, b] : [b, a];
   const M = s.m[i] + s.m[j], wi = s.m[i] / M, wj = s.m[j] / M;
-  if (s.isBig(i, j)) s.event(`Big impact: #${s.id[j]} merged into #${s.id[i]}, now ${(M / EARTH).toPrecision(2)} Earth masses`);
+  if (s.isBig(i, j)) s.event(`Big impact: #${s.id[j]} merged into #${s.id[i]}, now ${+(M / EARTH).toPrecision(2)} Earth masses`);
   for (const k of ['x', 'y', 'z', 'vx', 'vy', 'vz']) s[k][i] = wi * s[k][i] + wj * s[k][j];
   s.record({ t: s.t, kind: 'merge', into: s.id[i], from: s.id[j], mass: M });
   s.m[i] = M; s.ice[i] += s.ice[j]; s.gas[i] += s.gas[j]; dead.add(j); s.mergers++;

@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { Sim } from '../js/core/sim.js';
 import { registerProcess } from '../js/core/processes/index.js';
 import { collisionModels } from '../js/core/collisions.js';
-import { makeConfig, PRESETS, isBoosted } from '../js/core/params.js';
+import { makeConfig, PRESETS, forStar, isBoosted } from '../js/core/params.js';
 import { migrate, VERSION } from '../js/core/save.js';
 
 const read = f => JSON.parse(readFileSync(new URL(`./fixtures/${f}`, import.meta.url)));
@@ -24,6 +24,14 @@ for (const v of [1, 2]) test(`real version ${v} save loads and continues exactly
 test('newer or malformed saves are rejected', () => {
   assert.throws(() => Sim.deserialize({ version: VERSION + 1, m: [] }));
   assert.throws(() => Sim.deserialize({ version: 1 }));
+});
+
+test('star mass sets the snow line and keeps the steps per orbit', () => {
+  const sun = makeConfig(forStar(1)), heavy = makeConfig(forStar(3));
+  assert.deepEqual(sun, makeConfig());
+  assert.ok(Math.abs(heavy.dt * Math.sqrt(3) - sun.dt) < 1e-15);
+  assert.ok(makeConfig(forStar(0.5)).iceLine < 1 && heavy.iceLine > heavy.rOut);
+  makeConfig(forStar(0.1));
 });
 
 test('schema validates input and presets are marked', () => {

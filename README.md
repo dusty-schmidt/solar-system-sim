@@ -26,6 +26,8 @@ The star moves consistently (barycentric velocities, heliocentric positions).
 
 ## Snow line and gas accretion (ASSUMPTIONS, all in js/core/params.js)
 - iceLine 2.7 AU; solid density x3 beyond it; bodies there are 50% ice. Total solid mass is unchanged (diskMass).
+- Star mass (browser control, 0.1-3 Suns) also moves the snow line as mass^2 and shortens the step for heavier stars. The tools
+  take --starMass alone, so set --iceLine and --dt yourself there. Above about 1.3 Suns the whole disk is inside the snow line: no ice.
 - Disk now spans 0.5-4.5 AU so that the ice line lies inside it.
 - critCore 10 Earth masses; envelope e-folding time 500 yr at critCore, scaling as mass^-3 (heavily compressed);
   reservoir 0.01 Msun, decaying as exp(-t/1000 yr); growth stops at 318 Earth masses (crude gap limit).
