@@ -1,5 +1,24 @@
 # Sweep notes
 
+## Current: sweep-all-pairs.csv
+
+Setup: n=500, 30000 simulated years, diskEarths 5/60/150/300 x gasTau 1000/10000 x seeds 1-3, dt=0.01, all pairs with
+close-encounter integration (the current defaults). 24 of 24 rows complete.
+
+| diskEarths | peak |dE/E0| | giants per run at the end | largest body (Earth masses) |
+|---|---|---|---|
+| 5 | 4.7e-9 to 1.8e-8 | 0 | 0.32 to 0.40 |
+| 60, gasTau 1000 | 8.5e-8 to 1.5e-6 | 0, 0, 1 | 11.8, 29.6, 162 |
+| 60, gasTau 10000 | 3.7e-6 to 1.4e-5 | 1 to 2 | 329 to 332 |
+| 150 | 9.6e-6 to 1.7e-4 | 2 to 4 | 354 to 394 |
+| 300 | 4.4e-5 to 2.1e-4 | 3 to 5 | 400 to 1060 |
+
+Correction to the older sweep below: 60 Earth masses with short-lived gas CAN make a giant (seed 3 did, and seed 2 had one
+briefly), so "no giants" there was chance in three seeds, not a rule. With 3 seeds per row these are rough trends only.
+Radii stay inflated 50x and gas accretion is not a sourced model, so masses and times are not measurements.
+
+## Older sweeps (close-encounter threshold 3 Earth masses)
+
 Setup for all rows: n=500, 30000 simulated years, diskEarths 5/60/150/300 x gasTau 1000/10000 x seeds 1-3.
 
 - sweep-before-fix.csv: 18 of 24 rows from the run made before the hybrid close-encounter integrator. The six

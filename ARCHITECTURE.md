@@ -39,5 +39,5 @@ Bump VERSION in save.js, add `MIGRATIONS[old]`, and commit a real old save under
 ## Checking a refactor
 `node tools/reference.js` must print MATCH for every case (exit code 1 otherwise). Counts must be equal, and
 energy, momentum and gas totals must agree within 1e-10. "State differs by rounding" is not a failure: the
-references were recorded on Node 22, and Node 26 rounds some Math functions differently.
+references were recorded on Node 26, and other versions (seen with Node 22) round some Math functions differently.
 Use `--write` only for an intended physics change.

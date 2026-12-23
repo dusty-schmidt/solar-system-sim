@@ -22,7 +22,7 @@ export const SCHEMA = [
   num('stopTime0', 2000, 1e-3, 1e12, 'yr', 'assumption', 'drag stopping time of an initial body at 1 AU'),
   num('gasPower', 1.5, 0, 5, '', 'assumption', 'radial exponent of stopping time'),
   num('gasTau', 1000, 1, 1e12, 'yr', 'assumption', 'gas dissipation e-folding time'),
-  num('encounterMass', 3 * EARTH, 0, 1000, 'Msun', 'numerical', 'pairs at least this heavy (combined) get close-encounter integration; 1000 turns it off'),
+  num('encounterMass', 0, 0, 1000, 'Msun', 'numerical', 'pairs at least this heavy (combined) get close-encounter integration; 0 = all pairs, 1000 = off'),
   str('solver', 'direct', 'numerical', 'gravity solver module'),
   str('collisionModel', 'outcomes', 'setup', 'collision module'),
   num('iceLine', 2.7, 0.1, 100, 'AU', 'assumption', 'snow line radius'),

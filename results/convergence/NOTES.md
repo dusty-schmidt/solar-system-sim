@@ -9,10 +9,10 @@ Mean and standard error for mergers; median and worst peak |dE/E0|.
 
 | Disk | threshold | dt | mergers | median | worst |
 |---|---|---|---|---|---|
-| 5 Earth | 3 Earth (default) | 0.01 (default) | 13.0 +- 1.3 | 1.0e-6 | 1.6e-6 |
+| 5 Earth | 3 Earth (old default) | 0.01 | 13.0 +- 1.3 | 1.0e-6 | 1.6e-6 |
 | 5 Earth | 0 (all pairs) | 0.01 | 13.3 +- 0.9 | 3.1e-9 | 9.6e-9 |
 | 5 Earth | 0 | 0.02 | 13.5 +- 1.1 | 4.5e-9 | 3.3e-8 |
-| 150 Earth | 3 (default) | 0.01 (default) | 188.9 +- 5.3 | 2.6e-4 | 3.1e-4 |
+| 150 Earth | 3 (old default) | 0.01 | 188.9 +- 5.3 | 2.6e-4 | 3.1e-4 |
 | 150 Earth | 0 | 0.01 | 189.3 +- 6.6 | 1.6e-7 | 2.6e-7 |
 | 150 Earth | 0 | 0.02 | 193.9 +- 4.6 | 1.5e-7 | 4.1e-7 |
 
@@ -31,10 +31,16 @@ dt=0.01 and 325.4 +- 7.3 at 0.02; worst error 7.3e-6 and 5.7e-6. At threshold 3,
 - At threshold 3 a smaller dt helps far less: 0.0025 only reaches 1.8-1.9e-5 at 40 yr.
 - Changeover radius with a time-step term, max(3 mutual Hill radii, 0.4 dt v_Kepler): about 2-6 times less error at
   threshold 0 in the heavy disk, not needed so far, NOT in the code. Secondary sources attribute it to Chambers 1999; paper not checked.
-- Speed, one run at a time, 60 yr: default settings vs threshold 0 with dt=0.02: 5 Earth 3.1 s vs 2.1 s,
+- Speed, one run at a time, 60 yr: old default settings vs threshold 0 with dt=0.02: 5 Earth 3.1 s vs 2.1 s,
   150 Earth 2.5 s vs 2.4 s. Before the sorted sweep, threshold 0 cost 12 times more (17.1 s vs 1.4 s for 1500 steps).
+
+## Decision: threshold 0, dt stays 0.01
+
+Full 30000 yr sweep at dt=0.02 (sweep-dt0.02-30000yr.csv): fine up to 150 Earth masses (peak error at most 1.0e-4), but
+two of six 300 Earth runs peaked at 2.0e-3 and 7.3e-3. At dt=0.01 the same 300 Earth disk with gasTau=1000 stayed
+within 1.8e-4. Short runs did not show this. For disks up to 60 Earth masses `--dt=0.02` is a good way to halve run time.
 
 ## Limits
 
 Runs are chaotic: individual planets do not converge, only statistics can be compared. Not tested with these settings:
-30000 yr runs, n=2000, orbits near the 0.1 AU inner cutoff. Rows marked wall-limit in dt-1000yr.csv stopped early.
+n=2000, orbits near the 0.1 AU inner cutoff. Rows marked wall-limit in dt-1000yr.csv stopped early.
