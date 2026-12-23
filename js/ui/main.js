@@ -1,4 +1,5 @@
 import { Canvas2DRenderer } from './renderer.js';
+import { SCHEMA, PRESETS, EARTH, isBoosted, makeConfig } from '../core/params.js';
 import { saveCheckpoint, loadCheckpoint } from './store.js';
 const $ = id => document.getElementById(id);
 const worker = new Worker(new URL('../worker.js', import.meta.url), { type: 'module' });
@@ -7,6 +8,17 @@ const view = { cx: 0, cy: 0, scale: 150, selected: null, follow: false, dust: tr
 view.scale = Math.max(20, Math.min($('view').clientWidth, $('view').clientHeight) / 9.4); // fit the 4.5 AU disk
 let frame = null, playing = false, ready = false;
 
+const param = k => SCHEMA.find(p => p.key === k);
+for (const [id, p] of Object.entries(PRESETS)) $('preset').add(new Option(p.label, id));
+$('preset').add(new Option('Custom disk mass', 'custom'));
+const earths = m => +(m / EARTH).toPrecision(3);
+function showConfig(cfg) {
+  $('n').value = cfg.n; $('seed').value = cfg.seed; $('diskMass').value = earths(cfg.diskMass);
+  $('preset').value = Object.keys(PRESETS).find(k => earths(makeConfig(PRESETS[k].config).diskMass) === earths(cfg.diskMass)) ?? 'custom';
+}
+$('preset').onchange = () => { const p = PRESETS[$('preset').value]; if (p) $('diskMass').value = earths(makeConfig(p.config).diskMass); };
+$('diskMass').oninput = () => { $('preset').value = 'custom'; };
+showConfig(makeConfig());
 const status = s => { $('status').textContent = s; };
 const send = m => worker.postMessage(m);
 function setPlaying(v) { playing = v; send({ type: 'play', value: v }); $('play').textContent = v ? 'Pause' : 'Play'; }
@@ -15,7 +27,7 @@ const checkpoint = () => { if (ready) send({ type: 'snapshot', reason: 'checkpoi
 worker.onerror = e => status('Worker error: ' + e.message);
 worker.onmessage = async ({ data: d }) => {
   if (d.type === 'frame') { frame = d; ready = true; render(); }
-  else if (d.type === 'loaded') { $('n').value = d.cfg.n; $('seed').value = d.cfg.seed; status(`Loaded run at ${d.t.toFixed(1)} yr`); }
+  else if (d.type === 'loaded') { showConfig(d.cfg); status(`Loaded run at ${d.t.toFixed(1)} yr`); }
   else if (d.type === 'error') { setPlaying(false); status('Error: ' + d.message); }
   else if (d.reason === 'export') {
     const a = document.createElement('a');
@@ -31,6 +43,8 @@ function render() {
   const i = view.selected === null ? -1 : frame.id.indexOf(view.selected);
   if (view.follow && i >= 0) { view.cx = frame.pos[3 * i]; view.cy = frame.pos[3 * i + 1]; }
   renderer.draw(frame, view);
+  $('boost').hidden = !isBoosted(frame.cfg);
+  $('boost').textContent = `BOOSTED RUN: ${earths(frame.cfg.diskMass)} Earth masses of solids (default ${earths(param('diskMass').default)})`;
   const d = frame.diag;
   $('diag').textContent = `t        ${d.t.toFixed(1)} yr\nbodies   ${d.n}\nmergers  ${d.mergers}\nbounces  ${d.hitRuns}\ngiants   ${d.giants}\nlargest  ${d.largestEarth.toPrecision(3)} Earth\ngas left ${(d.gasLeft * 332946).toPrecision(3)} Earth\nto star  ${d.accreted}\n|dE/E0|  ${Math.abs(d.dE).toExponential(2)}\n|dL/L0|  ${d.dL.toExponential(2)}`;
   const s = frame.sel;
@@ -53,9 +67,11 @@ function histogram(m) { // log2 mass bins relative to the lightest body
 }
 function restart() {
   const n = Math.min(2000, Math.max(2, Math.round(+$('n').value) || 500)), seed = Math.round(+$('seed').value) || 1;
+  const mp = param('diskMass'), diskMass = Math.min(mp.max, Math.max(mp.min, (+$('diskMass').value || earths(mp.default)) * EARTH));
+  const cfg = { ...PRESETS[$('preset').value]?.config, n, seed, diskMass };
   setPlaying(false); view.selected = null; view.cx = view.cy = 0; view.follow = $('follow').checked = false;
-  $('n').value = n; $('seed').value = seed; send({ type: 'select', id: null }); ready = false;
-  send({ type: 'new', cfg: { n, seed } });
+  showConfig(makeConfig(cfg)); send({ type: 'select', id: null }); ready = false;
+  send({ type: 'new', cfg });
 }
 $('play').onclick = () => setPlaying(!playing);
 $('speed').oninput = e => { const v = 10 ** +e.target.value; $('speedv').textContent = v.toFixed(v < 10 ? 1 : 0); send({ type: 'speed', value: v }); };
@@ -110,6 +126,6 @@ window.addEventListener('resize', render);
 
 try {
   const cp = await loadCheckpoint();
-  if (cp) { send({ type: 'load', snapshot: cp }); $('seed').value = cp.cfg.seed; $('n').value = cp.cfg.n; status(`Resumed checkpoint at ${cp.t.toFixed(1)} yr`); }
+  if (cp) { send({ type: 'load', snapshot: cp }); status(`Resumed checkpoint at ${cp.t.toFixed(1)} yr`); }
   else { restart(); status('New run'); }
 } catch (e) { restart(); status('Checkpoint unavailable: ' + e.message); }
