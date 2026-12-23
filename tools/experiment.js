@@ -9,11 +9,11 @@ import { parseArgs } from './args.js';
 
 if (!isMainThread) {
   const { cfg, years, wall } = workerData, s = new Sim(cfg), t0 = performance.now();
-  let giantAt = '', coreAt = '', last = t0;
+  let giantAt = '', coreAt = '', last = t0, maxDE = 0;
   const row = status => {
     const d = s.diagnostics();
     return { status, years_reached: s.t.toFixed(0), bodies: d.n, mergers: d.mergers, hit_runs: d.hitRuns, largest_earth: d.largestEarth.toPrecision(3),
-      giants: d.giants, first_core_yr: coreAt, first_giant_yr: giantAt, dE: d.dE.toExponential(2), dL: d.dL.toExponential(2),
+      giants: d.giants, first_core_yr: coreAt, first_giant_yr: giantAt, dE: d.dE.toExponential(2), max_dE: maxDE.toExponential(2), dL: d.dL.toExponential(2),
       wall_s: ((performance.now() - t0) / 1000).toFixed(0) };
   };
   while (s.t < years - s.cfg.dt / 2) {
@@ -21,6 +21,7 @@ if (!isMainThread) {
     if (coreAt === '' && s.state.gas.core) coreAt = s.t.toFixed(0);
     if (giantAt === '' && s.state.gas.giant) giantAt = s.t.toFixed(0);
     if (s.steps % 100) continue;
+    maxDE = Math.max(maxDE, Math.abs(s.diagnostics().dE)); // the final dE alone can hide a cancelled error
     const now = performance.now();
     if ((now - t0) / 1000 > wall) break;
     if (now - last > 30000) { last = now; parentPort.postMessage(row('running')); }
@@ -37,7 +38,7 @@ if (!isMainThread) {
   let runs = [{}];
   for (const [k, vs] of Object.entries(axes)) runs = runs.flatMap(r => vs.map(v => ({ ...r, [k]: v })));
   const queue = runs.map(r => ({ r, cfg: parseArgs(Object.entries(r).map(([k, v]) => `--${k}=${v}`)).cfg }));
-  const cols = [...Object.keys(axes), 'status', 'years_reached', 'bodies', 'mergers', 'hit_runs', 'largest_earth', 'giants', 'first_core_yr', 'first_giant_yr', 'dE', 'dL', 'wall_s'];
+  const cols = [...Object.keys(axes), 'status', 'years_reached', 'bodies', 'mergers', 'hit_runs', 'largest_earth', 'giants', 'first_core_yr', 'first_giant_yr', 'dE', 'max_dE', 'dL', 'wall_s'];
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, cols.join(',') + '\n');
   writeFileSync(out + '.progress', cols.join(',') + '\n');

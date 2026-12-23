@@ -10,20 +10,47 @@ export function changeover(r, rc) {
   const y = (r - 0.1 * rc) / (0.9 * rc);
   return y <= 0 ? 0 : y >= 1 ? 1 : y * y / (2 * y * y - 2 * y + 1);
 }
-function forEachPair(s, fn) {
-  const thr = s.cfg.encounterMass;
-  for (let i = 0; i < s.n; i++) {
-    if (s.m[i] < thr / 2) continue; // one member of a qualifying pair has at least half the mass
-    for (let j = 0; j < s.n; j++) {
-      if (j === i || s.m[i] + s.m[j] < thr || (s.m[j] >= thr / 2 && j < i)) continue;
-      fn(i, j);
+// Calls fn(i, j) for every qualifying pair that may come within scale * rcrit in the next h years, in a
+// fixed order. Sorted sweep: each body covers its straight path plus a pad, and only overlapping boxes are
+// kept. It only skips work: callers still test the pairs they get exactly.
+// Pads add up to at least scale * rcrit. With k = 3 cbrt(m / 3M), rcrit <= (ki + kj) (ri + rj) / 2, and
+// rj <= ri + d, where d <= scale * rcrit + h (ui + uj) for a pair that matters. Solving for rcrit gives
+// pad = (scale k r + q h u) / (1 - q), q = scale * kmax.
+export function forEachNearPair(s, scale, h, fn) {
+  const { n, x, y, z, vx, vy, vz, m } = s, thr = s.cfg.encounterMass;
+  let top = 0;
+  for (let i = 0; i < n; i++) if (m[i] > top) top = m[i];
+  if (top < thr / 2) return; // one member of a qualifying pair has at least half the mass
+  const q = scale * 3 * Math.cbrt(top / (3 * s.M));
+  const lo = new Float64Array(n), hi = new Float64Array(n), ylo = new Float64Array(n), yhi = new Float64Array(n), order = new Uint32Array(n);
+  for (let i = 0; i < n; i++) {
+    const r = Math.sqrt(x[i] * x[i] + y[i] * y[i] + z[i] * z[i]), u = Math.sqrt(vx[i] * vx[i] + vy[i] * vy[i] + vz[i] * vz[i]);
+    const pad = q < 0.9 ? (1 + 1e-9) * (scale * 3 * Math.cbrt(m[i] / (3 * s.M)) * r + q * h * u) / (1 - q) : 1e300;
+    const x1 = x[i] + h * vx[i], y1 = y[i] + h * vy[i];
+    lo[i] = Math.min(x[i], x1) - pad; hi[i] = Math.max(x[i], x1) + pad;
+    ylo[i] = Math.min(y[i], y1) - pad; yhi[i] = Math.max(y[i], y1) + pad;
+    order[i] = i;
+  }
+  order.sort((a, b) => lo[a] - lo[b] || a - b);
+  const found = [];
+  for (let a = 0; a < n; a++) {
+    const p = order[a], end = hi[p], y0 = ylo[p], y1 = yhi[p], mp = m[p];
+    for (let b = a + 1; b < n; b++) {
+      const o = order[b];
+      if (lo[o] > end) break;
+      if (ylo[o] > y1 || yhi[o] < y0 || mp + m[o] < thr) continue;
+      // The heavier-than-half member comes first; if both are, the lower index does.
+      const i = Math.min(p, o), j = Math.max(p, o);
+      found.push(m[i] >= thr / 2 ? i * n + j : j * n + i);
     }
   }
+  found.sort((a, b) => a - b);
+  for (const k of found) fn(Math.floor(k / n), k % n);
 }
 // Remove the 1-K part of close pair forces from the kick accelerations.
 export function splitForces(s) {
   const e2 = s.cfg.softening ** 2;
-  forEachPair(s, (i, j) => {
+  forEachNearPair(s, 1, 0, (i, j) => {
     const dx = s.x[j] - s.x[i], dy = s.y[j] - s.y[i], dz = s.z[j] - s.z[i], r = Math.hypot(dx, dy, dz);
     const rc = rcrit(s, i, j);
     if (r >= rc) return;
@@ -68,7 +95,7 @@ export function hybridDrift(s, h, mu) {
   const parent = new Map();
   const root = i => { if (!parent.has(i)) parent.set(i, i); while (parent.get(i) !== i) { parent.set(i, parent.get(parent.get(i))); i = parent.get(i); } return i; };
   const links = [];
-  forEachPair(s, (i, j) => {
+  forEachNearPair(s, 1.2, h, (i, j) => {
     const dx = s.x[j] - s.x[i], dy = s.y[j] - s.y[i], dz = s.z[j] - s.z[i];
     const vx = s.vx[j] - s.vx[i], vy = s.vy[j] - s.vy[i], vz = s.vz[j] - s.vz[i];
     const v2 = vx * vx + vy * vy + vz * vz, t = v2 > 0 ? Math.min(h, Math.max(0, -(dx * vx + dy * vy + dz * vz) / v2)) : 0;

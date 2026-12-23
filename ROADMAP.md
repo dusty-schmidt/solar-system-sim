@@ -1,6 +1,6 @@
 # Roadmap (in order)
-1. Time-step convergence study of heavy runs; then decide the encounter mass threshold (now 3 Earth masses) and
-   make the encounter integrator faster, so lighter pairs can use it too.
+1. PROPOSED, needs the owner's approval: default encounterMass 0 (all pairs) and dt 0.02, then rerun the 30000 yr sweep
+   and references. Evidence: results/convergence/NOTES.md. The pair scan is already fast enough for it.
 2. Replace the constant hit-and-run threshold with the Genda et al. 2012 fitted critical speed (check the formula in the PDF).
 3. Gas accretion: replace the compressed timescale and hard mass cap with a sourced model and gap opening.
 4. Barnes-Hut or GPU gravity for larger N.
