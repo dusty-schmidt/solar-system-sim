@@ -3,7 +3,8 @@ Planet formation from a planetesimal disk. Plain ES modules, no build, no depend
 
     python3 -m http.server 8765 --bind 127.0.0.1     # then open http://127.0.0.1:8765/
     node --test tests/*.test.js                      # optional, needs Node 20+
-    node tools/headless.js 3000 500 1                # years n seed
+    node tools/headless.js --years=3000 --seed=1
+    node tools/experiment.js --years=5000 --diskEarths=5,60 --seed=1,2,3
 
 Stop: Ctrl+C (or kill the PID). Remove: delete this folder and the site data for 127.0.0.1:8765 (IndexedDB).
 
@@ -17,19 +18,19 @@ The star moves consistently (barycentric velocities, heliocentric positions).
 - Radii are inflated 50x (3000 kg/m^3) so growth is visible on short runs; this speeds up accretion unrealistically.
 - Close encounters: Plummer softening 1e-4 AU and a swept (straight-chord) collision test. No hybrid/adaptive
   integrator, so strong encounters are less accurate than the far field. Bodies inside 0.1 AU are absorbed by the star.
-- Collisions either merge or hit-and-run (see js/core/collisions.js for the rule and citations, quoted from memory).
+- Collisions either merge or hit-and-run (see js/core/collisions.js for the rule, its sources and the assumed threshold).
   No fragmentation or spin. A bounce is an impulse along the line of centres with restitution 0.5 (assumed).
 - Drag is a parametrised stopping time toward (1-eta) v_K, ~r^1.5 (radial density profile) and growing as exp(t/1000 yr).
   It is not derived from a gas model. The gas has no gravity.
 - Reported drift excludes bookkept drag, merger and star-accretion changes.
 
-## Snow line and gas accretion (ASSUMPTIONS, all in DEFAULTS in js/core/sim.js)
+## Snow line and gas accretion (ASSUMPTIONS, all in js/core/params.js)
 - iceLine 2.7 AU; solid density x3 beyond it; bodies there are 50% ice. Total solid mass is unchanged (diskMass).
 - Disk now spans 0.5-4.5 AU so that the ice line lies inside it.
 - critCore 10 Earth masses; envelope e-folding time 500 yr at critCore, scaling as mass^-3 (heavily compressed);
   reservoir 0.01 Msun, decaying as exp(-t/1000 yr); growth stops at 318 Earth masses (crude gap limit).
 - The default solid disk is about 5 Earth masses in total, so NO core can reach 10 and no giant can form by default.
-  To experiment: node tools/headless.js 5000 500 1 60  (60 Earth masses of solids). In the browser this needs a code edit.
+  To experiment: node tools/headless.js --years=5000 --preset=heavy-disk. In the browser pick Heavy disk and restart.
 - Old (version 1) checkpoints load as pure rock with no gas and keep perfect merging.
 
 ## Stubs
@@ -40,3 +41,5 @@ State vectors are already 3D.
 Browsers throttle or discard hidden tabs, so a run may slow or stop. It checkpoints every 10 s while
 playing and when hidden (best effort), and resumes paused from the last checkpoint. One checkpoint slot:
 two tabs on the same address overwrite each other.
+
+See ARCHITECTURE.md and ROADMAP.md.
