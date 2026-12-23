@@ -1,0 +1,72 @@
+{
+ "default": {
+  "hash": "61d49235fedcf514a07a79150e99af999780abf4941a733aff1d3ecebf6e4571",
+  "n": 483,
+  "mergers": 17,
+  "hitRuns": 0,
+  "accreted": 0,
+  "gasTaken": 0,
+  "dE": -0.0000012449266596392202,
+  "dL": 1.700074731386731e-14
+ },
+ "seed2": {
+  "hash": "5d15d51fbf4e217768cf26f3a8688e2d6b9707db4dc0376e6a70a013a143ae34",
+  "n": 191,
+  "mergers": 9,
+  "hitRuns": 0,
+  "accreted": 0,
+  "gasTaken": 0,
+  "dE": -0.000003232009767226801,
+  "dL": 2.2042093924614305e-14
+ },
+ "heavy": {
+  "hash": "4f53aa11489a3d9ee7a2f006c61556e9e0ef7cedac50d900c36954c8c27f1098",
+  "n": 214,
+  "mergers": 86,
+  "hitRuns": 0,
+  "accreted": 0,
+  "gasTaken": 0,
+  "dE": -0.00014872640666493492,
+  "dL": 1.5459907285284013e-14
+ },
+ "gas": {
+  "hash": "889f2b7623b6b9cecb880fd80ae51591b7578d1ea0e63b68093c8e37748063d9",
+  "n": 1,
+  "mergers": 0,
+  "hitRuns": 0,
+  "accreted": 0,
+  "gasTaken": 0.0009100574867996612,
+  "dE": 5.143895847865738e-10,
+  "dL": 8.221843059866821e-15
+ },
+ "gasDisk": {
+  "hash": "f43f6283a12772cd4a169c1e7d5fac02b91271b33b8b2757633f2d64c01c4f8a",
+  "n": 69,
+  "mergers": 31,
+  "hitRuns": 0,
+  "accreted": 0,
+  "gasTaken": 0.001940849454117407,
+  "dE": -0.00011591397343190961,
+  "dL": 5.481465839557735e-15
+ },
+ "bounce": {
+  "hash": "e69e6505e981240074a9f4f117740a49cef91baf81563fe8bb2ccce6ed610f0f",
+  "n": 293,
+  "mergers": 7,
+  "hitRuns": 11,
+  "accreted": 0,
+  "gasTaken": 0,
+  "dE": -5.7906030462894525e-8,
+  "dL": 4.5220432183714004e-15
+ },
+ "star": {
+  "hash": "490b3cf4610d22092f53a5aa232aa93269e54081f0fc161c191302f4b4bd4ee8",
+  "n": 99,
+  "mergers": 0,
+  "hitRuns": 0,
+  "accreted": 1,
+  "gasTaken": 0,
+  "dE": 1.066074844195057e-7,
+  "dL": 5.067390693133259e-15
+ }
+}
