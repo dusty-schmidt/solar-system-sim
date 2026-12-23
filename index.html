@@ -19,12 +19,13 @@ input[type=number]{width:70px}pre{margin:4px 0}h4{margin:10px 0 2px}#log{max-hei
 <button id="restart">Restart from seed</button>
 <div><label><input id="follow" type="checkbox">follow selected</label></div>
 <div><label><input id="dust" type="checkbox" checked>dust haze (cosmetic only)</label></div>
-<button id="export">Export</button> <label>Import <input id="import" type="file" accept=".json"></label>
+<button id="export">Export</button>
+<label style="display:block">Import <input id="import" type="file" accept=".json"></label>
 <div><span style="color:#de8c50">&#9679; rock</span> <span style="color:#82cdff">&#9679; ice</span> <span style="color:#c878ff">&#9679; gas</span> (size = mass)</div>
 <h4>What happened</h4><pre id="log"></pre>
 <h4>Diagnostics</h4><pre id="diag"></pre>
 <h4>Body</h4><pre id="inspect">Click a body</pre>
-<h4>Mass (x lightest)</h4><canvas id="hist" width="228" height="78"></canvas>
+<h4>Mass (x lightest)</h4><canvas id="hist" width="228" height="78" style="display:block"></canvas>
 
 <small>Planetesimals, not dust. Collision radii are inflated. Ice line, gas and collision settings are assumptions; see README. Background tabs may be throttled or discarded.</small>
 </aside>

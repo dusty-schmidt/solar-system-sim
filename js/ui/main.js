@@ -62,7 +62,7 @@ function histogram(m) { // log2 mass bins relative to the lightest body
   bins.forEach((n, k) => {
     const h = n ? 60 * Math.log(1 + n) / top : 0;
     g.fillStyle = '#9fd0ff'; g.fillRect(k * 19, 64 - h, 17, h);
-    g.fillStyle = '#aaa'; g.font = '9px monospace'; g.fillText(2 ** k >= 1000 ? '2k' : String(2 ** k), k * 19, 76);
+    g.fillStyle = '#aaa'; g.font = '9px monospace'; g.fillText(k < 10 ? String(2 ** k) : `${2 ** (k - 10)}k`, k * 19, 76);
   });
 }
 function restart() {
