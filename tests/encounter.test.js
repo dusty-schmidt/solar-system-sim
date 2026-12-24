@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Sim, G, EARTH } from '../js/core/sim.js';
 import { forEachNearPair } from '../js/core/encounter.js';
+import { SortedOrder } from '../js/core/sweep.js';
 
 // Stated threshold: |dE/E0| < 1e-3 through repeated close passes of a giant.
 const LIMIT = 1e-3;
@@ -26,7 +27,7 @@ test('the pair sweep misses no pair that can come close', () => {
   for (const thr of [0, 1, 100]) {
     s.cfg.encounterMass = thr * EARTH;
     const got = new Set(), len = i => Math.hypot(s.x[i], s.y[i], s.z[i]);
-    forEachNearPair(s, 1.2, h, (i, j) => got.add(Math.min(i, j) * s.n + Math.max(i, j)));
+    forEachNearPair(s, 1.2, h, new SortedOrder(), (i, j) => got.add(Math.min(i, j) * s.n + Math.max(i, j)));
     let want = 0;
     for (let i = 0; i < s.n; i++) for (let j = i + 1; j < s.n; j++) {
       if (s.m[i] + s.m[j] < s.cfg.encounterMass) continue;
@@ -37,5 +38,17 @@ test('the pair sweep misses no pair that can come close', () => {
       want++; assert.ok(got.has(i * s.n + j), `missed ${i},${j} at threshold ${thr}`);
     }
     assert.ok(want > 0);
+  }
+});
+
+test('the kept order sorts like a full sort, also after big changes', () => {
+  const order = new SortedOrder(), key = new Float64Array(300);
+  let seed = 1;
+  const rand = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  for (let round = 0; round < 40; round++) {
+    const n = round < 30 ? 300 : 250; // bodies removed later on
+    for (let i = 0; i < n; i++) key[i] = round % 10 === 9 ? rand() : round ? key[i] + 0.01 * (rand() - 0.5) : Math.floor(20 * rand()) / 20;
+    const want = Array.from({ length: n }, (_, i) => i).sort((a, b) => key[a] - key[b] || a - b);
+    assert.deepEqual(Array.from(order.sort(n, key)), want);
   }
 });

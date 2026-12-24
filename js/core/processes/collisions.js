@@ -1,16 +1,17 @@
 // Detects touching pairs and applies the configured collision model (../collisions.js).
 import { collisionModels } from '../collisions.js';
 import { EARTH } from '../params.js';
+import { Scratch, SortedOrder } from '../sweep.js';
 import { TRACKED } from '../materials.js';
 import { recordBounce, recordMerge } from './history.js';
 
 // Swept test: closest approach along the straight chord of this step (prevents tunnelling).
 function detect(s) {
-  const { n, x, y, z, px, py, pz, m } = s, hits = [];
-  const rad = new Float64Array(n), lo = new Float64Array(n), hi = new Float64Array(n);
+  const { n, x, y, z, px, py, pz, m } = s, hits = [], w = s.scratch.collide ??= new Scratch();
+  const rad = w.get('rad', n), lo = w.get('lo', n), hi = w.get('hi', n);
   for (let i = 0; i < n; i++) rad[i] = s.radius(m[i]);
   for (let i = 0; i < n; i++) { lo[i] = Math.min(x[i], px[i]) - rad[i]; hi[i] = Math.max(x[i], px[i]) + rad[i]; }
-  const order = Array.from({ length: n }, (_, i) => i).sort((a, b) => lo[a] - lo[b] || a - b);
+  const order = (s.scratch.collideOrder ??= new SortedOrder()).sort(n, lo);
   for (let a = 0; a < n; a++) {
     const i = order[a];
     for (let b = a + 1; b < n && lo[order[b]] <= hi[i]; b++) {

@@ -24,6 +24,7 @@ export class Sim {
     this.M = this.cfg.starMass;
     this.t = 0; this.steps = 0;
     this.events = []; this.mergers = 0; this.accreted = 0;
+    this.scratch = {}; // working memory of the step, never saved
     // [E,Lx,Ly,Lz] booked per process. The first four keys keep a fixed summation order.
     this.lost = Object.fromEntries(['drag', 'collisions', 'star', 'gas', ...PROCESSES.map(p => p.name)].map(k => [k, [0, 0, 0, 0]]));
     const list = bodies ?? this.makeDisk();
