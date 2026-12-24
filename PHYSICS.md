@@ -1,32 +1,32 @@
 # Physics and limits
 
-What the simulation computes, what it assumes and where it is wrong. Accuracy tests: results/convergence/NOTES.md.
+What the simulation computes, what it assumes and where it is wrong. Accuracy tests: results/NOTES.md.
 
 ## Method
-Democratic-heliocentric Wisdom-Holman: the star's pull is solved analytically (Kepler drift), so
-near-circular orbits stay accurate at dt=0.01 yr; symplectic when drag and mergers are off.
-The star moves consistently (barycentric velocities, heliocentric positions).
+The star's pull is solved with a formula (Kepler's), and the pull of the bodies on each other is added as small pushes in between. Orbits stay
+accurate with steps of 0.01 yr, and energy does not slowly drift when gas and mergers are off. The star moves too: positions are measured from the
+star, velocities from the centre of mass of everything. In the literature: a democratic-heliocentric Wisdom-Holman integrator (engine/src/sim.rs).
 
 ## Sizes of the starting bodies
 - All sizes at once: dN/dm ~ m^-1.6 (`sizeSlope`), the slope that simulations of planetesimals forming in clumps of pebbles give
   (Simon et al. 2016, arXiv:1512.00009: 1.6 +- 0.1). So most bodies are small and most of the mass is in the big ones.
 - The heaviest is 100 times the lightest (`sizeRange`, an ASSUMPTION; a real disk spans far more). Size does not depend on distance.
 - Every body pulls on every other, whatever its size. So small bodies calm the orbits of big ones (dynamical friction): after 50 yr
-  in a crowded ring the heavy ones are clearly rounder (tests/sizes.test.js).
+  in a crowded ring the heavy ones were clearly rounder.
 - On the graphics card the pull between bodies is right to about 6 digits instead of 15. See results/NOTES.md for long runs.
 
 ## Approximations
 - Starts with planetesimals, not micron dust. The dust haze is cosmetic only.
 - Radii are inflated 50x (3000 kg/m^3) so growth is visible on short runs; this speeds up accretion unrealistically.
-- Close encounters: all pairs use a hybrid integrator (Chambers 1999, js/core/encounter.js); see
-  results/convergence/NOTES.md for its accuracy. `encounterMass` limits it to heavier pairs. Collisions use a swept (straight-chord) test once per step. Bodies inside 0.1 AU are absorbed by the star.
-- Collisions either merge or hit-and-run (see js/core/collisions.js for the rule, its sources and the assumed threshold).
+- Close encounters: a pair that comes close is moved in many small steps (Chambers 1999, engine/src/close_passes.rs).
+  Collisions are looked for once per step, along a straight line from where each body was to where it is. Bodies inside 0.1 AU are absorbed by the star.
+- Collisions either merge or hit-and-run (see engine/src/collisions.rs for the rule, its sources and the assumed threshold).
   No fragmentation or spin. A bounce is an impulse along the line of centres with restitution 0.5 (assumed).
 - Drag is a parametrised stopping time toward (1-eta) v_K, ~r^1.5 (radial density profile) and growing as exp(t/3000 yr).
   It is not derived from a gas model. The gas has no gravity.
 - Reported drift excludes bookkept drag, merger and star-accretion changes.
 
-## Light particles (js/core/particles.js), off by default
+## Light particles (engine/src/particles.rs), off by default
 - Small solids, pulled by the star and by every body. Their own pull is left out: they do not feel each other, and bodies do not feel
   them until they touch. So the slowing and rounding of planet orbits by small bodies (dynamical friction) is missing.
 - Particles that touch each other merge (`clumping`). Size follows from mass as for bodies, inflated radius included. They always
@@ -39,27 +39,24 @@ The star moves consistently (barycentric velocities, heliocentric positions).
   started. So does the star, within 0.1 AU. The change in energy and angular momentum is booked as `sweep`.
 - Close passes are integrated with the same split as between bodies. The body's path during the step is a polynomial of degree 5
   through its start and end. Against the body-body integrator, with a body of 1e-25 Suns in the particle's place, positions agree within
-  1e-7 AU over 3 years, including a pass at 0.17 Hill radii (tests/particles.test.js).
+  1e-7 AU over 3 years, including a pass at 0.17 Hill radii.
 - Gas drag is the same as for a body of a particle's mass.
 
-## Snow line and gas accretion (ASSUMPTIONS, all in js/core/params.js)
+## Snow line and gas accretion (ASSUMPTIONS, all in engine/settings.json)
 - The disk spans 0.5-12 AU. iceLine 2.7 AU; solid density x3 beyond it; bodies there are 50% ice.
 - Solids: 30 Earth masses by default, close to the minimum-mass solar nebula out to 12 AU (about 29, from 7.1 and 30 g/cm^2
   at 1 AU, falling as r^-1.5; Hayashi 1981). The disk here falls as r^-1. The Heavy disk preset has 240.
 - Gas: 100 times the solids, spread as r^-1 out to 30 AU (gasExtent), decaying as exp(-t/3000 yr).
 - Star mass also moves the snow line as mass^2 and shortens the step for heavier stars, and disk mass sets the gas, unless
-  iceLine, dt or gasDiskMass is given (params.js). Above about 2.1 Suns the whole disk is inside the snow line: no ice.
+  iceLine, dt or gasDiskMass is given (engine/src/settings.rs). Above about 2.1 Suns the whole disk is inside the snow line: no ice.
 - Gas accretion starts at a core of 10 Earth masses (critCore), with an envelope e-folding time of 500 yr there, scaling as
   mass^-3 (heavily compressed). It stops at the lower of 318 Earth masses (crude gap limit) and the gas isolation mass: the gas
   within 2 sqrt(3) Hill radii of the orbit. That is about 20 Earth masses at 1 AU and 250 at 5.2 AU for 0.01 Msun of
   gas, and falls as the gas disperses. Gas flowing in from farther out is ignored.
-- Old (version 1) checkpoints load as pure rock with no gas and keep perfect merging.
 
-## Materials (js/core/materials.js)
+## Materials (engine/src/materials.rs)
 - Bookkeeping only: it never changes the motion. Each body's rock and ice are split by the disk temperature where it
   starts, T = 280 K L^(1/4) r^(-1/2) (Hayashi 1981), which is 170 K at the 2.7 AU snow line.
 - Abundances: Lodders 2003 (rock, metal, gas) and Oberg et al. 2011, Table 1 (carbon, ices). Combining them is an assumption.
 - Around one Sun the whole inner disk is cool enough for every rock material, so rocky planets share one mix. Its 9% carbon
   is far more than the real Earth has: carbon loss in a hotter early disk is not modelled.
-- Saves from before version 5 get an average mix, and their history starts when they were converted. Older saves also keep the narrow disk and
-  gas rules they were made with.

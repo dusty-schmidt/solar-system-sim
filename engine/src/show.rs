@@ -1,0 +1,466 @@
+//! Keeps the simulation running at the chosen pace, carries out what the page asks for, and makes the pictures that are sent to it.
+//! It has a thread of its own. The viewers (server.rs) have theirs, and pick up the newest picture when they are ready for it, so
+//! a slow phone cannot hold up the simulation.
+use crate::auto::{Auto, HOLD_SECONDS, pace, settled};
+use crate::card::Card;
+use crate::disk::Random;
+use crate::settings::*;
+use crate::sim::Sim;
+use crate::vectors::along;
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value, json};
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::mpsc::{Receiver, Sender};
+use std::sync::{Arc, Condvar, Mutex};
+use std::time::{Duration, Instant};
+
+const PICTURE_EVERY: Duration = Duration::from_millis(50);
+const DETAIL_EVERY: Duration = Duration::from_secs(1);
+const SAVE_EVERY: Duration = Duration::from_secs(300);
+
+/// What a viewer can ask for. In JSON: { "type": "play", "value": true }.
+#[derive(Deserialize)]
+#[serde(tag = "type", rename_all = "camelCase")]
+pub enum Request {
+    New {
+        cfg: Map<String, Value>,
+    },
+    Load {
+        run: String,
+    },
+    Play {
+        value: bool,
+    },
+    Speed {
+        value: f64,
+    }, // simulated years per second, at most
+    Auto {
+        value: bool,
+    },
+    SavePreset {
+        name: String,
+        cfg: Map<String, Value>,
+    },
+    DeletePreset {
+        name: String,
+    },
+    Export,
+    Select {
+        id: Option<u32>,
+    }, // the only one that a watcher may send
+    #[serde(skip)]
+    Stop,
+}
+
+pub struct Message {
+    pub viewer: usize,
+    pub request: Request,
+    pub answer: Sender<String>, // JSON
+}
+
+/// The newest picture, and a bell that rings when there is a newer one.
+#[derive(Default)]
+pub struct Screen {
+    pub picture: Mutex<Arc<Picture>>,
+    pub bell: Condvar,
+}
+
+/// Both parts are a short JSON text followed by lists of 32-bit numbers; page/js/engine.js unpacks them.
+#[derive(Default)]
+pub struct Picture {
+    pub number: usize,
+    pub frame: Vec<u8>,       // where everything is
+    pub bodies: Arc<Vec<u8>>, // masses and materials, sent only when they have changed
+    pub bodies_number: usize,
+}
+
+/// What is remembered besides the run itself.
+#[derive(Clone, Serialize, Deserialize)]
+struct Memory {
+    playing: bool,
+    speed: f64,
+    auto: Option<Auto>,
+    #[serde(default)]
+    presets: Map<String, Value>,
+}
+
+pub struct Show {
+    sim: Sim,
+    memory: Memory,
+    folder: PathBuf,
+    inbox: Receiver<Message>,
+    screen: Arc<Screen>,
+    selected: HashMap<usize, (u32, Sender<String>)>, // the body that each viewer looks at
+    random: Random,
+
+    owed: f64, // simulated years that should have passed by now, but have not been worked out yet
+    settled_since: Option<Instant>,
+    card: Option<Card>, // while it is not in use, because the processor is faster
+    compared_at: usize, // number of bodies when the two were last compared
+
+    diagnostics: Value,
+    diagnostics_next: Instant,
+    detail_next: Instant,
+    save_next: Instant,
+    bodies: Arc<Vec<u8>>,
+    bodies_number: usize,
+    bodies_changes: usize,
+    pictures: usize,
+    error: Option<String>,
+}
+
+impl Show {
+    /// Goes on with the run saved in `folder`, or starts a new one.
+    pub fn new(folder: PathBuf, card: Option<Card>, inbox: Receiver<Message>, screen: Arc<Screen>) -> Show {
+        let read = |name: &str| std::fs::read_to_string(folder.join(name)).ok();
+        let memory = read("memory.json").and_then(|text| serde_json::from_str(&text).ok());
+        let memory = memory.unwrap_or(Memory { playing: false, speed: 5.0, auto: None, presets: Map::new() });
+        let mut error = None;
+        let saved =
+            read("run.json").and_then(|text| Sim::load(&text, None).map_err(|e| error = Some(format!("Saved run not loaded: {e}"))).ok());
+        if saved.is_none() && error.is_some() {
+            let _ = std::fs::rename(folder.join("run.json"), folder.join("run-not-loaded.json")); // keep it, whatever is wrong with it
+        }
+        let sim = saved.unwrap_or_else(|| Sim::new(Settings::new(&Map::new()).unwrap(), None));
+        let now = Instant::now();
+        let clock = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap();
+        Show {
+            sim,
+            memory,
+            folder,
+            inbox,
+            screen,
+            selected: HashMap::new(),
+            random: Random::new(clock.as_millis() as u32 as f64),
+            owed: 0.0,
+            settled_since: None,
+            card,
+            compared_at: 0,
+            diagnostics: Value::Null,
+            diagnostics_next: now,
+            detail_next: now,
+            save_next: now + SAVE_EVERY,
+            bodies: Arc::default(),
+            bodies_number: 0,
+            bodies_changes: usize::MAX,
+            pictures: 0,
+            error,
+        }
+    }
+
+    /// Runs until it is told to stop.
+    pub fn run(mut self) {
+        let mut last = Instant::now();
+        self.make_picture();
+        loop {
+            let mut wait = if self.memory.playing { Duration::from_millis(5) } else { DETAIL_EVERY };
+            if self.owed >= self.sim.settings.dt {
+                wait = Duration::ZERO; // behind schedule
+            }
+            // Requests come first. One at a time, until there are none left.
+            let mut asked = false;
+            while let Ok(message) = self.inbox.recv_timeout(if asked { Duration::ZERO } else { wait }) {
+                if matches!(message.request, Request::Stop) {
+                    return self.save();
+                }
+                self.answer(message);
+                asked = true;
+            }
+            let passed = last.elapsed().as_secs_f64().min(0.1);
+            last = Instant::now();
+            if self.memory.playing {
+                self.play(passed);
+            }
+            if self.memory.playing || asked {
+                self.make_picture();
+            }
+            if Instant::now() >= self.detail_next {
+                self.detail_next = Instant::now() + DETAIL_EVERY;
+                self.send_details();
+            }
+            if self.memory.playing && Instant::now() >= self.save_next {
+                self.save();
+            }
+        }
+    }
+
+    fn answer(&mut self, message: Message) {
+        let result = match message.request {
+            Request::New { cfg } => self.start(&cfg),
+            Request::Load { run } => Sim::load(&run, None).map(|sim| {
+                self.memory.auto = None;
+                self.memory.playing = false;
+                self.replace(sim);
+            }),
+            Request::Play { value } => {
+                self.memory.playing = value;
+                self.save();
+                Ok(())
+            }
+            Request::Speed { value } => {
+                self.memory.speed = value.clamp(1e-3, 1e3);
+                Ok(())
+            }
+            Request::Auto { value } => {
+                self.memory.auto = value.then(|| Auto::around(&self.sim.settings));
+                self.memory.playing |= value;
+                self.settled_since = None;
+                self.save_memory();
+                Ok(())
+            }
+            Request::SavePreset { name, cfg } => Settings::new(&cfg).map(|_| {
+                self.memory.presets.insert(name, Value::Object(cfg));
+                self.save_memory();
+            }),
+            Request::DeletePreset { name } => {
+                self.memory.presets.remove(&name);
+                self.save_memory();
+                Ok(())
+            }
+            Request::Export => {
+                let _ = message.answer.send(format!(r#"{{"type":"export","t":{},"run":{}}}"#, self.sim.time, self.sim.save()));
+                Ok(())
+            }
+            Request::Select { id } => {
+                self.selected.remove(&message.viewer);
+                if let Some(id) = id {
+                    self.selected.insert(message.viewer, (id, message.answer.clone()));
+                    self.detail_next = Instant::now();
+                }
+                Ok(())
+            }
+            Request::Stop => Ok(()),
+        };
+        if let Err(text) = result {
+            let _ = message.answer.send(json!({ "type": "error", "message": text }).to_string());
+        }
+    }
+
+    /// A new system with these settings. In auto mode it becomes the one that later systems vary around.
+    fn start(&mut self, given: &Map<String, Value>) -> Result<(), String> {
+        let settings = Settings::new(given)?;
+        if self.memory.auto.is_some() {
+            self.memory.auto = Some(Auto::around(&settings));
+        }
+        self.memory.playing = true;
+        self.replace(Sim::new(settings, None));
+        Ok(())
+    }
+
+    fn replace(&mut self, sim: Sim) {
+        self.card = self.sim.card.take().or(self.card.take());
+        self.sim = sim;
+        self.owed = 0.0;
+        self.settled_since = None;
+        self.compared_at = 0;
+        self.error = None;
+        self.bodies_changes = usize::MAX;
+        self.diagnostics_next = Instant::now();
+        self.save();
+    }
+
+    /// Works out the steps that are due after `passed` seconds, but stops in time for the next picture.
+    fn play(&mut self, passed: f64) {
+        self.owed += self.pace() * passed;
+        let end = Instant::now() + PICTURE_EVERY;
+        while self.owed >= self.sim.settings.dt && Instant::now() < end {
+            self.choose_gravity();
+            // If the maths breaks down, for example in a very extreme system, stop this run and not the whole program.
+            let step = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.sim.step()));
+            if step.is_err() {
+                self.error = Some(format!("The run stopped in year {:.0}: a step could not be worked out", self.sim.time));
+                self.memory.playing = false;
+                if self.memory.auto.is_some() {
+                    self.next_system();
+                }
+                return;
+            }
+            self.owed -= self.sim.settings.dt;
+        }
+        // Forget about what cannot be caught up with, but always let a whole step build up.
+        self.owed = self.owed.min((self.pace() * 0.1).max(2.0 * self.sim.settings.dt));
+
+        if self.memory.auto.is_some() && settled(self.sim.time, &self.sim.history.merges) {
+            let since = *self.settled_since.get_or_insert_with(Instant::now);
+            if since.elapsed().as_secs_f64() >= HOLD_SECONDS {
+                self.next_system();
+            }
+        }
+    }
+
+    fn next_system(&mut self) {
+        let Some(auto) = &mut self.memory.auto else { return };
+        let next = auto.next(&mut self.random);
+        if let Ok(settings) = Settings::new(&next) {
+            self.memory.playing = true;
+            self.replace(Sim::new(settings, None));
+        }
+    }
+
+    fn pace(&self) -> f64 {
+        if self.memory.auto.is_some() { pace(self.sim.time, &self.sim.history.merges) } else { self.memory.speed }
+    }
+
+    /// The trip to the card and back takes time, so with few bodies the processor is faster. Where the line is depends on the
+    /// computer, so try both, again whenever the number of bodies has changed by a fifth.
+    fn choose_gravity(&mut self) {
+        let count = self.sim.count();
+        let similar = 5 * count > 4 * self.compared_at && 4 * count < 5 * self.compared_at;
+        if similar || (self.card.is_none() && self.sim.card.is_none()) {
+            return;
+        }
+        self.compared_at = count;
+        let mut card = self.sim.card.take().or(self.card.take());
+        let mut fastest = [f64::INFINITY; 2];
+        for _ in 0..5 {
+            for time in &mut fastest {
+                let clock = Instant::now();
+                self.sim.find_pulls();
+                *time = time.min(clock.elapsed().as_secs_f64());
+                std::mem::swap(&mut self.sim.card, &mut card); // the other one's turn
+            }
+        }
+        let [processor, on_card] = fastest;
+        if on_card < processor { self.sim.card = card } else { self.card = card }
+    }
+
+    fn save(&mut self) {
+        self.save_next = Instant::now() + SAVE_EVERY;
+        write_safely(&self.folder.join("run.json"), &self.sim.save());
+        self.save_memory();
+    }
+
+    fn save_memory(&self) {
+        write_safely(&self.folder.join("memory.json"), &serde_json::to_string(&self.memory).unwrap());
+    }
+
+    fn send_details(&mut self) {
+        let sim = &self.sim;
+        // A viewer who has left does not take the answer, and is forgotten.
+        self.selected.retain(|_, (id, answer)| answer.send(json!({ "type": "detail", "detail": sim.biography(*id) }).to_string()).is_ok());
+    }
+
+    fn make_picture(&mut self) {
+        let sim = &self.sim;
+        if Instant::now() >= self.diagnostics_next {
+            // Adding up the energy takes long with many bodies. Spend at most a thirtieth of the time on it.
+            let clock = Instant::now();
+            self.diagnostics = sim.diagnostics();
+            self.diagnostics_next = Instant::now() + (30 * clock.elapsed()).max(Duration::from_secs(1));
+        }
+        if self.bodies_changes != sim.changes {
+            self.bodies_changes = sim.changes;
+            self.bodies_number += 1;
+            let ids = sim.id.iter().flat_map(|id| id.to_le_bytes());
+            let numbers = sim.mass.iter().copied().chain(sim.matter.iter().map(|m| m.ice)).chain(sim.matter.iter().map(|m| m.gas));
+            let sizes = sim.particles.pieces.iter().map(|p| p.cbrt()); // drawn that much larger
+            let header = json!({ "type": "bodies", "n": sim.count(), "particles": sim.particles.count() });
+            self.bodies = Arc::new(pack(&header, ids.chain(bytes(numbers.chain(sizes)))));
+        }
+
+        // At a slow pace a step comes only every few seconds, so in between every body is drawn a little farther along its way.
+        let ahead = self.owed.min(sim.settings.dt);
+        let star = sim.star_velocity();
+        let drawn = |(position, velocity): (&[f64; 3], &[f64; 3])| along(along(*position, ahead, *velocity), -ahead, star);
+        let bodies = sim.position.iter().zip(&sim.velocity).map(drawn);
+        let particles = sim.particles.position.iter().zip(&sim.particles.velocity).map(drawn);
+        let events: Vec<Value> = sim.events.iter().rev().take(12).rev().map(|(t, text)| json!({ "t": t, "text": text })).collect();
+        let header = json!({
+            "type": "frame", "t": sim.time, "n": sim.count(), "particles": sim.particles.count(), "cfg": sim.settings,
+            "planet": sim.settings.planet_mass(), "diag": self.diagnostics, "events": events, "error": self.error,
+            "playing": self.memory.playing, "speed": self.memory.speed, "pace": self.memory.auto.as_ref().map(|_| self.pace()),
+            "cycle": self.memory.auto.as_ref().map(|a| a.cycle), "presets": self.memory.presets,
+        });
+        self.pictures += 1;
+        let picture = Picture {
+            number: self.pictures,
+            frame: pack(&header, bytes(bodies.chain(particles).flatten())),
+            bodies: self.bodies.clone(),
+            bodies_number: self.bodies_number,
+        };
+        *self.screen.picture.lock().unwrap() = Arc::new(picture);
+        self.screen.bell.notify_all();
+    }
+}
+
+impl Sim {
+    fn diagnostics(&self) -> Value {
+        let (energy, spin) = self.unexplained();
+        let p = &self.particles;
+        let giants = self.matter.iter().zip(&self.mass).filter(|(matter, mass)| matter.gas >= 0.5 * **mass).count();
+        json!({
+            "mergers": self.mergers, "hitRuns": self.bounces, "accreted": self.fallen, "starMass": self.star_mass,
+            "diskMass": self.mass.iter().sum::<f64>(), "iceMass": self.matter.iter().map(|m| m.ice).sum::<f64>(),
+            "gasMass": self.matter.iter().map(|m| m.gas).sum::<f64>(), "gasLeft": self.gas.left, "giants": giants,
+            "largestEarth": self.mass.iter().copied().fold(0.0, f64::max) / EARTH, "dE": energy, "dL": spin,
+            "particleMass": p.mass.iter().sum::<f64>(), "particlesHitBody": p.hit_body, "particlesHitStar": p.hit_star, "newBodies": p.new_bodies,
+            "gravity": self.card.as_ref().map_or(format!("{} processor threads", rayon::current_num_threads()), |c| c.name.clone()),
+        })
+    }
+}
+
+fn bytes(numbers: impl Iterator<Item = f64>) -> impl Iterator<Item = u8> {
+    numbers.flat_map(|v| (v as f32).to_le_bytes())
+}
+
+/// The length of the text, the text, and the numbers. Spaces after the text let the numbers start at a multiple of 4.
+fn pack(header: &Value, numbers: impl Iterator<Item = u8>) -> Vec<u8> {
+    let mut text = header.to_string().into_bytes();
+    text.resize(text.len().next_multiple_of(4), b' ');
+    let mut packed = (text.len() as u32).to_le_bytes().to_vec();
+    packed.extend(text);
+    packed.extend(numbers);
+    packed
+}
+
+/// Writes a new file first and then lets it take the place of the old one. If the power fails halfway, the old one is still there.
+fn write_safely(file: &std::path::Path, text: &str) {
+    let new = file.with_extension("new");
+    if let Err(e) = std::fs::write(&new, text).and_then(|_| std::fs::rename(&new, file)) {
+        eprintln!("Could not save {}: {e}", file.display());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::mpsc::channel;
+
+    fn show_in(folder: &std::path::Path) -> Show {
+        std::fs::create_dir_all(folder).unwrap();
+        Show::new(folder.to_path_buf(), None, channel().1, Arc::default())
+    }
+
+    #[test]
+    fn a_settled_system_makes_way_for_a_new_one_and_auto_mode_survives_a_restart() {
+        let folder = std::env::temp_dir().join(format!("solar-engine-test-{}", std::process::id()));
+        let mut show = show_in(&folder);
+        let Value::Object(small) = json!({ "n": 30 }) else { unreachable!() };
+        show.start(&small).unwrap();
+        show.memory.auto = Some(Auto::around(&show.sim.settings));
+        let seed = show.sim.settings.seed;
+        show.sim.time = 40000.0;
+        show.play(0.0);
+        assert!(show.settled_since.is_some() && show.sim.time == 40000.0, "it stays on screen for a while");
+        show.settled_since = Instant::now().checked_sub(Duration::from_secs_f64(HOLD_SECONDS));
+        show.play(0.0);
+        assert!(show.sim.time == 0.0 && show.sim.settings.seed != seed && show.sim.settings.n == 30);
+
+        let again = show_in(&folder);
+        std::fs::remove_dir_all(&folder).unwrap();
+        assert!(again.memory.playing && again.memory.auto.unwrap().cycle == 2);
+        assert_eq!(again.sim.settings.seed, show.sim.settings.seed);
+    }
+
+    #[test]
+    fn a_damaged_save_is_set_aside_and_not_overwritten() {
+        let folder = std::env::temp_dir().join(format!("solar-engine-damaged-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("run.json"), "{ half a fi").unwrap();
+        let show = show_in(&folder);
+        let kept = std::fs::read_to_string(folder.join("run-not-loaded.json")).unwrap();
+        std::fs::remove_dir_all(&folder).unwrap();
+        assert!(kept == "{ half a fi" && show.error.is_some() && show.sim.time == 0.0);
+    }
+}

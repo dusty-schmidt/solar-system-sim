@@ -1,5 +1,5 @@
 #!/bin/sh
-# Runs the simulator in the background, so the terminal can be closed. Linux with systemd.
+# Builds the engine if needed and runs it in the background, so the terminal can be closed. Linux with systemd.
 # Install once, from the repo folder:  ln -s "$PWD/bin/solar-system-sim" ~/.local/bin/
 set -eu
 
@@ -7,9 +7,9 @@ usage() {
   cat <<'USAGE'
 usage: solar-system-sim [<command>]
 
-  start     start the server if needed, print the link and open it in Firefox (default)
-  stop      stop the server
-  restart   stop, then start
+  start     start the engine if needed, print the link and open it in Firefox (default)
+  stop      save the run and stop the engine
+  restart   stop, then start; do this after an update
   status    say whether it is running
   help      show this text
 
@@ -18,26 +18,35 @@ Examples:
   solar-system-sim start --no-open     # print the link only
   solar-system-sim stop
 
-Settings: SOLAR_SIM_PORT (default 8765), SOLAR_SIM_BROWSER (default firefox).
+Settings: SOLAR_SIM_PORT (default 8765), SOLAR_SIM_BROWSER (default firefox),
+SOLAR_SIM_DATA (folder for the saved run, default ~/.local/share/solar-system-sim).
 USAGE
 }
 
 root=$(dirname "$(dirname "$(readlink -f "$0")")")
 port=${SOLAR_SIM_PORT:-8765}
 browser=${SOLAR_SIM_BROWSER:-firefox}
+data=${SOLAR_SIM_DATA:-$HOME/.local/share/solar-system-sim}
 url="http://127.0.0.1:$port/"
 unit=solar-system-sim
 [ "$port" = 8765 ] || unit="$unit-$port"
 
-serving() { curl -fs --max-time 2 "${url}js/version.js" 2>/dev/null | grep -q APP_VERSION; }
+serving() { curl -fs --max-time 2 "${url}version.js" 2>/dev/null | grep -q APP_VERSION; }
 managed() { systemctl --user is-active --quiet "$unit.service"; }
-version() { curl -fs --max-time 2 "${url}js/version.js" | sed -n "s/^export const APP_VERSION = '\(.*\)';$/\1/p"; }
+version() { curl -fs --max-time 2 "${url}version.js" | sed -n "s/^export const APP_VERSION = '\(.*\)';$/\1/p"; }
+
+build() { # does nothing when the engine is up to date
+  cargo=$(command -v cargo || ls -d "$HOME"/.cargo/bin/cargo "$HOME"/.rustup/toolchains/*/bin/cargo 2>/dev/null | head -n 1)
+  [ -n "$cargo" ] || { echo "Rust is needed to build the engine: https://rustup.rs" >&2; exit 1; }
+  (cd "$root/engine" && PATH="$(dirname "$cargo"):$PATH" cargo build --release --quiet)
+}
 
 start() {
   if ! serving; then
+    build
     systemctl --user reset-failed "$unit.service" 2>/dev/null || true
     systemd-run --user --quiet --collect --unit="$unit" --description="Solar system simulator" \
-      python3 "$root/serve.py" "$port"
+      "$root/engine/target/release/solar-engine" --port="$port" --data="$data"
     tries=0
     until serving; do
       tries=$((tries + 1))
@@ -49,7 +58,7 @@ start() {
     done
   fi
   echo "Solar system simulator v$(version): $url"
-  managed || echo "(That server was started by hand in another terminal and stops with it. Ctrl+C it, then run this again.)"
+  managed || echo "(That one was started by hand in another terminal and stops with it. Ctrl+C it, then run this again.)"
   if [ "${1:-}" != --no-open ]; then
     if command -v "$browser" >/dev/null; then
       setsid -f "$browser" "$url" >/dev/null 2>&1 # on its own, so closing the terminal does not close it
@@ -57,7 +66,7 @@ start() {
       echo "$browser not found: open the link yourself."
     fi
   fi
-  echo "You can close this terminal. To stop the simulator's server: solar-system-sim stop"
+  echo "You can close this terminal. The run goes on. To stop it: solar-system-sim stop"
 }
 
 stop() {
@@ -65,7 +74,7 @@ stop() {
     systemctl --user stop "$unit.service"
     echo "Stopped."
   elif serving; then
-    echo "A server started by hand is running on port $port: press Ctrl+C in its terminal." >&2
+    echo "One started by hand is running on port $port: press Ctrl+C in its terminal." >&2
     exit 1
   else
     echo "Not running."

@@ -1,0 +1,154 @@
+//! What a run starts with. `settings.json` lists every setting with its default, its limits and what it means; the page reads that
+//! same file. Change a default there and see what happens.
+//!
+//! Units everywhere: distance in AU (1 = Earth to Sun), mass in Suns, time in years.
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
+use std::f64::consts::PI;
+
+/// Strength of gravity. In these units it is 4 pi^2, because a body at 1 AU from 1 Sun goes round once a year.
+pub const G: f64 = 4.0 * PI * PI;
+/// Mass of the Earth, in Suns.
+pub const EARTH: f64 = 1.0 / 332946.0;
+/// Mass of the gas over the mass of the solids in a young disk.
+const GAS_TO_SOLIDS: f64 = 100.0;
+
+pub const LIST: &str = include_str!("../settings.json");
+
+/// Each field is the setting of the same name in settings.json, where its meaning is explained (`disk_mass` is `diskMass` there).
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Settings {
+    pub seed: f64,
+    pub n: usize,
+    pub size_range: f64,
+    pub size_slope: f64,
+    pub particles: usize,
+    pub particle_share: f64,
+    pub clumping: bool,
+    pub particle_in: f64,
+    pub particle_out: f64,
+    pub star_mass: f64,
+    pub disk_mass: f64,
+    pub r_in: f64,
+    pub r_out: f64,
+    pub dt: f64,
+    pub radius_inflation: f64,
+    pub softening: f64,
+    pub accrete_radius: f64,
+    pub drag: bool,
+    pub eta: f64,
+    pub stop_time0: f64,
+    pub gas_power: f64,
+    pub gas_tau: f64,
+    pub ice_line: f64,
+    pub ice_boost: f64,
+    pub ice_fraction: f64,
+    pub gas_accretion: bool,
+    pub crit_core: f64,
+    pub gas_disk_mass: f64,
+    #[serde(rename = "gasKH")]
+    pub gas_kh: f64,
+    pub max_planet: f64,
+    pub gas_extent: f64,
+    pub hit_run_speed: f64,
+    pub restitution: f64,
+}
+
+/// One line of settings.json.
+#[derive(Deserialize)]
+struct Rule {
+    name: String,
+    default: Value,
+    min: Option<f64>,
+    max: Option<f64>,
+}
+
+impl Settings {
+    /// `given` holds the settings that differ from the defaults. Unknown names and values outside the limits are errors.
+    pub fn new(given: &Map<String, Value>) -> Result<Settings, String> {
+        let rules: Vec<Rule> = serde_json::from_str(LIST).expect("settings.json is damaged");
+        let mut all = Map::new();
+        for rule in &rules {
+            all.insert(rule.name.clone(), rule.default.clone());
+        }
+        for (name, value) in given {
+            let rule = rules.iter().find(|r| r.name == *name).ok_or(format!("Unknown setting: {name}"))?;
+            let fits = match value.as_f64() {
+                Some(v) => rule.default.is_number() && Some(v) >= rule.min && Some(v) <= rule.max,
+                None => rule.default.is_boolean() && value.is_boolean(),
+            };
+            if !fits {
+                return Err(format!("Bad value for {name}: {value}"));
+            }
+            all.insert(name.clone(), value.clone());
+        }
+
+        // Some settings follow from another one, unless they are given too.
+        let number = |name: &str| all[name].as_f64().unwrap();
+        let within_limits = |name: &str, value: f64| {
+            let rule = rules.iter().find(|r| r.name == name).unwrap();
+            value.clamp(rule.min.unwrap(), rule.max.unwrap())
+        };
+        let star = number("starMass");
+        let follow = [
+            // Light particles start where the bodies do.
+            ("particleIn", number("rIn")),
+            ("particleOut", number("rOut")),
+            ("gasDiskMass", within_limits("gasDiskMass", GAS_TO_SOLIDS * number("diskMass"))),
+            // ASSUMPTION: a star shines as mass^4, which moves the snow line as mass^2 in a thin disk.
+            ("iceLine", within_limits("iceLine", number("iceLine") * star * star)),
+            // Everything goes round a heavier star faster. A shorter step keeps the number of steps per orbit.
+            ("dt", number("dt") / star.max(1.0).sqrt()),
+        ];
+        for (name, value) in follow {
+            if !given.contains_key(name) {
+                all.insert(name.to_string(), Value::from(value));
+            }
+        }
+        for name in ["n", "particles"] {
+            all[name] = Value::from(all[name].as_f64().unwrap() as u64);
+        }
+        serde_json::from_value(Value::Object(all)).map_err(|e| e.to_string())
+    }
+
+    /// Average mass of a starting body: the solids that are not in light particles, over the number of bodies.
+    pub fn average_mass(&self) -> f64 {
+        let share = if self.particles > 0 { 1.0 - self.particle_share } else { 1.0 };
+        self.disk_mass * share / self.n as f64
+    }
+
+    pub fn particle_mass(&self) -> f64 {
+        if self.particles > 0 { self.disk_mass * self.particle_share / self.particles as f64 } else { 0.0 }
+    }
+
+    /// Masses of the starting bodies, heaviest first. There are many more light ones than heavy ones: how many falls as
+    /// mass^-sizeSlope. Body i gets the middle of the i-th of n equal shares of that distribution.
+    pub fn starting_masses(&self) -> Vec<f64> {
+        if self.size_range == 1.0 {
+            return vec![self.average_mass(); self.n];
+        }
+        let power = 1.0 - self.size_slope;
+        let size = |i: usize| {
+            let share = 1.0 - (i as f64 + 0.5) / self.n as f64;
+            if power.abs() < 1e-9 {
+                self.size_range.powf(share)
+            } else {
+                (1.0 + share * (self.size_range.powf(power) - 1.0)).powf(1.0 / power)
+            }
+        };
+        let sizes: Vec<f64> = (0..self.n).map(size).collect();
+        let scale = self.average_mass() * self.n as f64 / sizes.iter().sum::<f64>();
+        sizes.iter().map(|s| s * scale).collect()
+    }
+
+    /// Clearly more than anything had at the start.
+    pub fn grown_mass(&self) -> f64 {
+        (5.0 * self.average_mass()).max(2.0 * self.starting_masses()[0])
+    }
+
+    /// A body counts as a planet once it has grown and has about the mass of Mercury.
+    pub fn planet_mass(&self) -> f64 {
+        self.grown_mass().max(0.05 * EARTH)
+    }
+}

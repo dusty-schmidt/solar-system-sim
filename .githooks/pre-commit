@@ -2,7 +2,7 @@
 # Raises the last number of the version shown in the page, so a reload shows whether it is the newest code.
 # Turn on once in each clone:  git config core.hooksPath .githooks
 set -e
-file="$(git rev-parse --show-toplevel)/js/version.js"
+file="$(git rev-parse --show-toplevel)/page/version.js"
 old=$(sed -n "s/^export const APP_VERSION = '\([0-9]*\.[0-9]*\.[0-9]*\)';$/\1/p" "$file")
 [ -n "$old" ] || { echo "pre-commit: no APP_VERSION line in $file" >&2; exit 1; }
 new="${old%.*}.$((${old##*.} + 1))"

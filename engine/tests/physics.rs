@@ -1,0 +1,118 @@
+//! Laws of nature that must hold, and things that must not make a difference.
+use serde_json::json;
+use solar_engine::card::Card;
+use solar_engine::materials::{Matter, all_materials};
+use solar_engine::pairs::{Box2, find_pairs};
+use solar_engine::settings::*;
+use solar_engine::sim::Sim;
+use solar_engine::vectors::*;
+
+fn settings(given: serde_json::Value) -> Settings {
+    Settings::new(given.as_object().unwrap()).unwrap()
+}
+fn run(mut sim: Sim, steps: usize) -> Sim {
+    for _ in 0..steps {
+        sim.step();
+    }
+    sim
+}
+/// A narrow, crowded ring: a lot happens in a short time.
+fn crowd(particles: usize) -> Settings {
+    settings(
+        json!({ "n": 200, "rOut": 2, "diskMass": 100.0 * EARTH, "radiusInflation": 150, "critCore": 3.0 * EARTH, "particles": particles }),
+    )
+}
+
+#[test]
+fn a_planet_stays_on_its_orbit() {
+    let mut sim = Sim::empty(settings(json!({ "drag": false })), None);
+    sim.add_body([1.0, 0.0, 0.0], [0.0, G.sqrt(), 0.0], EARTH, Matter::default(), 1);
+    let sim = run(sim, 100_000); // a thousand years
+    assert!((length(sim.position[0]) - 1.0).abs() < 1e-4, "{:?}", sim.position[0]);
+}
+
+#[test]
+fn nothing_gets_lost() {
+    let start = Sim::new(crowd(300), None);
+    let mass = |s: &Sim| s.star_mass + s.mass.iter().sum::<f64>() + s.particles.mass.iter().sum::<f64>() - s.gas.taken;
+    let before = mass(&start);
+    let sim = run(start, 1000);
+    assert!(sim.mergers > 5 && sim.particles.hit_body > 0.0);
+    assert!((mass(&sim) - before).abs() < 1e-14);
+    let (energy, spin) = sim.unexplained();
+    assert!(energy.abs() < 1e-4 && spin.abs() < 1e-9, "energy {energy}, spin {spin}");
+    for i in 0..sim.count() {
+        let parts: f64 = all_materials(sim.mass[i], &sim.matter[i]).iter().sum();
+        assert!((parts / sim.mass[i] - 1.0).abs() < 1e-9, "materials do not add up to the mass");
+    }
+}
+
+#[test]
+fn the_number_of_threads_makes_no_difference() {
+    let with = |threads| {
+        rayon::ThreadPoolBuilder::new().num_threads(threads).build().unwrap().install(|| run(Sim::new(crowd(300), None), 200).save())
+    };
+    assert!(with(1) == with(4));
+}
+
+#[test]
+fn a_saved_run_goes_on_exactly() {
+    let half = run(Sim::new(crowd(300), None), 150);
+    let loaded = Sim::load(&half.save(), None).unwrap();
+    assert!(run(half, 150).save() == run(loaded, 150).save());
+    assert!(Sim::load("{}", None).is_err());
+    assert!(Sim::load("not a run", None).is_err());
+}
+
+#[test]
+fn the_graphics_card_agrees_with_the_processor() {
+    let Some(card) = Card::find(true) else {
+        assert!(std::env::var("NEED_CARD").is_err(), "no graphics card found, but NEED_CARD is set"); // GitHub sets it, so that this is never skipped there
+        println!("skipped: no graphics card here, not even one imitated by software");
+        return;
+    };
+    let processor = Sim::new(crowd(300), None);
+    let mut card = Sim::new(crowd(300), Some(card));
+    let compare = |a: &[Vector], b: &[Vector]| {
+        for (a, b) in a.iter().zip(b) {
+            assert!(length(subtract(*a, *b)) < 1e-4 * length(*b), "{a:?} instead of {b:?}");
+        }
+    };
+    compare(&card.pull, &processor.pull);
+    compare(&card.particles.pull, &processor.particles.pull);
+    card = run(card, 50);
+    let processor = run(processor, 50);
+    assert_eq!(card.id, processor.id);
+    for i in 0..card.count() {
+        assert!(length(subtract(card.position[i], processor.position[i])) < 1e-6);
+    }
+}
+
+#[test]
+fn the_search_for_pairs_misses_none() {
+    let mut random = solar_engine::disk::Random::new(3.0);
+    let mut order = Vec::new();
+    for _ in 0..5 {
+        let mut one = || Box2::around([random.next(), random.next()], [random.next(), random.next()], 0.0);
+        let boxes: Vec<Box2> = (0..150).map(|_| one()).collect();
+        let overlap = |a: &Box2, b: &Box2| a.left <= b.right && b.left <= a.right && a.bottom <= b.top && b.bottom <= a.top;
+        let all = (0..150).flat_map(|i| (i + 1..150).map(move |j| (i, j)));
+        let wanted: Vec<_> = all.filter(|&(i, j)| overlap(&boxes[i], &boxes[j])).collect();
+        let found: Vec<_> = find_pairs(&boxes, &mut order, |_, _| Some(())).into_iter().map(|(i, j, _)| (i, j)).collect();
+        assert_eq!(found, wanted);
+    }
+}
+
+#[test]
+fn wrong_settings_are_refused_and_others_follow() {
+    let refused = |given: serde_json::Value| Settings::new(given.as_object().unwrap()).is_err();
+    assert!(
+        refused(json!({ "bodies": 5 })) && refused(json!({ "n": -1 })) && refused(json!({ "n": "many" })) && refused(json!({ "drag": 1 }))
+    );
+    let heavy = settings(json!({ "starMass": 2, "diskMass": 0.001 }));
+    assert_eq!((heavy.ice_line, heavy.gas_disk_mass), (2.7 * 4.0, 0.1));
+    assert!((heavy.dt - 0.01 / 2f64.sqrt()).abs() < 1e-15);
+    assert_eq!(settings(json!({ "starMass": 2, "iceLine": 3 })).ice_line, 3.0);
+    let masses = settings(json!({})).starting_masses();
+    assert!((masses.iter().sum::<f64>() / settings(json!({})).disk_mass - 1.0).abs() < 1e-12);
+}

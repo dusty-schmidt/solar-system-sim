@@ -1,0 +1,155 @@
+// Tries the page in headless Chrome or Chromium, together with the real engine: node tools/browser-check.mjs
+// Needs Node 22+ and a built engine (cargo build --release in engine/). Set CHROME to the browser's path if it is not found.
+import { spawn, spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { APP_VERSION } from '../page/version.js';
+
+const engineFile = fileURLToPath(new URL('../engine/target/release/solar-engine', import.meta.url));
+const chrome = process.env.CHROME ?? ['chromium', 'google-chrome-stable', 'google-chrome', 'chromium-browser'].find(b => spawnSync('which', [b]).status === 0);
+if (!chrome) { console.error('No Chrome or Chromium found. Set CHROME=/path/to/browser.'); process.exit(1); }
+if (!existsSync(engineFile)) { console.error('The engine is not built yet. Run: cd engine && cargo build --release'); process.exit(1); }
+
+const port = 20000 + Math.floor(Math.random() * 20000), folder = mkdtempSync(join(tmpdir(), 'solar-sim-check-'));
+const HERE = `http://127.0.0.1:${port}/`, AWAY = `http://another-device.localhost:${port}/`; // the same engine under another name, as from a phone
+const startEngine = () => spawn(engineFile, [`--port=${port}`, `--data=${join(folder, 'data')}`, '--processor', '--threads=2'], { stdio: 'inherit' });
+let engine = startEngine();
+const browser = spawn(chrome, ['--headless=new', '--no-sandbox', `--remote-debugging-port=${port + 1}`, `--user-data-dir=${join(folder, 'browser')}`, '--window-size=1300,900', 'about:blank'], { stdio: 'ignore' });
+
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const failures = [], errors = [];
+const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failures.push(what); };
+
+// Runs in the page before its own code. Remembers the newest picture (F) and details (D), and answers yes to every question.
+const SPY = `window.confirm = () => true; const parse = JSON.parse; JSON.parse = (...a) => {
+  const m = parse(...a); if (m?.type === 'frame') window.F = m; if (m?.type === 'detail') window.D = m.detail; return m; };`;
+
+// One browser tab, controlled through Chrome's debugging connection.
+async function openTab(url, phone = false) {
+  const target = await (await fetch(`http://127.0.0.1:${port + 1}/json/new?about:blank`, { method: 'PUT' })).json();
+  const socket = new WebSocket(target.webSocketDebuggerUrl), pending = new Map();
+  await new Promise(r => { socket.onopen = r; });
+  socket.onmessage = e => {
+    const m = JSON.parse(e.data), text = JSON.stringify(m.params ?? '');
+    if (m.id) pending.get(m.id)(m);
+    else if (/ERR_CONNECTION_REFUSED|favicon/.test(text)) return; // the engine is stopped on purpose below
+    else if (m.method === 'Runtime.exceptionThrown' || m.method === 'Log.entryAdded' || m.params?.type === 'error') errors.push(text.slice(0, 300));
+  };
+  let last = 0;
+  const send = (method, params = {}) => new Promise(r => { pending.set(++last, r); socket.send(JSON.stringify({ id: last, method, params })); });
+  const js = async expression => {
+    const { result } = await send('Runtime.evaluate', { expression, awaitPromise: true });
+    if (result.exceptionDetails) errors.push(`${expression.slice(0, 60)}: ${result.exceptionDetails.exception?.description ?? result.exceptionDetails.text}`);
+    return result.result.value;
+  };
+  const tab = {
+    send, js,
+    text: sel => js(`document.querySelector(${JSON.stringify(sel)})?.innerText ?? ''`),
+    press: id => js(`document.getElementById('${id}').click()`),
+    type: (id, v) => js(`{ const q = document.getElementById('${id}'); q.value = ${JSON.stringify(v)}; q.dispatchEvent(new Event('input', { bubbles: true })); }`),
+    choose: v => js(`{ const q = document.getElementById('preset'); q.value = ${JSON.stringify(v)}; q.dispatchEvent(new Event('change')); }`),
+    value: id => js(`document.getElementById('${id}').value`),
+    async until(condition, seconds = 10) { // checks ten times a second whether something has become true
+      for (let i = 0; i < 10 * seconds; i++) { if (await js(`Boolean(${condition})`)) return true; await wait(100); }
+      return false;
+    },
+    async click(x, y) { for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 }); },
+  };
+  for (const domain of ['Runtime', 'Log', 'Page']) await send(`${domain}.enable`);
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: SPY });
+  if (phone) await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  await send('Page.navigate', { url });
+  await tab.until('window.F');
+  return tab;
+}
+
+try {
+  for (let i = 0; i < 240; i++) { // up to a minute: cold starts on GitHub are slow
+    try { await fetch(`http://127.0.0.1:${port + 1}/json`); await fetch(HERE); break; } catch { await wait(250); }
+  }
+  const main = await openTab(HERE);
+  check((await main.text('#version')) === `v${APP_VERSION}` && (await main.js('F.n')) === 2500, 'a new run is ready');
+  await main.type('speed', '-3');
+  check(await main.until("document.getElementById('speedv').innerText === '1 yr in 17 min'"), 'the slowest speed is one year in 17 minutes');
+  await main.press('play');
+  check(await main.until('F.playing && F.t >= 0.01', 20), 'a slow run still steps forward');
+
+  // Presets: pick one, change it, save it under a name, find it again after a restart of the engine, delete it.
+  await main.choose('quick-giants');
+  check((await main.value('n')) === '300' && (await main.value('diskMass')) === '400' && (await main.js('F.cfg.n')) === 2500, 'a preset fills in the settings and leaves the run alone');
+  await main.type('particles', '300');
+  check((await main.value('preset')) === 'custom', 'changed settings count as custom');
+  await main.js("document.getElementById('presetName').value = 'My <b>test</b>'; document.getElementById('saveForm').requestSubmit()");
+  check(await main.until("document.getElementById('preset').value === 'my:My <b>test</b>'"), 'settings can be saved as a preset');
+  await main.press('restart'); await main.type('speed', '3');
+  check(await main.until('F.cfg.n === 300 && F.diag.mergers > 20 && F.n < 300 && F.t > 20', 40), 'a run with 400 Earth masses plays, and bodies merge');
+  check(await main.js('F.particles + F.diag.particlesHitBody + F.diag.particlesHitStar <= 300 && F.diag.particlesHitBody > 0'), 'light particles run along and are counted');
+
+  // Another device sees the same run, but cannot change it.
+  const phone = await openTab(AWAY, true);
+  check(await phone.until("document.body.classList.contains('watching') && F.cfg.n === 300 && F.t > 20"), 'another device shows the same run');
+  check(await phone.js("[...document.querySelectorAll('.control button, .control input')].every(e => e.offsetParent === null)"), 'it has no controls');
+  await phone.press('play'); await wait(500);
+  check(await phone.js('F.playing'), 'the engine refuses its requests');
+  await main.press('play');
+  check(await phone.until('!F.playing'), 'pausing on the computer pauses it everywhere');
+
+  // The details of a body.
+  await main.js("document.getElementById('settings').open = false");
+  const heaviest = `(() => { const v = document.getElementById('view'), s = Math.min(v.clientWidth, v.clientHeight) / (2.1 * F.cfg.rOut);
+    const all = [...window.E.bodies.m.keys()].map(i => ({ id: E.bodies.id[i], m: E.bodies.m[i], x: v.clientWidth / 2 + E.pos[3 * i] * s, y: v.clientHeight / 2 - E.pos[3 * i + 1] * s }));
+    return JSON.stringify(all.sort((a, b) => b.m - a.m)[0]); })()`;
+  // Ask the engine directly for a picture, to know where the bodies are.
+  const peek = `new Promise(done => { import('/js/engine.js').then(({ Engine }) => { const none = () => {};
+    const link = new Engine({ hello: none, lost: none, detail: none, error: none, frame: f => { window.E = { bodies: f, pos: f.pos }; link.on.frame = none; link.socket.onclose = none; link.socket.close(); done(); } }); }); })`;
+  for (const [tab, name] of [[main, 'the computer'], [phone, 'a phone']]) {
+    await tab.js(peek);
+    const big = JSON.parse(await tab.js(heaviest));
+    await tab.click(big.x, big.y);
+    check(await tab.until(`document.querySelector('#detail b').innerText.startsWith('#${big.id} ')`), `clicking a body on ${name} opens its details`);
+    check(await tab.js('Math.abs(D.materials.reduce((a, m) => a + m.share, 0) - 1) < 1e-9 && D.mergers > 0'), 'materials add up and mergers are listed');
+    check(await tab.js("document.getElementById('detail').scrollWidth <= innerWidth && document.querySelectorAll('#detail svg path').length === 1"), 'the growth chart is drawn and everything fits');
+    await tab.js("document.querySelector('[data-s=impacts] [data-body]').click()");
+    check(await tab.until(`document.querySelector('[data-s=summary]').innerText.startsWith('Merged into #${big.id}')`), 'a merged body links back to the survivor');
+    await tab.js("document.querySelector('#detail .close').click()");
+    check(await tab.js("document.getElementById('detail').hidden"), 'the details can be closed');
+  }
+
+  // Everything survives a restart of the engine, and the pages connect again by themselves.
+  const before = await main.js('JSON.stringify([F.t, F.n, F.diag.mergers])');
+  engine.kill('SIGTERM'); await new Promise(r => engine.on('exit', r));
+  check(await main.until("document.getElementById('status').innerText.startsWith('No connection')"), 'the page says when the engine is gone');
+  await main.js('F = null'); engine = startEngine();
+  check((await main.until('F')) && (await main.js('JSON.stringify([F.t, F.n, F.diag.mergers])')) === before, 'the run comes back after a restart');
+  check(await phone.until(`F.t === ${JSON.parse(before)[0]}`), 'the phone connects again too');
+  await main.choose('my:My <b>test</b>');
+  check((await main.value('n')) === '300' && (await main.value('particles')) === '300', 'so do saved presets');
+  await main.press('deletePreset');
+  check(await main.until("![...document.getElementById('preset').options].some(o => o.value.startsWith('my:'))"), 'a saved preset can be deleted');
+
+  // A run saved to a file and loaded again.
+  await main.js("URL.createObjectURL = blob => { window.saved = blob.text(); return '#'; }"); await main.press('export');
+  check(await main.until('window.saved'), 'a run can be saved to a file');
+  await main.choose('quick'); await main.press('restart'); await main.until('F.cfg.particles === 0');
+  await main.js(`saved.then(text => { const files = new DataTransfer(); files.items.add(new File([text], 'run.json'));
+    const box = document.getElementById('import'); box.files = files.files; box.dispatchEvent(new Event('change')); })`);
+  check((await main.until('F.cfg.particles === 300')) && (await main.js('JSON.stringify([F.t, F.n, F.diag.mergers])')) === before, 'and loaded again');
+
+  await main.send('Page.bringToFront'); await main.press('auto');
+  check(await main.until("document.getElementById('speed').disabled && F.playing && F.pace <= 0.1"), 'auto mode plays at its own pace');
+  const button = JSON.parse(await main.js("{ const b = document.getElementById('screen'); b.scrollIntoView(); JSON.stringify(b.getBoundingClientRect()) }"));
+  await main.click(button.x + button.width / 2, button.y + button.height / 2);
+  check(await main.until("getComputedStyle(document.querySelector('aside')).display === 'none' && document.getElementById('caption').innerText.startsWith('cycle 1')"), 'full screen shows the system and a caption');
+  await main.js('document.exitFullscreen()'); await main.press('auto');
+  check(await main.until("!document.getElementById('speed').disabled && F.pace === null"), 'auto mode switches off');
+  check(errors.length === 0, `no page errors${errors.length ? `: ${errors.join(' | ')}` : ''}`);
+} catch (e) {
+  check(false, e.stack);
+} finally {
+  browser.kill(); engine.kill('SIGTERM');
+  await wait(500);
+  rmSync(folder, { recursive: true, force: true });
+}
+process.exit(failures.length ? 1 : 0);

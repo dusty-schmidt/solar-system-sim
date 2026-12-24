@@ -1,0 +1,3 @@
+# Use everything this computer's processor can do. The program may then not run on another computer; build it there instead.
+[build]
+rustflags = ["-C", "target-cpu=native"]
