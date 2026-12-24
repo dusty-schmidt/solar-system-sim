@@ -75,9 +75,9 @@ in our tests. The rest is simplified, so enjoy the patterns but do not trust the
 - Browsers slow down or stop background tabs.
 - It uses up to 8 processor cores to go faster, when started with `serve.py` as above. The **Diagnostics** list shows how
   many (`gravity`). The results are exactly the same on any number of cores.
-- With thousands of bodies a graphics card is faster still, and is used by itself where the browser allows it. **Use Chromium or Chrome for
-  that**, at http://127.0.0.1:8765/ on the computer itself. Firefox on Linux has it switched off. Runs on the card are as
-  accurate, but not repeatable to the last digit; untick the box in the side panel if you need that.
+- From about 5,000 bodies a graphics card is faster still, and is used by itself where the browser allows it. **Use Chromium or Chrome for
+  that**, at http://127.0.0.1:8765/ on the computer itself. Firefox on Linux has it switched off. Runs on the card keep energy as
+  well, but are not repeatable to the last digit; untick the box in the side panel if you need that.
 - To remove everything, delete the folder and your browser's site data for 127.0.0.1:8765.
 
 ## For developers

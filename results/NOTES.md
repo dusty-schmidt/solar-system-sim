@@ -97,3 +97,20 @@ As above, with 1000 particles, 1500 yr, seeds 1-3:
 - About half of the particles are still orbiting at 1500 yr.
 - Cost of clumping on the 4-core cloud machine, one thread: 7.07 to 7.21 ms per step (500 bodies, 2000 particles) and 2.68 to 3.28
   (20 bodies, 5000 particles).
+
+## Long runs on the graphics card (0.9.11, 2026-12-24)
+Bodies of all sizes, the same settings on an NVIDIA RTX 5070 Ti (tools/gpu-check.html) and on the processor (tools/experiment.js). Card / processor:
+
+| Run | mergers | giants | peak dE/E0 | final dL/L0 |
+|---|---|---|---|---|
+| 1000 bodies, 240 Earth masses, 3000 yr, seed 1 | 402 / 446 | 2 / 3 | 6.4e-6 / 1.1e-6 | 6.0e-9 / 6.1e-11 |
+| seed 2 | 494 / 428 | 3 / 2 | 7.1e-7 / 2.9e-6 | 5.1e-9 / 1.1e-9 |
+| seed 3 | 391 / 397 | 1 / 1 | 4.8e-7 / 1.4e-6 | 6.6e-10 / 4.9e-11 |
+| seed 4 | 381 / 424 | 1 / 2 | 4.6e-7 / 5.9e-7 | 1.1e-9 / 2.8e-11 |
+| 2500 bodies, 30 Earth masses, 1000 yr, seed 1 | 187 / 215 | 0 / 0 | 2.1e-9 / 1.8e-9 | 5.1e-10 / 1.1e-11 |
+| seed 2 | 195 / 198 | 0 / 0 | 9.9e-10 / 1.4e-9 | 3.7e-10 / 9.9e-12 |
+
+- Energy is kept as well as on the processor. Angular momentum drifts 5 to 50 times more, probably because 32-bit pulls between two bodies do
+  not cancel exactly, but stays below 1e-8.
+- Single systems differ, as chaotic runs do. Averages agree (1000 bodies: 417 and 424 mergers, 7 and 8 giants). Six pairs cannot rule out a small bias, and
+  no run of 30,000 yr has been made on the card yet.

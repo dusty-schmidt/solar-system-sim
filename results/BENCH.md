@@ -56,3 +56,13 @@ bodies of all sizes. Second of two runs.
 - So: the card, and the processor below the point where the trip to the card takes longer. Compiled code gains at most 2x and would need a
   build step. The tree is fast but far less exact; it is an option for tens of thousands of bodies without a graphics card.
 - Firefox 162 on Linux has WebGPU off. Switched on by hand, each calculation took 100 ms, whatever the number of bodies.
+
+The whole page, simulated years per second at the highest speed, same machine, one 20 s run each (0.9.11; 0.9.13 gives the same within 10%):
+
+| Bodies | Firefox, 8 threads | Chromium, 8 threads | Chromium, graphics card |
+|---|---|---|---|
+| 2,500 | 3.0 | 2.6 | 2.2 (0.9.13 picks the processor here) |
+| 5,000 | 0.89 | 0.85 | 1.54 |
+| 10,000 | 0.25 | 0.22 to 0.25 | 0.77 |
+
+At 10,000 bodies a step on the card takes about 13 ms, and gravity is only 3 of them. The rest is orbits, close passes and collisions, on one core.
