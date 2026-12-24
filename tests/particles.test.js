@@ -102,7 +102,7 @@ test('falling into the star removes a particle, and a body falling in does not j
 });
 
 const sum = a => a.reduce((x, y) => x + y, 0);
-const heavy = { n: 80, seed: 6, rOut: 4, diskMass: 200 * EARTH, radiusInflation: 300, particles: 400 };
+const heavy = { gasAccretion: false, n: 80, seed: 6, rOut: 4, diskMass: 200 * EARTH, radiusInflation: 300, particles: 400 };
 
 test('bodies grow by sweeping up particles: mass, ice and materials all add up', () => {
   const s = new Sim(heavy), c = s.cfg;

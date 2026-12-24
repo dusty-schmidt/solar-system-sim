@@ -17,7 +17,7 @@ export class Canvas2DRenderer {
       g.fillRect(sx(f.dots[i]) - d / 2, sy(f.dots[i + 1]) - d / 2, d, d);
     }
     let m0 = Infinity; for (const m of f.m) m0 = Math.min(m0, m);
-    const radius = i => Math.min(11, 1.5 * Math.cbrt(f.m[i] / m0)); // marker size, not physical radius
+    const least = f.cfg.sizeRange > 1 ? 1 : 1.5, radius = i => Math.min(11, least * Math.cbrt(f.m[i] / m0)); // marker size, not physical radius
     for (let i = 0; i < f.m.length; i++) {
       g.fillStyle = color(f.m[i], f.ice[i], f.gas[i]);
       const x = sx(f.pos[3 * i]), y = sy(f.pos[3 * i + 1]);

@@ -2,7 +2,7 @@
 import { TRACKED, splitSolids } from './materials.js';
 import { matterAt } from './particles.js';
 import { defaults } from './params.js';
-export const VERSION = 8;
+export const VERSION = 9;
 
 export const MIGRATIONS = {
   // v1: no composition or gas. Bodies are plain solids and keep perfect merging.
@@ -36,6 +36,8 @@ export const MIGRATIONS = {
     return { ...o, version: 8, cfg: { clumping: false, ...o.cfg }, particles: { ...p, promoted: 0, bodies: 0, count: p.born.map(() => 1),
       ...Object.fromEntries(['m', 'ice', ...TRACKED].map(k => [k, parts.map(q => q[k])])) } };
   },
+  // v8: all starting bodies had the same mass.
+  8: o => ({ ...o, version: 9, cfg: { sizeRange: 1, ...o.cfg } }),
 };
 
 export function migrate(save) {

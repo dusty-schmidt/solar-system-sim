@@ -12,7 +12,9 @@ const DISK = 30 * EARTH;
 
 export const SCHEMA = [
   num('seed', 1, -2147483648, 4294967295, '', 'setup', 'random seed of the initial disk'),
-  num('n', 500, 1, 5000, 'bodies', 'setup', 'initial planetesimal count (UI allows 2000)'),
+  num('n', 2500, 1, 50000, 'bodies', 'setup', 'initial planetesimal count (UI allows 10000)'),
+  num('sizeRange', 100, 1, 1e6, 'x', 'assumption', 'mass of the heaviest starting body over the lightest; 1 = all equal'),
+  num('sizeSlope', 1.6, 0, 4, '', 'assumption', 'number of starting bodies per unit of mass falls as mass^-sizeSlope'),
   num('particles', 0, 0, 20000, 'particles', 'setup', 'light particles that feel the bodies but not each other (UI allows 5000)'),
   num('particleShare', 0.5, 0, 0.99, '', 'assumption', 'share of diskMass that starts in the light particles, if there are any'),
   bool('clumping', true, 'setup', 'light particles that touch merge, and clumps become full bodies while there are fewer than n'),
@@ -82,9 +84,21 @@ export const PRESETS = {
   default: { label: 'Default', config: {} },
   'heavy-disk': { label: 'Heavy disk (BOOSTED: 240 Earth masses of solids)', config: { diskMass: 240 * EARTH } },
 };
-// Mass of one starting body: the solids that are not in light particles, split evenly.
+// Average mass of a starting body: the solids that are not in light particles, over the number of bodies.
 export const particleMass = c => c.particles ? c.diskMass * c.particleShare / c.particles : 0;
 export const startMass = c => c.diskMass * (c.particles ? 1 - c.particleShare : 1) / c.n;
-// A body counts as a planet once it has grown from at least 5 starting bodies and has about Mercury's mass.
-export const planetMass = cfg => Math.max(0.05 * EARTH, 5 * startMass(cfg));
+// Masses of all starting bodies, heaviest first. Their numbers follow dN/dm ~ m^-sizeSlope between two ends sizeRange apart:
+// body i sits in the middle of the i-th of n equal shares of that distribution, and the sum is scaled to the solids.
+export function startMasses(c) {
+  const each = startMass(c);
+  if (c.sizeRange === 1) return new Float64Array(c.n).fill(each);
+  const p = 1 - c.sizeSlope, R = c.sizeRange;
+  const w = Float64Array.from({ length: c.n }, (_, i) => { const u = 1 - (i + 0.5) / c.n; return Math.abs(p) < 1e-9 ? R ** u : (1 + u * (R ** p - 1)) ** (1 / p); });
+  const scale = each * c.n / w.reduce((a, b) => a + b, 0);
+  return w.map(v => v * scale);
+}
+// Clearly more than anything had at the start: 5 average starting bodies and twice the heaviest.
+export const grownMass = (c, each = startMass(c)) => Math.max(5 * each, 2 * startMasses(c)[0]);
+// A body counts as a planet once it has grown and has about Mercury's mass.
+export const planetMass = cfg => Math.max(0.05 * EARTH, grownMass(cfg));
 export const isBoosted = cfg => cfg.diskMass > SCHEMA.find(p => p.key === 'diskMass').default * 1.01;

@@ -16,7 +16,8 @@ if (!chrome) { console.error('No Chrome or Chromium found. Set CHROME=/path/to/b
 
 const port = 20000 + Math.floor(Math.random() * 20000), profile = mkdtempSync(join(tmpdir(), 'solar-sim-check-'));
 const server = spawn('python3', [join(root, 'serve.py'), String(port)], { stdio: 'ignore' });
-const flags = ['--headless=new', `--remote-debugging-port=${port + 1}`, `--user-data-dir=${profile}`, '--window-size=1300,900'];
+const flags = ['--headless=new', `--remote-debugging-port=${port + 1}`, `--user-data-dir=${profile}`, '--window-size=1300,900',
+  '--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']; // a software stand-in for a graphics card, used only for gpu-check.html
 if (process.env.CI) flags.push('--no-sandbox');
 const browser = spawn(chrome, [...flags, 'about:blank'], { stdio: 'ignore' });
 const failures = [], errors = [];
@@ -47,6 +48,7 @@ try {
   ws.onmessage = e => {
     const m = JSON.parse(e.data);
     if (m.id) pending.get(m.id)(m);
+    else if (/^(No available adapters|Failed to create WebGPU Context Provider)/.test(m.params?.entry?.text)) return; // no graphics card here: the page uses the processor
     else if (m.method === 'Runtime.exceptionThrown' || m.method === 'Log.entryAdded' || m.params?.type === 'error') errors.push(JSON.stringify(m.params).slice(0, 300));
   };
   const cmd = (method, params = {}) => new Promise(r => { pending.set(++seq, r); ws.send(JSON.stringify({ id: seq, method, params })); });
@@ -84,7 +86,7 @@ try {
   check(t > 50 && (await js('F.cfg.diskMass * 332946')) > 399, `a 400 Earth-mass run plays (reached year ${Math.round(t)})`);
   check((await js('F.m.length')) < 400, 'bodies merge');
   const want = await js('Math.min(8, Math.max(1, navigator.hardwareConcurrency - 2))');
-  check((await js('crossOriginIsolated')) && (await js('F.diag.threads')) === want, `gravity runs on ${want} thread${want > 1 ? 's' : ''}`);
+  check((await js('crossOriginIsolated')) && (await js('F.diag.gravity')) === `${want} cpu thread${want > 1 ? 's' : ''}`, `gravity runs on ${want} thread${want > 1 ? 's' : ''}`);
 
   const big = JSON.parse(await js(HEAVIEST));
   for (const type of ['mousePressed', 'mouseReleased']) await cmd('Input.dispatchMouseEvent', { type, x: big.x, y: big.y, button: 'left', clickCount: 1 });
@@ -126,6 +128,11 @@ try {
   check((await text('#caption')).startsWith('cycle 2'), 'the cycle is counted');
   await press('auto'); await wait(300);
   check(await js("!document.getElementById('speed').disabled && F.pace === null"), 'auto mode switches off');
+  // Gravity on the graphics card, worked out by Chrome's software stand-in: same shader, slower.
+  await cmd('Page.navigate', { url: `http://127.0.0.1:${port}/tools/gpu-check.html?any=1&n=200&years=5&diskEarths=240&radiusInflation=500` });
+  for (let i = 0; i < 120 && (await js('document.title')) !== 'done'; i++) await wait(500);
+  const card = await text('#out'), off = [...card.matchAll(/([\d.e+-]+) \(largest\)/g)].map(q => +q[1]), end = JSON.parse(card.match(/\{.*\}/)?.[0] ?? '{}');
+  check(off.length === 2 && off.every(q => q < 1e-4) && end.mergers > 0 && end.max_dE < 1e-6, `gravity on the graphics card agrees with the processor (${off.join(', ')}; ${end.mergers} mergers)`);
   check(errors.length === 0, `no page errors${errors.length ? `: ${errors.join(' | ')}` : ''}`);
 } catch (e) {
   check(false, e.message);

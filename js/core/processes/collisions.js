@@ -61,7 +61,7 @@ export function collide(s, hits) {
       else if (o.type === 'hit-and-run') hitAndRun(s, a, b, o);
     }
     s.compact(dead);
-  });
+  }, [...new Set(hits.flat())]);
 }
 
 export default {
