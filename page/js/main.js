@@ -169,7 +169,7 @@ $('restart').onclick = () => {
 };
 
 // ---- controls of the run ----
-$('play').onclick = () => engine.send({ type: 'play', value: !frame.playing });
+$('play').onclick = () => { if (arrived) engine.send({ type: 'play', value: !arrived.playing }); };
 $('speed').oninput = e => engine.send({ type: 'speed', value: +e.target.value === steps ? FULL_SPEED : STEPS[e.target.value] });
 $('speed').onchange = e => e.target.blur(); // so that it shows changes made elsewhere again
 $('auto').onchange = e => engine.send({ type: 'auto', value: e.target.checked });
