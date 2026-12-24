@@ -17,6 +17,13 @@ You need [Python 3](https://www.python.org/) and a current browser.
 Then open http://127.0.0.1:8765/ and press **Play**. On Windows, use `python` if `python3` is not found. Ctrl+C stops it.
 Opening `index.html` directly does not work, because browsers block its modules without a server.
 
+On Linux with systemd you can instead run it in the background and close the terminal. Once, from the folder:
+
+    ln -s "$PWD/bin/solar-system-sim" ~/.local/bin/
+
+Then type `solar-system-sim` anywhere: it starts the server if needed, prints the link and opens it in Firefox.
+`solar-system-sim stop` stops it, and `solar-system-sim help` lists the rest.
+
 To update, run `git pull` and reload the page; the server can keep running. The version in the top corner of the side panel
 tells you which one you are seeing. If you see an error right after an update, your
 browser may still hold old files: clear its cached files (not site data, which holds your saved run) and reload.
