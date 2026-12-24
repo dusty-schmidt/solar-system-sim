@@ -85,7 +85,9 @@ type a name and press **Save preset**. Your presets are listed first. Saving und
 - **Change the seed** for a different starting disk. The same settings and seed start the same system.
 - **Scroll to zoom out** (pinch on a phone) to find planets that were thrown far out.
 
-Colours: orange is rock, blue is ice, violet is gas. Labels show mass in Earth masses (Me).
+Colours show where a body's material formed: red and orange close to the star, where it is all rock, through pale at the ice line, to blue far
+out, where half of it is ice. Bodies that merge get a colour in between, so an odd one out has travelled. Violet is gas. Small differences
+between neighbours are only there to look natural. Labels show mass in Earth masses (Me).
 
 ## How realistic is it?
 

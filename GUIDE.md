@@ -70,9 +70,10 @@ The engine sends a picture 20 times a second to every browser that is connected.
 | `engine.js` | the connection; unpacks the pictures |
 | `settings.js` | the settings with a box on the page, and the built-in presets |
 | `camera.js`, `renderer.js` | from AU to pixels and back; the drawing |
+| `colors.js` | the colour of a body |
 | `detail.js` | the window about one body |
 
-For a 3D view, replace `camera.js` and `renderer.js`; nothing else knows how a body gets drawn.
+For a 3D view, replace `camera.js` and `renderer.js`; nothing else knows how a body gets drawn, apart from its colour.
 
 Everyone can watch, but only a browser on the computer itself can change anything. The engine checks this (`server.rs`); hiding the buttons is only for show.
 

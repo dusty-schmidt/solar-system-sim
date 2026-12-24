@@ -6,7 +6,7 @@ use crate::card::Card;
 use crate::disk::Random;
 use crate::settings::*;
 use crate::sim::Sim;
-use crate::vectors::along;
+use crate::vectors::{along, length};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use std::collections::HashMap;
@@ -73,7 +73,7 @@ pub struct Screen {
 pub struct Picture {
     pub number: usize,
     pub frame: Vec<u8>,       // where everything is
-    pub bodies: Arc<Vec<u8>>, // masses and materials, sent only when they have changed
+    pub bodies: Arc<Vec<u8>>, // masses, gas and origins, sent only when they have changed
     pub bodies_number: usize,
 }
 
@@ -392,7 +392,10 @@ impl Show {
             self.bodies_changes = sim.changes;
             self.bodies_number += 1;
             let ids = sim.id.iter().flat_map(|id| id.to_le_bytes());
-            let numbers = sim.mass.iter().copied().chain(sim.matter.iter().map(|m| m.ice)).chain(sim.matter.iter().map(|m| m.gas));
+            let origins = sim.history.origins();
+            // A body from an old save without a record: where it is now is the best guess.
+            let origin = |(id, position): (&u32, &[f64; 3])| origins.get(id).copied().unwrap_or(length(*position));
+            let numbers = sim.mass.iter().copied().chain(sim.matter.iter().map(|m| m.gas)).chain(sim.id.iter().zip(&sim.position).map(origin));
             let sizes = sim.particles.pieces.iter().map(|p| p.cbrt()); // drawn that much larger
             let header = json!({ "type": "bodies", "n": sim.count(), "particles": sim.particles.count() });
             self.bodies = Arc::new(pack(&header, ids.chain(bytes(numbers.chain(sizes)))));

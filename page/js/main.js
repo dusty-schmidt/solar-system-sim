@@ -2,6 +2,7 @@
 // A page on another device only watches: it hides everything with the class "control", and the engine would refuse it anyway.
 import { APP_VERSION } from '../version.js';
 import { Camera } from './camera.js';
+import { legendColors } from './colors.js';
 import { DetailWindow } from './detail.js';
 import { Engine } from './engine.js';
 import { Renderer } from './renderer.js';
@@ -15,6 +16,7 @@ const status = text => { $('status').textContent = text; };
 const tidy = v => +v.toPrecision(6); // for the boxes: 30, not 30.000000000000004
 const earths = m => +(m / EARTH).toPrecision(3);
 $('version').textContent = `v${APP_VERSION}`;
+$('colors').style.background = legendColors();
 
 // ---- what comes from the engine ----
 let disconnected = false;

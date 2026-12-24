@@ -2,7 +2,7 @@
 use crate::sim::Sim;
 use crate::vectors::length;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
@@ -64,6 +64,32 @@ impl History {
         swept.count += count;
         *swept.from.entry((4.0 * born) as u32).or_default() += mass;
     }
+
+    /// For every body on record, how far from the star its solids started: the average over everything it was built from,
+    /// in which heavy parts count for more. The page takes the colours from this.
+    pub fn origins(&self) -> HashMap<u32, f64> {
+        // For each body the mass it brought along, and that mass times its distance.
+        let mut parts: HashMap<u32, (f64, f64)> = HashMap::with_capacity(self.born.len());
+        for (id, birth) in &self.born {
+            let (Birth::Body(from, mass) | Birth::Clump(_, mass, _, from)) = *birth;
+            parts.insert(*id, (mass, mass * from));
+        }
+        for (id, swept) in &self.swept {
+            let part = parts.entry(*id).or_default();
+            for (quarter, mass) in &swept.from {
+                part.0 += mass;
+                part.1 += mass * (*quarter as f64 + 0.5) / 4.0;
+            }
+        }
+        for merger in &self.merges {
+            if let Some(lost) = parts.remove(&merger.lost()) {
+                let kept = parts.entry(merger.kept()).or_default();
+                kept.0 += lost.0;
+                kept.1 += lost.1;
+            }
+        }
+        parts.into_iter().filter(|(_, (mass, _))| *mass > 0.0).map(|(id, (mass, sum))| (id, sum / mass)).collect()
+    }
 }
 
 impl Sim {
@@ -87,5 +113,26 @@ impl Sim {
                 curve.push((self.time, self.mass[i]));
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn origins_are_averages_over_everything_taken_in() {
+        let mut history = History::default();
+        history.born.insert(1, Birth::Body(1.0, 3.0));
+        history.born.insert(2, Birth::Body(5.0, 1.0));
+        history.born.insert(3, Birth::Clump(9.0, 2.0, 4.0, 8.0)); // formed at 9 AU, from particles that started at 8
+        history.born.insert(4, Birth::Body(2.0, 1.0));
+        history.merges.push(Merger(10.0, 2, 3, 1.0, 2.0));
+        history.merges.push(Merger(20.0, 1, 2, 3.0, 3.0));
+        history.sweep(4, 6.0, 1.0, 1.0);
+        let origins = history.origins();
+        assert_eq!(origins.len(), 2, "bodies that merged into another one are gone");
+        assert!((origins[&1] - (3.0 * 1.0 + 5.0 + 2.0 * 8.0) / 6.0).abs() < 1e-12);
+        assert!((origins[&4] - (2.0 + 6.125) / 2.0).abs() < 1e-12);
     }
 }

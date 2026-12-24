@@ -15,13 +15,13 @@ export class Engine {
   }
   send(request) { if (this.socket.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify(request)); }
 
-  // A picture is a JSON text and then lists of 32-bit numbers. Masses and materials come separately, and only when they have changed.
+  // A picture is a JSON text and then lists of 32-bit numbers. Masses, gas and origins come separately, and only when they have changed.
   unpack(data) {
     const length = new DataView(data).getUint32(0, true), header = JSON.parse(new TextDecoder().decode(new Uint8Array(data, 4, length)));
     let at = 4 + length;
     const take = (count, List = Float32Array) => { const list = new List(data, at, count); at += 4 * count; return list; };
     const { n, particles } = header;
-    if (header.type === 'bodies') this.bodies = { id: take(n, Uint32Array), m: take(n), ice: take(n), gas: take(n), dotSize: take(particles) };
+    if (header.type === 'bodies') this.bodies = { id: take(n, Uint32Array), m: take(n), gas: take(n), origin: take(n), dotSize: take(particles) };
     else this.on.frame({ ...header, ...this.bodies, pos: take(3 * n), dots: take(3 * particles) });
   }
 }

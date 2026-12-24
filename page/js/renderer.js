@@ -1,3 +1,4 @@
+import { bodyColor } from './colors.js';
 import { EARTH } from './settings.js';
 // Draws the view from above. The simulation itself is 3D.
 export class Renderer {
@@ -12,10 +13,14 @@ export class Renderer {
       const d = Math.min(4, 1.5 * f.dotSize[i / 3]);
       g.fillRect(sx(f.dots[i]) - d / 2, sy(f.dots[i + 1]) - d / 2, d, d);
     }
+    if (this.masses !== f.m || this.iceLine !== f.cfg.iceLine) { // colours change only when a body does
+      this.masses = f.m; this.iceLine = f.cfg.iceLine;
+      this.colors = Array.from(f.id, (id, i) => bodyColor(id, f.origin[i] / f.cfg.iceLine, f.gas[i] / f.m[i]));
+    }
     let m0 = Infinity; for (const m of f.m) m0 = Math.min(m0, m);
     const least = f.cfg.sizeRange > 1 ? 1 : 1.5, radius = i => Math.min(11, least * Math.cbrt(f.m[i] / m0)); // marker size, not physical radius
     for (let i = 0; i < f.m.length; i++) {
-      g.fillStyle = color(f.m[i], f.ice[i], f.gas[i]);
+      g.fillStyle = this.colors[i];
       const x = sx(f.pos[3 * i]), y = sy(f.pos[3 * i + 1]);
       g.beginPath(); g.arc(x, y, radius(i), 0, 7); g.fill();
       if (f.id[i] === view.selected) { g.strokeStyle = '#ff4d6d'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, radius(i) + 4, 0, 7); g.stroke(); g.lineWidth = 1; }
@@ -32,10 +37,4 @@ export class Renderer {
       if (spot) { used.push([...spot, tw]); g.fillText(text, ...spot); }
     }
   }
-}
-// Composition colour: rock (orange) -> ice (blue) by ice share of the solids; gas (violet) by gas share.
-function color(m, ice, gas) {
-  const i = m > gas ? Math.min(1, 2 * ice / (m - gas)) : 0, q = m ? gas / m : 0;
-  const mix = (a, b, t) => a.map((v, k) => v + (b[k] - v) * t);
-  return `rgb(${mix(mix([222, 140, 80], [130, 205, 255], i), [200, 120, 255], q).map(Math.round)})`;
 }
