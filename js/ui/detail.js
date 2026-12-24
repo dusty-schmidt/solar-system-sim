@@ -103,7 +103,7 @@ function growth(d) {
 function origin(d) {
   if (!d.zones) return `<h4>Where its solids came from</h4><p class="note">Not known: the record starts in year ${year(d.since)}, when an older save was loaded.</p>`;
   const top = Math.max(...d.zones.map(z => z.mass)), all = d.zones.reduce((a, z) => a + z.mass, 0);
-  return `<h4>Where its solids came from</h4><p class="note">${d.bodies === 1 ? 'One original body' : `Built from ${d.bodies} original bodies`}. ${d.born ? `#${d.id} itself started at ${num(d.born)} AU.` : ''}</p>
+  return `<h4>Where its solids came from</h4><p class="note">${d.bodies === 1 ? 'One original body' : `Built from ${d.bodies} original bodies`}. ${d.born ? `#${d.id} itself started at ${num(d.born)} AU.` : ''}${d.swept ? ` It also swept up ${d.swept.toLocaleString('en')} light ${d.swept === 1 ? 'particle' : 'particles'}, ${num(d.sweptMass)} Earth masses in all.` : ''}</p>
     <table class="bars">${d.zones.map(z => `<tr><td>${z.from.toFixed(1)}&ndash;${z.to.toFixed(1)} AU</td><td>${bar(z.mass / top, `${num(z.mass)} Earth masses`)}</td><td>${z.mass ? pct(z.mass / all) : '0%'}</td></tr>`).join('')}</table>`;
 }
 function impacts(d) {

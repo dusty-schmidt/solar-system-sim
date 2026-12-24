@@ -26,6 +26,6 @@ export function settled(t, merges) {
 // that much less. The base stays fixed, so cycles do not drift away from what was chosen.
 export function nextConfig(base, random = Math.random) {
   const around = factor => factor ** (2 * random() - 1), clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
-  return { n: base.n, particles: base.particles ?? 0, seed: 1 + Math.floor(random() * 1e9),
+  return { n: base.n, particles: base.particles ?? 0, particleShare: base.particleShare ?? 0.5, seed: 1 + Math.floor(random() * 1e9),
     diskMass: clamp(base.diskMass * around(2), 1e-9, 0.05), starMass: clamp(base.starMass * around(1.25), 0.1, 3) };
 }

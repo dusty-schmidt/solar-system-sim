@@ -2,7 +2,7 @@
 // Integrator: democratic-heliocentric Wisdom-Holman (symplectic without drag/mergers),
 // with hybrid close-encounter integration for massive pairs (encounter.js).
 // State: q = heliocentric position (x,y,z), v = barycentric velocity (vx,vy,vz).
-import { EARTH, G, defaults, makeConfig } from './params.js';
+import { EARTH, G, defaults, makeConfig, particleMass, startMass } from './params.js';
 import { TRACKED } from './materials.js';
 import { makeDisk } from './disk.js';
 import { hybridDrift, splitForces } from './encounter.js';
@@ -38,9 +38,9 @@ export class Sim {
     const list = bodies ?? makeDisk(this.cfg);
     this.alloc(list.length);
     list.forEach((b, i) => { for (const k of FIELDS) this[k][i] = b[k] ?? (k === 'id' ? i + 1 : 0); });
-    this.m0 = this.cfg.diskMass / this.cfg.n;
+    this.m0 = startMass(this.cfg);
     this.px.set(this.x); this.py.set(this.y); this.pz.set(this.z);
-    this.particles = new Particles(options.particles ?? makeParticles(this));
+    this.particles = new Particles(options.particles ?? makeParticles(this), particleMass(this.cfg));
     this.state = Object.fromEntries(this.processes.map(p => [p.name, p.init?.(this) ?? {}]));
     this.forces();
     this.initial = this.totals();
@@ -78,7 +78,7 @@ export class Sim {
     let mass = 0, ice = 0, largest = 0;
     for (let i = 0; i < this.n; i++) { mass += this.m[i]; ice += this.ice[i]; largest = Math.max(largest, this.m[i]); }
     const extra = Object.assign({}, ...this.processes.map(p => p.diagnostics?.(this) ?? {}));
-    return { t: this.t, n: this.n, particles: this.particles.n, particlesHitBody: this.particles.hitBody, particlesHitStar: this.particles.hitStar, mergers: this.mergers, accreted: this.accreted, starMass: this.M, diskMass: mass, iceMass: ice,
+    return { t: this.t, n: this.n, particles: this.particles.n, particlesHitBody: this.particles.hitBody, particlesHitStar: this.particles.hitStar, particleMass: this.particles.n * this.particles.mass, mergers: this.mergers, accreted: this.accreted, starMass: this.M, diskMass: mass, iceMass: ice,
       ...extra, largestEarth: largest / EARTH,
       dE: res[0] / Math.abs(i0[0]), dL: Math.hypot(res[1], res[2], res[3]) / Math.hypot(i0[1], i0[2], i0[3]) };
   }

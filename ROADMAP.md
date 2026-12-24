@@ -1,7 +1,9 @@
 # Roadmap (in order)
 1. Version 1.0: mechanics and speed, before any new feature.
    - Done: gravity on several cores, faster pair searches, settings rules in the core, benchmark, browser check,
-     automatic tests on GitHub for every push, light particles that feel planets but not each other.
+     automatic tests on GitHub for every push, light particles that feel planets but not each other
+     and feed the planets that sweep them up.
+   - Light particles that clump together, and become full bodies when big enough. Needs a fast search among particles.
    - Larger steps for outer bodies only. A larger step for everything is ruled out: the inner orbits and passes close to
      the star need the small one (results/convergence/NOTES.md, last section).
 2. Kuiper belt: light particles (js/core/particles.js) beyond the outer planets. The mechanics are ready; what is missing is

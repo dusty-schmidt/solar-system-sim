@@ -19,7 +19,8 @@ export const CASES = {
   bounce: [{ ...narrow, n: 300, seed: 5, radiusInflation: 300, hitRunSpeed: 1.001 }, 5000],
   star: [{ ...narrow, n: 100, seed: 6, rIn: 0.11, stopTime0: 5 }, 5000],
   wide: [{ n: 150, seed: 7, ...PRESETS['heavy-disk'].config, critCore: 3 * EARTH, radiusInflation: 300 }, 20000],
-  light: [{ n: 100, seed: 8, ...PRESETS['heavy-disk'].config, radiusInflation: 100, particles: 500 }, 3000],
+  light: [{ n: 100, seed: 8, ...PRESETS['heavy-disk'].config, radiusInflation: 100, particles: 500, particleShare: 0 }, 3000],
+  fed: [{ n: 100, seed: 8, ...PRESETS['heavy-disk'].config, radiusInflation: 100, particles: 500 }, 3000],
 };
 export function run([cfg, steps, bodies]) {
   const s = new Sim(cfg, bodies && structuredClone(bodies));

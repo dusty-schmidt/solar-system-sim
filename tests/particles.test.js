@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Sim, G, EARTH } from '../js/core/sim.js';
+import { biography } from '../js/core/biography.js';
 
 const steps = (s, n) => { for (let i = 0; i < n; i++) s.step(); return s; };
 const circle = (a, ang, e = {}) => ({ x: a * Math.cos(ang), y: a * Math.sin(ang), vx: -Math.sqrt(G / a) * Math.sin(ang), vy: Math.sqrt(G / a) * Math.cos(ang), ...e });
@@ -8,10 +9,10 @@ const quiet = { drag: false, gasAccretion: false, radiusInflation: 1 };
 const bodyState = s => ['x', 'y', 'z', 'vx', 'vy', 'vz', 'm', 'id'].map(k => s[k].join()).join('|') + JSON.stringify([s.lost, s.M]);
 const particleState = s => JSON.stringify(s.particles.serialize());
 
-test('light particles never change the bodies, not even by rounding', () => {
+test('massless light particles never change the bodies, not even by rounding', () => {
   // Crowded, with mergers, falls into the star, gas growth and drag.
   const cfg = { n: 120, seed: 4, rIn: 0.11, rOut: 4.5, diskMass: 200 * EARTH, critCore: 3 * EARTH, radiusInflation: 200, stopTime0: 1 };
-  const without = steps(new Sim(cfg), 1500), wth = steps(new Sim({ ...cfg, particles: 400 }), 1500);
+  const without = steps(new Sim(cfg), 1500), wth = steps(new Sim({ ...cfg, particles: 400, particleShare: 0 }), 1500);
   assert.ok(without.mergers > 0 && without.accreted > 0 && without.state.gas.taken > 0);
   assert.equal(bodyState(wth), bodyState(without));
   assert.equal(wth.particles.n + wth.particles.hitBody + wth.particles.hitStar, 400);
@@ -97,4 +98,61 @@ test('falling into the star removes a particle, and a body falling in does not j
   assert.ok(Math.abs(place() - before) < 1e-14);
   steps(s, 2);
   assert.deepEqual([s.particles.n, s.particles.hitStar, s.particles.hitBody], [1, 1, 0]);
+});
+
+const sum = a => a.reduce((x, y) => x + y, 0);
+const heavy = { n: 80, seed: 6, rOut: 4, diskMass: 200 * EARTH, radiusInflation: 300, particles: 400 };
+
+test('bodies grow by sweeping up particles: mass, ice and materials all add up', () => {
+  const s = new Sim(heavy), c = s.cfg;
+  const inParticles = () => sum(Array.from(s.particles.born, r => r >= c.iceLine ? s.particles.mass * c.iceFraction : 0));
+  assert.ok(Math.abs(sum(s.m) + s.particles.n * s.particles.mass - c.diskMass) < 1e-15);
+  assert.ok(Math.abs(sum(s.m) / c.diskMass - 0.5) < 1e-12);
+  const ice = sum(s.ice) + inParticles();
+  steps(s, 1500);
+  const d = s.diagnostics(), h = s.state.history;
+  assert.ok(d.particlesHitBody > 20 && s.accreted === 0 && d.particlesHitStar === 0);
+  assert.ok(Math.abs(sum(s.m) + d.particleMass - c.diskMass) < 1e-15);
+  assert.ok(Math.abs(sum(s.ice) + inParticles() - ice) < 1e-15);
+  assert.equal(sum(Object.values(h.swept).map(q => q.count)), d.particlesHitBody);
+  // What is booked is what changed: nothing else drifts, and the centre of mass stays at rest.
+  assert.ok(Math.abs(d.dE) < 1e-4 && d.dL < 1e-9, JSON.stringify(d));
+  // The details of every body still account for all its mass.
+  for (const id of s.id) {
+    const b = biography(s, id), m = s.m[s.id.indexOf(id)] / EARTH;
+    assert.ok(Math.abs(sum(b.zones.map(z => z.mass)) / m - 1) < 1e-9);
+    assert.ok(Math.abs(sum(b.materials.map(q => q.share)) - 1) < 1e-9);
+  }
+});
+
+test('taking in particles conserves momentum, for a body and for the star', () => {
+  const s = new Sim({ ...quiet, diskMass: 100 * EARTH, n: 1, particles: 2 }, [circle(1, 0, { m: 10 * EARTH }), circle(4, 2, { m: 30 * EARTH })],
+    { particles: [circle(1.0000001, 0, { vx: 3 }), circle(0.05, 1, { vz: 2 }), circle(9, 3)] }), p = s.particles, m = p.mass;
+  // Everything in one resting frame. The origin and frame move, so compare differences between the untouched body and particle
+  // with the centre of mass of all: star, bodies and particles.
+  const state = () => {
+    const [px, py, pz] = s.momentum(), P = [px, py, pz], out = [];
+    ['x', 'y', 'z'].forEach((k, q) => {
+      const M = s.M + sum(s.m) + m * p.n;
+      const centre = (sum(Array.from(s.m, (v, i) => v * s[k][i])) + m * sum(p[k])) / M;
+      const drift = m * sum(p['v' + k]) / M; // star and bodies together have none
+      out.push(s[k][1] - centre, p[k][p.n - 1] - centre, s['v' + k][1] - drift, p['v' + k][p.n - 1] - drift, -P[q] / s.M - drift);
+    });
+    return out;
+  };
+  const before = state(), mass = s.M + sum(s.m) + m * p.n;
+  p.absorb(s);
+  assert.deepEqual([p.n, p.hitBody, p.hitStar], [1, 1, 1]);
+  const after = state();
+  assert.ok(Math.abs(s.M + sum(s.m) + m * p.n - mass) < 1e-15);
+  // The star itself speeds up by what it took in; everything else keeps its place and speed.
+  after.forEach((v, i) => { if (i % 5 < 4) assert.ok(Math.abs(v - before[i]) < 1e-12, `${i}: ${before[i]} -> ${v}`); });
+});
+
+test('particles feel the same gas drag as a body of their mass', () => {
+  const cfg = { stopTime0: 5, eta: 0.05, gasAccretion: false, n: 1, diskMass: 1e-9, particles: 1 }; // half in the body, half in the particle
+  const s = steps(new Sim(cfg, [circle(1, 0, { m: 5e-10 })], { particles: [circle(1, Math.PI)] }), 500), p = s.particles;
+  const r = Math.hypot(s.x[0], s.y[0]);
+  assert.ok(r < 0.95);
+  assert.ok(Math.abs(Math.hypot(p.x[0], p.y[0]) - r) < 1e-6);
 });

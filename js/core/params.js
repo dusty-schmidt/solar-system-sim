@@ -14,6 +14,7 @@ export const SCHEMA = [
   num('seed', 1, -2147483648, 4294967295, '', 'setup', 'random seed of the initial disk'),
   num('n', 500, 1, 5000, 'bodies', 'setup', 'initial planetesimal count (UI allows 2000)'),
   num('particles', 0, 0, 20000, 'particles', 'setup', 'light particles that feel the bodies but not each other (UI allows 5000)'),
+  num('particleShare', 0.5, 0, 0.99, '', 'assumption', 'share of diskMass that starts in the light particles, if there are any'),
   num('particleIn', 0.5, 0.05, 1000, 'AU', 'setup', 'inner edge of the light particles; follows rIn unless given'),
   num('particleOut', 12, 0.1, 1000, 'AU', 'setup', 'outer edge of the light particles; follows rOut unless given'),
   num('starMass', 1, 0.05, 20, 'Msun', 'setup', 'initial star mass'),
@@ -80,6 +81,9 @@ export const PRESETS = {
   default: { label: 'Default', config: {} },
   'heavy-disk': { label: 'Heavy disk (BOOSTED: 240 Earth masses of solids)', config: { diskMass: 240 * EARTH } },
 };
+// Mass of one starting body: the solids that are not in light particles, split evenly.
+export const particleMass = c => c.particles ? c.diskMass * c.particleShare / c.particles : 0;
+export const startMass = c => c.diskMass * (c.particles ? 1 - c.particleShare : 1) / c.n;
 // A body counts as a planet once it has grown from at least 5 starting bodies and has about Mercury's mass.
-export const planetMass = cfg => Math.max(0.05 * EARTH, 5 * cfg.diskMass / cfg.n);
+export const planetMass = cfg => Math.max(0.05 * EARTH, 5 * startMass(cfg));
 export const isBoosted = cfg => cfg.diskMass > SCHEMA.find(p => p.key === 'diskMass').default * 1.01;
