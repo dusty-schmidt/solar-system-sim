@@ -31,7 +31,8 @@ body.screen aside{display:none}body.screen #view{width:100%;height:100%}body.scr
 <button id="play">Play</button> <button id="save">Checkpoint</button>
 <pre id="status"></pre>
 <div>speed <input id="speed" type="range" min="-3" max="3" step="0.1" value="0.7"> <span id="speedv">5.0 yr/s max</span></div>
-<div>N <input id="n" type="number" value="500" min="2" max="2000"> seed <input id="seed" type="number" value="1"></div>
+<div>N <input id="n" type="number" value="2500" min="2" max="10000"> seed <input id="seed" type="number" value="1"></div>
+<div>heaviest is <input id="sizeRange" type="number" value="100" min="1" max="10000"> x the lightest (1 = all equal, applies on restart)</div>
 <div>light particles <input id="particles" type="number" value="0" min="0" max="5000" step="500"> with <input id="particleShare" type="number" value="50" min="0" max="99" style="width:52px">% of the solids (applies on restart)</div>
 <div><select id="preset"></select></div>
 <div>solids <input id="diskMass" type="number" step="any"> Earth masses (applies on restart)</div>
@@ -39,6 +40,7 @@ body.screen aside{display:none}body.screen #view{width:100%;height:100%}body.scr
 <button id="restart">Restart from seed</button>
 <div><label><input id="auto" type="checkbox">auto mode (leave it running)</label></div>
 <button id="screen">Full screen</button>
+<div><label><input id="gpu" type="checkbox" checked>gravity on the graphics card, if there is one</label></div>
 <div><label><input id="follow" type="checkbox">follow selected</label></div>
 <div><label><input id="dust" type="checkbox" checked>dust haze (cosmetic only)</label></div>
 <button id="export">Export</button>

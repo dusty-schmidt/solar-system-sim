@@ -5,7 +5,7 @@
 // processor in 64 bits; only the much weaker pull between bodies is worked out here. Distances keep their precision because each
 // position is sent as a whole number of cells plus a small remainder: cells are subtracted exactly, whatever the distance from the star.
 // Results differ from the processor's in about the 7th digit, and may differ between graphics cards.
-import { rcritFactor } from './encounter.js';
+import { rcritFactor, splitForces } from './encounter.js';
 
 const CELLS = 1024; // per AU
 const GROUP = 64;
@@ -115,4 +115,14 @@ export class GpuGravity {
     this.back.unmap();
   }
   close() { this.device.destroy(); }
+}
+
+// Whether the card is faster than the processor for this many bodies: it depends on the computer and the browser (results/BENCH.md).
+// Works out the pulls that s already has, both ways, and leaves s as it was. The best of three tries counts.
+export async function gpuIsFaster(gpu, s) {
+  const { n, x, y, z, m, M, G, cfg } = s, copy = { n, x, y, z, m, M, G, cfg, ax: new Float64Array(n), ay: new Float64Array(n), az: new Float64Array(n) };
+  let card = Infinity, processor = Infinity;
+  for (let k = 0; k < 3; k++) { const t = performance.now(); await gpu.accelerations(copy); card = Math.min(card, performance.now() - t); }
+  for (let k = 0; k < 3; k++) { const t = performance.now(); s.solver.accelerations(s); splitForces(s); processor = Math.min(processor, performance.now() - t); }
+  return card < processor;
 }

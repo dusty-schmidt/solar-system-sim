@@ -1,0 +1,16 @@
+<!doctype html><meta charset="utf-8"><title>running</title><link rel="icon" href="data:,">
+<!-- Checks gravity on the graphics card against the processor, and runs whole simulations on it.
+  python3 serve.py, then open /tools/gpu-check.html?n=1000&years=3000&seed=1,2,3&diskEarths=240 in Chromium.
+  Any parameter in js/core/params.js can be given. Compare the runs with the same ones on the processor (tools/experiment.js).
+  The title turns to "done". &any=1 also accepts a software stand-in for a graphics card. -->
+<pre id="out"></pre>
+<script type="module">
+const q = new URLSearchParams(location.search), seeds = (q.get('seed') ?? '1').split(','), print = t => { out.textContent += t + '\n'; };
+let left = seeds.length;
+for (const seed of seeds) {
+  q.set('seed', seed);
+  const w = new Worker(`gpu-check-worker.js?${q}`, { type: 'module' });
+  w.onmessage = e => { if (e.data === 'end') { if (!--left) document.title = 'done'; } else print(`seed ${seed}: ${e.data}`); };
+  w.onerror = e => { print(`seed ${seed}: ERROR ${e.message}`); if (!--left) document.title = 'done'; };
+}
+</script>

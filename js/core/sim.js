@@ -2,7 +2,7 @@
 // Integrator: democratic-heliocentric Wisdom-Holman (symplectic without drag/mergers),
 // with hybrid close-encounter integration for massive pairs (encounter.js).
 // State: q = heliocentric position (x,y,z), v = barycentric velocity (vx,vy,vz).
-import { EARTH, G, defaults, makeConfig, startMass } from './params.js';
+import { EARTH, G, defaults, grownMass, makeConfig, startMass } from './params.js';
 import { TRACKED } from './materials.js';
 import { makeDisk } from './disk.js';
 import { hybridDrift, splitForces } from './encounter.js';
@@ -38,7 +38,7 @@ export class Sim {
     const list = bodies ?? makeDisk(this.cfg);
     this.alloc(list.length);
     list.forEach((b, i) => { for (const k of FIELDS) this[k][i] = b[k] ?? (k === 'id' ? i + 1 : 0); });
-    this.m0 = startMass(this.cfg);
+    this.m0 = startMass(this.cfg); this.grown = grownMass(this.cfg);
     this.px.set(this.x); this.py.set(this.y); this.pz.set(this.z);
     this.particles = new Particles(options.particles ?? makeParticles(this), this.cfg);
     this.state = Object.fromEntries(this.processes.map(p => [p.name, p.init?.(this) ?? {}]));
@@ -56,8 +56,9 @@ export class Sim {
     for (let i = 0; i < this.n; i++) { px += this.m[i] * this.vx[i]; py += this.m[i] * this.vy[i]; pz += this.m[i] * this.vz[i]; }
     return [px, py, pz];
   }
-  // [E, Lx, Ly, Lz] of the barycentric system (star included).
-  totals() {
+  // [E, Lx, Ly, Lz] of the barycentric system (star included). With `only`, a list of indices, the pull between two
+  // bodies counts only if one of them is on it: enough to see what a change to those bodies does, in much less time.
+  totals(only) {
     const { n, x, y, z, vx, vy, vz, m } = this, e2 = this.cfg.softening ** 2;
     const [px, py, pz] = this.momentum();
     let E = (px * px + py * py + pz * pz) / (2 * this.M), Lx = 0, Ly = 0, Lz = 0;
@@ -66,8 +67,16 @@ export class Sim {
       Lx += m[i] * (y[i] * vz[i] - z[i] * vy[i]);
       Ly += m[i] * (z[i] * vx[i] - x[i] * vz[i]);
       Lz += m[i] * (x[i] * vy[i] - y[i] * vx[i]);
-      for (let j = i + 1; j < n; j++)
+      for (let j = only ? n : i + 1; j < n; j++)
         E -= G * m[i] * m[j] / Math.sqrt((x[i] - x[j]) ** 2 + (y[i] - y[j]) ** 2 + (z[i] - z[j]) ** 2 + e2);
+    }
+    if (only) {
+      const listed = new Uint8Array(n);
+      for (const i of only) {
+        listed[i] = 1;
+        for (let j = 0; j < n; j++)
+          if (!listed[j]) E -= G * m[i] * m[j] / Math.sqrt((x[i] - x[j]) ** 2 + (y[i] - y[j]) ** 2 + (z[i] - z[j]) ** 2 + e2);
+      }
     }
     return [E, Lx, Ly, Lz];
   }
@@ -83,10 +92,14 @@ export class Sim {
       dE: res[0] / Math.abs(i0[0]), dL: Math.hypot(res[1], res[2], res[3]) / Math.hypot(i0[1], i0[2], i0[3]) };
   }
   book(name, delta) { const l = this.lost[name] ??= [0, 0, 0, 0]; delta.forEach((v, k) => { l[k] += v; }); }
-  account(name, fn) {
-    const before = this.totals();
+  // Books what fn changes. `touched` lists the bodies it may change, remove or split, if that is known: then the cost grows with
+  // the number of bodies and not with its square. Bodies that fn adds are found by their new numbers.
+  account(name, fn, touched) {
+    const ids = touched && new Set(touched.map(i => this.id[i])), all = touched && new Set(this.id);
+    const before = this.totals(touched);
     fn();
-    this.book(name, this.totals().map((v, k) => v - before[k]));
+    const now = touched && Array.from(this.id.keys()).filter(i => ids.has(this.id[i]) || !all.has(this.id[i]));
+    this.book(name, this.totals(now).map((v, k) => v - before[k]));
   }
   kick(h) {
     for (let i = 0; i < this.n; i++) { this.vx[i] += h * this.ax[i]; this.vy[i] += h * this.ay[i]; this.vz[i] += h * this.az[i]; }
@@ -104,20 +117,30 @@ export class Sim {
     if (p.n) p.drift(this, h, mu);
   }
   forces() { this.solver.accelerations(this); splitForces(this); this.particles.forces(this); }
-  step() {
+  step() { this.advance(); this.forces(); this.settle(); }
+  // The same step with gravity from the graphics card (gravity-gpu.js), which answers later. Leave the simulation alone until
+  // then. If the card fails, the processor finishes the step and gpu.failed says why.
+  async stepOn(gpu) {
+    this.advance();
+    try { await gpu.accelerations(this); this.particles.forces(this); } catch (e) { gpu.failed = e.message; this.forces(); }
+    this.settle();
+  }
+  advance() { // up to the point where the pulls at the new positions are needed
     const h = this.cfg.dt;
     this.px.set(this.x); this.py.set(this.y); this.pz.set(this.z); this.particles.begin();
     this.kick(h / 2); this.jump(h / 2); this.drift(h); this.jump(h / 2);
     this.t += h; this.steps++;
     if (this.particles.n) this.particles.contacts(this);
     this.run('drift', h);
-    this.forces();
+  }
+  settle() {
+    const h = this.cfg.dt;
     this.kick(h / 2);
     this.run('post', h);
   }
   run(phase, h) { for (const p of this.processes) if (p.phase === phase) p.step(this, h); }
   radius(m) { return this.cfg.radiusInflation * Math.cbrt(3 * m / (4 * Math.PI * DENSITY)); }
-  isBig(a, b) { return Math.min(this.m[a], this.m[b]) >= 5 * this.m0; }
+  isBig(a, b) { return Math.min(this.m[a], this.m[b]) >= this.grown; }
   collide(hits) { collide(this, hits); }
   event(text) { this.events.push({ t: this.t, text }); if (this.events.length > 40) this.events.shift(); }
   // For modules that create bodies (fragmentation, clumps of light particles). Appends, so existing indices stay valid.
@@ -169,6 +192,7 @@ export class Sim {
     s.alloc(n);
     for (const k of FIELDS) s[k].set(o[k]);
     for (const k of ['t', 'steps', 'M', 'm0', 'mergers', 'accreted', 'initial', 'events']) s[k] = structuredClone(o[k]);
+    s.grown = grownMass(s.cfg, s.m0);
     Object.assign(s.lost, structuredClone(o.lost));
     for (const k in o.state) s.state[k] = { ...s.state[k], ...o.state[k] };
     s.particles = Particles.deserialize(o.particles);

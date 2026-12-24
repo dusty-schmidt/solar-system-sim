@@ -1,3 +1,0 @@
-<!doctype html><meta charset=utf-8><link rel=icon href=data:,><pre id=o>running</pre><script type=module>
-const w=new Worker('bench-worker.js',{type:'module'});w.onmessage=e=>{o.textContent+='\n'+e.data;if(e.data==='DONE')document.title='DONE'};w.onerror=e=>{o.textContent+='\nERR '+e.message}
-</script>

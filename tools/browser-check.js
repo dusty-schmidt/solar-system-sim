@@ -47,6 +47,7 @@ try {
   ws.onmessage = e => {
     const m = JSON.parse(e.data);
     if (m.id) pending.get(m.id)(m);
+    else if (m.params?.entry?.text === 'No available adapters.') return; // no graphics card here: the page uses the processor
     else if (m.method === 'Runtime.exceptionThrown' || m.method === 'Log.entryAdded' || m.params?.type === 'error') errors.push(JSON.stringify(m.params).slice(0, 300));
   };
   const cmd = (method, params = {}) => new Promise(r => { pending.set(++seq, r); ws.send(JSON.stringify({ id: seq, method, params })); });
@@ -84,7 +85,7 @@ try {
   check(t > 50 && (await js('F.cfg.diskMass * 332946')) > 399, `a 400 Earth-mass run plays (reached year ${Math.round(t)})`);
   check((await js('F.m.length')) < 400, 'bodies merge');
   const want = await js('Math.min(8, Math.max(1, navigator.hardwareConcurrency - 2))');
-  check((await js('crossOriginIsolated')) && (await js('F.diag.threads')) === want, `gravity runs on ${want} thread${want > 1 ? 's' : ''}`);
+  check((await js('crossOriginIsolated')) && (await js('F.diag.gravity')) === `${want} cpu thread${want > 1 ? 's' : ''}`, `gravity runs on ${want} thread${want > 1 ? 's' : ''}`);
 
   const big = JSON.parse(await js(HEAVIEST));
   for (const type of ['mousePressed', 'mouseReleased']) await cmd('Input.dispatchMouseEvent', { type, x: big.x, y: big.y, button: 'left', clickCount: 1 });

@@ -1,5 +1,5 @@
 // Starting conditions: the planetesimal disk (NOT dust). Surface density ~ r^-1, so radius is uniform in [rIn, rOut].
-import { G, startMass } from './params.js';
+import { G, startMasses } from './params.js';
 import { diskTemperature, splitSolids } from './materials.js';
 import { rng } from './rng.js';
 
@@ -10,11 +10,11 @@ export function pickRadius(c, from, to, u) {
 }
 // Returns a list of bodies { x, y, z, vx, vy, vz, m, id, ice, ...materials } for the config, in the barycentric frame.
 export function makeDisk(c) {
-  const R = rng(c.seed), out = [];
+  const R = rng(c.seed), out = [], masses = startMasses(c);
   for (let i = 0; i < c.n; i++) {
-    // Equal-mass bodies; sampling density in r is iceBoost times higher beyond the ice line.
+    // Size does not depend on distance; sampling density in r is iceBoost times higher beyond the ice line.
     const r = pickRadius(c, c.rIn, c.rOut, R()), th = 2 * Math.PI * R();
-    const m = startMass(c);
+    const m = masses[i];
     const v = Math.sqrt(G * c.starMass / r);
     const jr = (R() - 0.5) * 0.02, jt = (R() - 0.5) * 0.02, inc = (R() - 0.5) * 0.01;
     const cs = Math.cos(th), sn = Math.sin(th);

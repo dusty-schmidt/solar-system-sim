@@ -9,7 +9,7 @@ import { PRESETS } from '../js/core/params.js';
 
 const core = [{ x: 5, y: 0, m: 15 * EARTH, vx: 0, vy: Math.sqrt(G / 5) }];
 // The narrow disk these cases were first recorded with; its crowding exercises bounces, the star and gas.
-const narrow = { rOut: 4.5, diskMass: 1.5e-5, gasTau: 1000, gasDiskMass: 0.01, gasExtent: 0 };
+const narrow = { sizeRange: 1, rOut: 4.5, diskMass: 1.5e-5, gasTau: 1000, gasDiskMass: 0.01, gasExtent: 0 };
 export const CASES = {
   default: [{ ...narrow, n: 500, seed: 1 }, 20000],
   seed2: [{ ...narrow, n: 200, seed: 2 }, 20000],
@@ -18,9 +18,9 @@ export const CASES = {
   gasDisk: [{ ...narrow, n: 100, seed: 4, diskMass: 200 * EARTH, critCore: 3 * EARTH, radiusInflation: 200 }, 5000],
   bounce: [{ ...narrow, n: 300, seed: 5, radiusInflation: 300, hitRunSpeed: 1.001 }, 5000],
   star: [{ ...narrow, n: 100, seed: 6, rIn: 0.11, stopTime0: 5 }, 5000],
-  wide: [{ n: 150, seed: 7, ...PRESETS['heavy-disk'].config, critCore: 3 * EARTH, radiusInflation: 300 }, 20000],
-  light: [{ n: 100, seed: 8, ...PRESETS['heavy-disk'].config, radiusInflation: 100, particles: 500, particleShare: 0 }, 3000],
-  fed: [{ n: 100, seed: 8, ...PRESETS['heavy-disk'].config, radiusInflation: 100, particles: 500 }, 3000],
+  wide: [{ sizeRange: 1, n: 150, seed: 7, ...PRESETS['heavy-disk'].config, critCore: 3 * EARTH, radiusInflation: 300 }, 20000],
+  light: [{ sizeRange: 1, n: 100, seed: 8, ...PRESETS['heavy-disk'].config, radiusInflation: 100, particles: 500, particleShare: 0 }, 3000],
+  fed: [{ sizeRange: 1, n: 100, seed: 8, ...PRESETS['heavy-disk'].config, radiusInflation: 100, particles: 500 }, 3000],
 };
 export function run([cfg, steps, bodies]) {
   const s = new Sim(cfg, bodies && structuredClone(bodies));

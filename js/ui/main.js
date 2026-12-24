@@ -19,7 +19,7 @@ for (const [id, p] of Object.entries(PRESETS)) $('preset').add(new Option(p.labe
 $('preset').add(new Option('Custom disk mass', 'custom'));
 const earths = m => +(m / EARTH).toPrecision(3);
 function showConfig(cfg) {
-  $('n').value = cfg.n; $('particles').value = cfg.particles; $('particleShare').value = +(100 * cfg.particleShare).toPrecision(3); $('seed').value = cfg.seed; $('diskMass').value = earths(cfg.diskMass); $('starMass').value = +cfg.starMass.toPrecision(3);
+  $('n').value = cfg.n; $('sizeRange').value = +cfg.sizeRange.toPrecision(3); $('particles').value = cfg.particles; $('particleShare').value = +(100 * cfg.particleShare).toPrecision(3); $('seed').value = cfg.seed; $('diskMass').value = earths(cfg.diskMass); $('starMass').value = +cfg.starMass.toPrecision(3);
   $('preset').value = Object.keys(PRESETS).find(k => earths(makeConfig(PRESETS[k].config).diskMass) === earths(cfg.diskMass)) ?? 'custom';
 }
 $('preset').onchange = () => { const p = PRESETS[$('preset').value]; if (p) $('diskMass').value = earths(makeConfig(p.config).diskMass); };
@@ -42,7 +42,7 @@ function showAuto() {
   if (!auto) $('speedv').textContent = speedText(10 ** +$('speed').value);
   keepAwake();
 }
-const baseOf = cfg => ({ n: cfg.n, particles: cfg.particles, particleShare: cfg.particleShare, diskMass: cfg.diskMass, starMass: cfg.starMass });
+const baseOf = cfg => ({ n: cfg.n, sizeRange: cfg.sizeRange, particles: cfg.particles, particleShare: cfg.particleShare, diskMass: cfg.diskMass, starMass: cfg.starMass });
 let retry = null;
 function nextCycle() {
   clearTimeout(retry); retry = null;
@@ -86,30 +86,34 @@ function render() {
   $('boost').hidden = !isBoosted(frame.cfg);
   $('boost').textContent = `BOOSTED RUN: ${earths(frame.cfg.diskMass)} Earth masses of solids (default ${earths(param('diskMass').default)})`;
   const d = frame.diag;
-  $('diag').textContent = `t        ${d.t.toFixed(1)} yr\nbodies   ${d.n}${d.particles || d.particlesHitBody || d.particlesHitStar || d.newBodies ? `\nlight    ${d.particles}\n mass    ${(d.particleMass / EARTH).toPrecision(3)} Earth\n swept up ${d.particlesHitBody}\n to star  ${d.particlesHitStar}\n new bodies ${d.newBodies}` : ''}\nmergers  ${d.mergers}\nbounces  ${d.hitRuns}\ngiants   ${d.giants}\nlargest  ${d.largestEarth.toPrecision(3)} Earth\ngas left ${Math.round(d.gasLeft / EARTH)} Earth masses\nstar     ${d.starMass.toPrecision(3)} x Sun\nto star  ${d.accreted}\nthreads  ${d.threads}\n|dE/E0|  ${Math.abs(d.dE).toExponential(2)}\n|dL/L0|  ${d.dL.toExponential(2)}`;
+  $('diag').textContent = `t        ${d.t.toFixed(1)} yr\nbodies   ${d.n}${d.particles || d.particlesHitBody || d.particlesHitStar || d.newBodies ? `\nlight    ${d.particles}\n mass    ${(d.particleMass / EARTH).toPrecision(3)} Earth\n swept up ${d.particlesHitBody}\n to star  ${d.particlesHitStar}\n new bodies ${d.newBodies}` : ''}\nmergers  ${d.mergers}\nbounces  ${d.hitRuns}\ngiants   ${d.giants}\nlargest  ${d.largestEarth.toPrecision(3)} Earth\ngas left ${Math.round(d.gasLeft / EARTH)} Earth masses\nstar     ${d.starMass.toPrecision(3)} x Sun\nto star  ${d.accreted}\ngravity  ${d.gravity}\n|dE/E0|  ${Math.abs(d.dE).toExponential(2)}\n|dL/L0|  ${d.dL.toExponential(2)}`;
   $('log').textContent = frame.events.slice().reverse().map(e => `year ${e.t.toFixed(0)}: ${e.text}`).join('\n') || 'Nothing big yet';
   histogram(frame.m);
 }
-function histogram(m) { // log2 mass bins relative to the lightest body
+function histogram(m) { // mass bins relative to the lightest body: each covers 2x, or 4x, 8x... when the masses spread wider
   const c = $('hist'), g = c.getContext('2d'), bins = new Array(12).fill(0);
   let lo = Infinity; for (const v of m) lo = Math.min(lo, v);
-  for (const v of m) bins[Math.min(11, Math.floor(Math.log2(v / lo) + 1e-9))]++;
+  let hi = 0; for (const v of m) hi = Math.max(hi, v);
+  const wide = Math.floor(Math.log2(hi / lo) / 12) + 1;
+  for (const v of m) bins[Math.min(11, Math.floor(Math.log2(v / lo) / wide + 1e-9))]++;
   const top = Math.log(1 + Math.max(...bins));
   g.clearRect(0, 0, c.width, c.height);
   bins.forEach((n, k) => {
     const h = n ? 60 * Math.log(1 + n) / top : 0;
     g.fillStyle = '#9fd0ff'; g.fillRect(k * 19, 64 - h, 17, h);
-    g.fillStyle = '#aaa'; g.font = '9px monospace'; g.fillText(k < 10 ? String(2 ** k) : `${2 ** (k - 10)}k`, k * 19, 76);
+    g.fillStyle = '#aaa'; g.font = '9px monospace'; g.fillText(short(2 ** (k * wide)), k * 19, 76);
   });
 }
+const short = v => v < 1000 ? String(v) : v < 1e6 ? `${Math.floor(v / 1000)}k` : `${Math.floor(v / 1e6)}M`;
 // The box is in percent; an empty one means 0.
 const shareInput = () => Math.min(0.99, Math.max(0, (+$('particleShare').value || 0) / 100));
+const sizeInput = () => Math.min(10000, Math.max(1, +$('sizeRange').value || 1));
 function restart() {
-  const n = Math.min(2000, Math.max(2, Math.round(+$('n').value) || 500)), seed = Math.round(+$('seed').value) || 1;
+  const n = Math.min(10000, Math.max(2, Math.round(+$('n').value) || param('n').default)), seed = Math.round(+$('seed').value) || 1;
   const particles = Math.min(5000, Math.max(0, Math.round(+$('particles').value) || 0));
   const particleShare = shareInput();
   const mp = param('diskMass'), diskMass = Math.min(mp.max, Math.max(mp.min, (+$('diskMass').value || earths(mp.default)) * EARTH));
-  const cfg = { starMass: Math.min(3, Math.max(0.1, +$('starMass').value || 1)), diskMass, n, seed, particles, particleShare }; // gas, snow line and step follow
+  const cfg = { starMass: Math.min(3, Math.max(0.1, +$('starMass').value || 1)), diskMass, n, sizeRange: sizeInput(), seed, particles, particleShare }; // gas, snow line and step follow
   start({ ...PRESETS[$('preset').value]?.config, ...cfg });
 }
 function start(cfg) {
@@ -124,7 +128,7 @@ $('speed').oninput = e => { const v = 10 ** +e.target.value; $('speedv').textCon
 $('restart').onclick = () => {
   if (!confirm('Restart? This replaces the saved checkpoint at the next save.')) return;
   restart();
-  if (auto) { auto = { base: baseOf(makeConfig({ diskMass: +$('diskMass').value * EARTH, starMass: +$('starMass').value, n: +$('n').value, particles: +$('particles').value, particleShare: shareInput() })), cycle: 1 }; saveAuto(); setPlaying(true); }
+  if (auto) { auto = { base: baseOf(makeConfig({ diskMass: +$('diskMass').value * EARTH, starMass: +$('starMass').value, n: +$('n').value, sizeRange: sizeInput(), particles: +$('particles').value, particleShare: shareInput() })), cycle: 1 }; saveAuto(); setPlaying(true); }
 };
 $('auto').onchange = e => {
   auto = e.target.checked && frame ? { base: baseOf(frame.cfg), cycle: 1 } : null;
@@ -137,6 +141,7 @@ function fitScreen() { if (frame && document.fullscreenElement) camera.fit(frame
 document.addEventListener('fullscreenchange', () => { document.body.classList.toggle('screen', !!document.fullscreenElement); if (frame) camera.fit(frame.cfg); render(); });
 $('follow').onchange = e => { view.follow = e.target.checked; render(); };
 $('dust').onchange = e => { view.dust = e.target.checked; render(); };
+$('gpu').onchange = e => send({ type: 'gpu', value: e.target.checked });
 $('save').onclick = checkpoint;
 $('export').onclick = () => send({ type: 'snapshot', reason: 'export' });
 $('import').onchange = async e => {
