@@ -25,7 +25,7 @@ Then type `solar-system-sim` anywhere: it starts the engine if needed, prints th
 `solar-system-sim stop` stops it, and `solar-system-sim help` lists the rest.
 
 To update, run `git pull` and start it again (`solar-system-sim restart`). The run goes on where it was, and open pages reload by themselves.
-The version is in the top corner of the side panel.
+The version is in the top corner of the side panel, next to a link to this repository.
 
 ## Watch from other devices
 
