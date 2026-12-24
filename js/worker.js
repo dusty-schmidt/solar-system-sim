@@ -8,6 +8,7 @@ const threads = Math.min(8, Math.max(1, (navigator.hardwareConcurrency || 2) - 2
 let gpu = null, wantGpu = true;
 GpuGravity.create().then(g => { gpu = g; });
 let tried = 0, faster = false; // number of bodies at the last comparison, and its result
+let warm = 0; // steps taken: the first ones are slow on the processor while its threads start, so they would not compare fairly
 const canUse = () => wantGpu && gpu && !sim.cfg.encounterMass;
 const onGpu = () => canUse() && faster;
 let sim = null, playing = false, speed = 5, lastPost = 0, lastDiag = 0, diagCost = 0, lastDetail = 0, diag = null, follow = null;
@@ -58,7 +59,7 @@ async function loop() {
       owed += rate * elapsed;
       const end = now + 25; // short enough to send 20 views a second
       while (owed >= sim.cfg.dt && performance.now() < end) {
-        if (canUse() && (sim.n < 0.8 * tried || sim.n > 1.25 * tried)) { // compare again when the number of bodies has changed much
+        if (canUse() && ++warm > 100 && (sim.n < 0.8 * tried || sim.n > 1.25 * tried)) { // compare again when the number of bodies has changed much
           busy = true;
           try { faster = await gpuIsFaster(gpu, sim); tried = sim.n; } catch (e) { gpu.failed = e.message; }
           busy = false;

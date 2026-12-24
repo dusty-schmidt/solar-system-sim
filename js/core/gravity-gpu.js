@@ -118,11 +118,12 @@ export class GpuGravity {
 }
 
 // Whether the card is faster than the processor for this many bodies: it depends on the computer and the browser (results/BENCH.md).
-// Works out the pulls that s already has, both ways, and leaves s as it was. The best of three tries counts.
+// Works out the pulls that s already has, both ways, and leaves s as it was. The best of five tries counts,
+// and the card has to win clearly: measured in a real page, it lost by a sixth at 2,500 bodies when the two were about even.
 export async function gpuIsFaster(gpu, s) {
   const { n, x, y, z, m, M, G, cfg } = s, copy = { n, x, y, z, m, M, G, cfg, ax: new Float64Array(n), ay: new Float64Array(n), az: new Float64Array(n) };
   let card = Infinity, processor = Infinity;
-  for (let k = 0; k < 3; k++) { const t = performance.now(); await gpu.accelerations(copy); card = Math.min(card, performance.now() - t); }
-  for (let k = 0; k < 3; k++) { const t = performance.now(); s.solver.accelerations(s); splitForces(s); processor = Math.min(processor, performance.now() - t); }
-  return card < processor;
+  for (let k = 0; k < 5; k++) { const t = performance.now(); await gpu.accelerations(copy); card = Math.min(card, performance.now() - t); }
+  for (let k = 0; k < 5; k++) { const t = performance.now(); s.solver.accelerations(s); splitForces(s); processor = Math.min(processor, performance.now() - t); }
+  return card < 0.8 * processor;
 }
