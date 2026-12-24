@@ -9,9 +9,11 @@ Measured with `solar-engine measure --steps=1000 --n=...`. Add a row for every c
 | Same calculations outside the browser (Node) | - | 10.0 to 10.3 | 34.6 | - |
 | Rust, first trial | 0.88 | 3.9 | 8.0 | 21.6 |
 | Rust, each sum on the card split into 16 parts | 0.38 | 1.75 | 5.1 | 16.9 |
+| Complete engine (0.9.21) | 0.44 | 2.05 | - | 19.1 |
 
-A backup was running during the Rust runs, using about 40% of one core. At 10,000 bodies the last row is 5.7 simulated years per second; the browser version reached 0.77.
-Of the 1.75 ms, gravity takes 0.57, close passes 0.53, collisions 0.32, drag 0.14 and orbits 0.07.
+- The two trials were pinned to the 8 fast cores (`taskset -c 0-7`), and the last row was not, with more other programs running. So the last step up is not a like-for-like comparison.
+- Of the 2.05 ms at 10,000 bodies, close passes take 0.72, gravity 0.61, collisions 0.37, gas 0.15 and orbits 0.13.
+- The whole page at 10,000 bodies and the highest speed: 4.5 simulated years per second, against 0.77 before. It gets 19 pictures per second.
 
 ## What the parts are for
 A graphics card has thousands of small workers. With one sum per body, 10,000 bodies keep only some of them busy. So each sum is split, and the parts are added at the end:
