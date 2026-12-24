@@ -1,6 +1,7 @@
 import { Canvas2DRenderer } from './renderer.js';
 import { Camera } from './camera.js';
 import { APP_VERSION } from '../version.js';
+import { nextConfig } from '../core/auto.js';
 import { SCHEMA, PRESETS, EARTH, isBoosted, makeConfig } from '../core/params.js';
 import { DetailWindow } from './detail.js';
 import { saveCheckpoint, loadCheckpoint } from './store.js';
@@ -26,6 +27,29 @@ $('diskMass').oninput = () => { $('preset').value = 'custom'; };
 showConfig(makeConfig());
 const status = s => { $('status').textContent = s; };
 const send = m => worker.postMessage(m);
+// Auto mode: { base: settings the cycles vary around, cycle: number }, or null when off. Survives reloads.
+let auto = null;
+try { auto = JSON.parse(localStorage.getItem('solar-sim-auto')); } catch { /* storage blocked: auto mode just starts off */ }
+const holdParam = +new URLSearchParams(location.search).get('hold') || undefined; // ?hold=<seconds> a settled system stays
+function saveAuto() { try { auto ? localStorage.setItem('solar-sim-auto', JSON.stringify(auto)) : localStorage.removeItem('solar-sim-auto'); } catch { /* as above */ } }
+let wakeLock = null;
+async function keepAwake() { // asks the computer not to blank the screen; browsers may refuse
+  try { if (auto && !document.hidden) wakeLock = await navigator.wakeLock.request('screen'); else await wakeLock?.release(); } catch { /* not available */ }
+}
+function showAuto() {
+  $('auto').checked = !!auto; $('speed').disabled = !!auto;
+  send({ type: 'auto', value: !!auto, hold: holdParam });
+  if (!auto) $('speedv').textContent = speedText(10 ** +$('speed').value);
+  keepAwake();
+}
+const baseOf = cfg => ({ n: cfg.n, diskMass: cfg.diskMass, starMass: cfg.starMass });
+let retry = null;
+function nextCycle() {
+  clearTimeout(retry); retry = null;
+  if (!auto) return;
+  auto.cycle++; saveAuto();
+  start(nextConfig(auto.base)); setPlaying(true);
+}
 function select(id) { view.selected = id; if (id === null) detail.hide(); send({ type: 'select', id }); render(); }
 const detail = new DetailWindow($('detail'), { onClose: () => select(null), onSelect: select });
 function setPlaying(v) { playing = v; send({ type: 'play', value: v }); $('play').textContent = v ? 'Pause' : 'Play'; }
@@ -34,9 +58,13 @@ const checkpoint = () => { if (ready) send({ type: 'snapshot', reason: 'checkpoi
 worker.onerror = e => status('Worker error: ' + e.message);
 worker.onmessage = async ({ data: d }) => {
   if (d.type === 'frame') { frame = d; ready = true; render(); }
+  else if (d.type === 'cycle-done') nextCycle();
   else if (d.type === 'detail') { if (d.detail.id === view.selected) detail.show(d.detail); }
   else if (d.type === 'loaded') { showConfig(d.cfg); camera.fit(d.cfg); status(`Loaded run at ${d.t.toFixed(1)} yr`); }
-  else if (d.type === 'error') { setPlaying(false); status('Error: ' + d.message); }
+  else if (d.type === 'error') {
+    setPlaying(false); status('Error: ' + d.message);
+    if (auto && !retry) retry = setTimeout(nextCycle, 60000); // a screen left alone should not stay stuck
+  }
   else if (d.reason === 'export') {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([JSON.stringify(d.snapshot)], { type: 'application/json' }));
@@ -51,6 +79,10 @@ function render() {
   const i = view.selected === null ? -1 : frame.id.indexOf(view.selected);
   if (view.follow && i >= 0) camera.lookAt(frame.pos[3 * i], frame.pos[3 * i + 1]);
   renderer.draw(frame, view);
+  if (frame.pace !== null && auto) $('speedv').textContent = speedText(frame.pace);
+  $('caption').textContent = [auto && `cycle ${auto.cycle}`, `year ${Math.floor(frame.diag.t).toLocaleString('en')}`, `${frame.diag.n} bodies`,
+    `${+frame.cfg.starMass.toPrecision(2)} x Sun`, `${earths(frame.cfg.diskMass)} Earth masses of solids`,
+    !playing ? 'paused' : frame.pace !== null && speedText(frame.pace), `v${APP_VERSION}`].filter(Boolean).join('  \u00b7  ');
   $('boost').hidden = !isBoosted(frame.cfg);
   $('boost').textContent = `BOOSTED RUN: ${earths(frame.cfg.diskMass)} Earth masses of solids (default ${earths(param('diskMass').default)})`;
   const d = frame.diag;
@@ -74,6 +106,9 @@ function restart() {
   const n = Math.min(2000, Math.max(2, Math.round(+$('n').value) || 500)), seed = Math.round(+$('seed').value) || 1;
   const mp = param('diskMass'), diskMass = Math.min(mp.max, Math.max(mp.min, (+$('diskMass').value || earths(mp.default)) * EARTH));
   const cfg = { starMass: Math.min(3, Math.max(0.1, +$('starMass').value || 1)), diskMass, n, seed }; // gas, snow line and step follow
+  start({ ...PRESETS[$('preset').value]?.config, ...cfg });
+}
+function start(cfg) {
   setPlaying(false); select(null); camera.fit(makeConfig(cfg)); view.follow = $('follow').checked = false;
   showConfig(makeConfig(cfg)); ready = false;
   send({ type: 'new', cfg });
@@ -82,7 +117,20 @@ $('play').onclick = () => setPlaying(!playing);
 // Slow speeds read better as the time one Earth year takes.
 const speedText = v => v >= 1 ? `${v.toFixed(v < 10 ? 1 : 0)} yr/s max` : v > 1 / 90 ? `1 yr in ${Math.round(1 / v)} s` : `1 yr in ${Math.round(1 / v / 60)} min`;
 $('speed').oninput = e => { const v = 10 ** +e.target.value; $('speedv').textContent = speedText(v); send({ type: 'speed', value: v }); };
-$('restart').onclick = () => { if (confirm('Restart? This replaces the saved checkpoint at the next save.')) restart(); };
+$('restart').onclick = () => {
+  if (!confirm('Restart? This replaces the saved checkpoint at the next save.')) return;
+  restart();
+  if (auto) { auto = { base: baseOf(makeConfig({ diskMass: +$('diskMass').value * EARTH, starMass: +$('starMass').value, n: +$('n').value })), cycle: 1 }; saveAuto(); setPlaying(true); }
+};
+$('auto').onchange = e => {
+  auto = e.target.checked && frame ? { base: baseOf(frame.cfg), cycle: 1 } : null;
+  saveAuto(); showAuto();
+  if (auto) setPlaying(true); else send({ type: 'speed', value: 10 ** +$('speed').value });
+};
+// Screen view: full screen with only the system and a caption. Esc leaves it.
+$('screen').onclick = () => document.documentElement.requestFullscreen().catch(e => status('Full screen failed: ' + e.message));
+function fitScreen() { if (frame && document.fullscreenElement) camera.fit(frame.cfg); render(); }
+document.addEventListener('fullscreenchange', () => { document.body.classList.toggle('screen', !!document.fullscreenElement); if (frame) camera.fit(frame.cfg); render(); });
 $('follow').onchange = e => { view.follow = e.target.checked; render(); };
 $('dust').onchange = e => { view.dust = e.target.checked; render(); };
 $('save').onclick = checkpoint;
@@ -122,8 +170,8 @@ cv.onpointerup = e => {
   select(camera.pick(frame, e.clientX - b.left, e.clientY - b.top));
 };
 setInterval(() => { if (playing) checkpoint(); }, 10000);
-document.addEventListener('visibilitychange', () => { if (document.hidden) checkpoint(); });
-window.addEventListener('resize', render);
+document.addEventListener('visibilitychange', () => { if (document.hidden) checkpoint(); else keepAwake(); });
+window.addEventListener('resize', fitScreen);
 window.addEventListener('keydown', e => { if (e.key === 'Escape') select(null); });
 
 try {
@@ -131,3 +179,4 @@ try {
   if (cp) { send({ type: 'load', snapshot: cp }); status(`Resumed checkpoint at ${cp.t.toFixed(1)} yr`); }
   else { restart(); status('New run'); }
 } catch (e) { restart(); status('Checkpoint unavailable: ' + e.message); }
+if (auto) { showAuto(); setPlaying(true); } // carry on where it left off

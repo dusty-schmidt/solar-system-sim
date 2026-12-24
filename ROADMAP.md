@@ -14,7 +14,7 @@
 6. Oort cloud: thousands of AU and millions of years, with passing stars and galactic tides. A separate mode, not this one.
 7. 3D renderer.
 
-Done earlier: wider disk and local gas supply, so giants form near and beyond the ice line; detail window, materials and formation history; star mass control; close-encounter integration for all pairs (results/convergence/NOTES.md).
+Done earlier: auto mode for a screen left running; wider disk and local gas supply, so giants form near and beyond the ice line; detail window, materials and formation history; star mass control; close-encounter integration for all pairs (results/convergence/NOTES.md).
 
 ## Known limits
 Inflated radii, parametrised drag, gas without gravity, assumed ice and gas settings, one checkpoint slot,

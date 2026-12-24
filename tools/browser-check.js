@@ -24,7 +24,7 @@ const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if
 
 // Runs in the page before its own code: remembers the worker's latest frame and detail message.
 const SPY = `const W = Worker; window.Worker = class extends W { constructor(...a) { super(...a);
-  this.addEventListener('message', e => { if (e.data.type === 'frame') window.F = e.data; if (e.data.type === 'detail') window.D = e.data.detail; }); } };`;
+  window.worker = this; this.addEventListener('message', e => { if (e.data.type === 'snapshot') window.S = e.data.snapshot; if (e.data.type === 'frame') window.F = e.data; if (e.data.type === 'detail') window.D = e.data.detail; }); } };`;
 // Screen position of the heaviest body that is not hidden behind the detail window.
 const HEAVIEST = `(() => { const v = document.getElementById('view'), s = Math.min(v.clientWidth, v.clientHeight) / (2.1 * F.cfg.rOut);
   const all = [...F.m.keys()].map(i => ({ id: F.id[i], m: F.m[i], x: v.clientWidth / 2 + F.pos[3 * i] * s, y: v.clientHeight / 2 - F.pos[3 * i + 1] * s }));
@@ -103,6 +103,26 @@ try {
   await js(tap(big.id)); await wait(400);
   check((await text('#detail b')).startsWith(`#${big.id} `) && (await js('D.mergers')) > 0, 'history survives the reload');
   check(await js("document.getElementById('detail').scrollWidth <= innerWidth"), 'the details fit a phone screen');
+  // Auto mode: runs by itself, survives a reload, and starts a new system once this one has settled.
+  await cmd('Emulation.clearDeviceMetricsOverride');
+  await cmd('Page.navigate', { url: `http://127.0.0.1:${port}/?hold=1` }); await wait(1500);
+  await press('auto'); await wait(1000);
+  check((await js("document.getElementById('speed').disabled && F.playing")) && (await js('F.pace')) <= 0.1, 'auto mode plays at its own pace');
+  await cmd('Page.reload'); await wait(1500);
+  check(await js("document.getElementById('auto').checked && F.playing && F.pace !== null"), 'auto mode carries on after a reload');
+  const button = JSON.parse(await js("JSON.stringify(document.getElementById('screen').getBoundingClientRect())"));
+  for (const type of ['mousePressed', 'mouseReleased'])
+    await cmd('Input.dispatchMouseEvent', { type, x: button.x + button.width / 2, y: button.y + button.height / 2, button: 'left', clickCount: 1 });
+  await wait(800);
+  check((await js("getComputedStyle(document.querySelector('aside')).display")) === 'none' && (await text('#caption')).startsWith('cycle 1'), 'full screen shows the system and a caption');
+  await js('document.exitFullscreen()'); await wait(300);
+  const before = await js('F.cfg.seed');
+  await js("worker.postMessage({ type: 'snapshot', reason: 'checkpoint' })"); await wait(500);
+  await js("worker.postMessage({ type: 'load', snapshot: { ...S, t: 40000 } })"); await wait(3000);
+  check((await js('F.cfg.seed')) !== before && (await js('F.t')) < 1 && (await js('F.playing')), 'a settled system makes way for a new one');
+  check((await text('#caption')).startsWith('cycle 2'), 'the cycle is counted');
+  await press('auto'); await wait(300);
+  check(await js("!document.getElementById('speed').disabled && F.pace === null"), 'auto mode switches off');
   check(errors.length === 0, `no page errors${errors.length ? `: ${errors.join(' | ')}` : ''}`);
 } catch (e) {
   check(false, e.message);

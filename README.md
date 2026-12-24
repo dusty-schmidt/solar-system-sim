@@ -31,7 +31,11 @@ Changes to the disk or star apply when you press **Restart from seed**.
   makes rocky and icy worlds up to about Earth's mass, no giants.
 - **Change the star.** Around 0.5 Suns the ice line, and the giants, sit much closer in. Around 2 Suns only the outer edge is icy.
 - **Click any body** to see what it is made of, how it grew, where its material came from and what hit it.
-- **Slow it down** to leave it on a screen: the slowest speed is one Earth year every 17 minutes.
+- **Leave it on a screen.** Tick **auto mode**, then press **Full screen** (Esc leaves it). The pace follows the action: down to
+  one Earth year every 17 minutes while bodies collide, up to one every 10 seconds when it is quiet. After about three days,
+  once the system has settled, a new one starts, with the solids and star varied around the settings you began with. It
+  carries on after a reload; after a reboot, start `serve.py` and open the page again. The slowest setting of the speed slider
+  is also one year in 17 minutes.
 - **Change the seed** for a different starting disk. The same settings and seed start the same system.
 - **Scroll to zoom out** (pinch on a phone) to find planets that were thrown far out.
 

@@ -1,5 +1,6 @@
 import { Sim } from './core/sim.js';
 import { biography } from './core/biography.js';
+import { AUTO, pace, settled } from './core/auto.js';
 // Gravity threads: leave two cores for the page and the rest of the computer. One thread without shared memory.
 const threads = Math.min(8, Math.max(1, (navigator.hardwareConcurrency || 2) - 2));
 let sim = null, playing = false, speed = 5, lastPost = 0, lastDiag = 0, lastDetail = 0, diag = null, follow = null;
@@ -18,10 +19,19 @@ function post(force) {
     pos[3 * i + 1] = sim.y[i] + ahead * (sim.vy[i] + py / sim.M);
     pos[3 * i + 2] = sim.z[i] + ahead * (sim.vz[i] + pz / sim.M);
   }
-  postMessage({ type: 'frame', t: sim.t, pos, m, id, diag: { ...diag, t: sim.t, n, threads: sim.pool ? threads : 1 }, ice, gas, cfg: sim.cfg, events: sim.events.slice(-12), playing }, [pos.buffer, m.buffer, id.buffer, ice.buffer, gas.buffer]);
+  postMessage({ type: 'frame', t: sim.t, pos, m, id, diag: { ...diag, t: sim.t, n, threads: sim.pool ? threads : 1 }, ice, gas, cfg: sim.cfg, events: sim.events.slice(-12), playing, pace: auto ? rate : null }, [pos.buffer, m.buffer, id.buffer, ice.buffer, gas.buffer]);
   if (follow !== null && (force || now - lastDetail > 1000)) { lastDetail = now; postMessage({ type: 'detail', detail: biography(sim, follow) }); }
 }
 function fail(e) { playing = false; postMessage({ type: 'error', message: e.message }); }
+// Auto mode sets its own pace and says when the system has settled (core/auto.js).
+let auto = false, hold = AUTO.holdSeconds, settledSince = null;
+function autoRate(now) {
+  if (settledSince === null && settled(sim.t, sim.state.history.merges)) settledSince = now;
+  if (settledSince === null) return pace(sim.t, sim.state.history.merges);
+  if (now - settledSince >= 1000 * hold) { playing = false; postMessage({ type: 'cycle-done' }); }
+  return AUTO.slowest;
+}
+let rate = speed; // what is in use: the slider, or auto mode's pace
 // speed = simulated years per wall second (upper bound; limited by CPU).
 let last = performance.now(), owed = 0;
 function loop() {
@@ -29,10 +39,11 @@ function loop() {
   last = now;
   try {
     if (sim && playing) {
-      owed += speed * elapsed;
+      rate = auto ? autoRate(now) : speed;
+      owed += rate * elapsed;
       const end = now + 25; // short enough to send 20 views a second
       while (owed >= sim.cfg.dt && performance.now() < end) { sim.step(); owed -= sim.cfg.dt; }
-      owed = Math.min(owed, Math.max(speed * 0.1, 2 * sim.cfg.dt)); // drop a backlog, but always let a whole step build up
+      owed = Math.min(owed, Math.max(rate * 0.1, 2 * sim.cfg.dt)); // drop a backlog, but always let a whole step build up
       post(false);
     }
   } catch (e) { fail(e); }
@@ -43,10 +54,11 @@ const again = new MessageChannel();
 again.port1.onmessage = loop;
 onmessage = ({ data: d }) => {
   try {
-    if (d.type === 'new') { sim?.close(); sim = new Sim(d.cfg, undefined, { threads }); owed = 0; diag = null; }
-    else if (d.type === 'load') { const loaded = Sim.deserialize(d.snapshot, { threads }); sim?.close(); sim = loaded; owed = 0; diag = null; postMessage({ type: 'loaded', t: sim.t, cfg: sim.cfg }); }
+    if (d.type === 'new') { sim?.close(); sim = new Sim(d.cfg, undefined, { threads }); owed = 0; diag = null; settledSince = null; }
+    else if (d.type === 'load') { const loaded = Sim.deserialize(d.snapshot, { threads }); sim?.close(); sim = loaded; owed = 0; diag = null; settledSince = null; postMessage({ type: 'loaded', t: sim.t, cfg: sim.cfg }); }
     else if (d.type === 'play') playing = d.value;
     else if (d.type === 'speed') speed = d.value;
+    else if (d.type === 'auto') { auto = d.value; hold = d.hold ?? AUTO.holdSeconds; settledSince = null; rate = auto && sim ? pace(sim.t, sim.state.history.merges) : speed; }
     else if (d.type === 'select') follow = d.id;
     else if (d.type === 'snapshot') { if (sim) postMessage({ type: 'snapshot', reason: d.reason, snapshot: sim.serialize() }); return; }
     post(true);

@@ -15,6 +15,7 @@
 | core/biography.js | everything the detail window shows about a body |
 | core/collisions.js | collision outcome models |
 | core/save.js | save version and migrations |
+| core/auto.js | auto mode: pace, when a system is settled, the next system's settings |
 | worker.js | runs the simulation off the page thread and sends views of it to the page |
 | ui/main.js | controls, saving, and the wiring between worker, camera, renderer and detail window |
 | ui/camera.js | AU to pixels and back: fit, zoom, pan, picking |
