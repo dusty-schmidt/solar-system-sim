@@ -4,6 +4,7 @@ import { APP_VERSION } from '../version.js';
 import { nextConfig } from '../core/auto.js';
 import { SCHEMA, PRESETS, EARTH, isBoosted, makeConfig } from '../core/params.js';
 import { DetailWindow } from './detail.js';
+import { readPresets, writePresets, sameConfig } from './presets.js';
 import { saveCheckpoint, loadCheckpoint } from './store.js';
 const $ = id => document.getElementById(id);
 $('version').textContent = `v${APP_VERSION}`;
@@ -15,15 +16,55 @@ camera.fit(makeConfig());
 let frame = null, playing = false, ready = false;
 
 const param = k => SCHEMA.find(p => p.key === k);
-for (const [id, p] of Object.entries(PRESETS)) $('preset').add(new Option(p.label, id));
-$('preset').add(new Option('Custom disk mass', 'custom'));
 const earths = m => +(m / EARTH).toPrecision(3);
-function showConfig(cfg) {
-  $('n').value = cfg.n; $('sizeRange').value = +cfg.sizeRange.toPrecision(3); $('particles').value = cfg.particles; $('particleShare').value = +(100 * cfg.particleShare).toPrecision(3); $('seed').value = cfg.seed; $('diskMass').value = earths(cfg.diskMass); $('starMass').value = +cfg.starMass.toPrecision(3);
-  $('preset').value = Object.keys(PRESETS).find(k => earths(makeConfig(PRESETS[k].config).diskMass) === earths(cfg.diskMass)) ?? 'custom';
+const tidy = v => +v.toPrecision(6); // for the boxes: 30, not 30.000000000000004
+let mine = {}; // the user's own presets
+try { mine = readPresets(localStorage); } catch { /* storage blocked: only the built-in ones */ }
+const presetConfig = id => id.startsWith('my:') ? mine[id.slice(3)] : PRESETS[id]?.config;
+function listPresets() {
+  const group = (label, options) => { const g = document.createElement('optgroup'); g.label = label; g.append(...options); return g; };
+  const own = Object.keys(mine).sort((a, b) => a.localeCompare(b)).map(name => new Option(name, `my:${name}`));
+  $('preset').replaceChildren(...(own.length ? [group('Your presets', own)] : []),
+    group('Built in', Object.entries(PRESETS).map(([id, p]) => new Option(p.label, id))), new Option('Custom', 'custom'));
 }
-$('preset').onchange = () => { const p = PRESETS[$('preset').value]; if (p) $('diskMass').value = earths(makeConfig(p.config).diskMass); };
-$('diskMass').oninput = () => { $('preset').value = 'custom'; };
+// Fills the boxes, and names the preset they belong to.
+function showConfig(cfg) {
+  for (const k of ['n', 'particles', 'seed']) $(k).value = cfg[k];
+  $('sizeRange').value = tidy(cfg.sizeRange); $('particleShare').value = tidy(100 * cfg.particleShare); $('diskMass').value = tidy(cfg.diskMass / EARTH); $('starMass').value = tidy(cfg.starMass);
+  showPreset(cfg);
+}
+function showPreset(cfg, id = [...Object.keys(mine).map(name => `my:${name}`), ...Object.keys(PRESETS)].find(k => sameConfig(cfg, presetConfig(k))) ?? 'custom') {
+  $('preset').value = id; $('deletePreset').hidden = !id.startsWith('my:');
+  $('summary').textContent = [`${cfg.n.toLocaleString('en')} bodies`, cfg.sizeRange === 1 ? 'all equal' : '', cfg.particles && `${cfg.particles.toLocaleString('en')} light particles`,
+    `${earths(cfg.diskMass)} Earth masses of solids`, `${tidy(cfg.starMass)} x Sun`, `seed ${cfg.seed}`].filter(Boolean).join(', ');
+}
+// The settings in the boxes, kept within their limits; an empty box means its default. Gas, snow line and step follow.
+function readForm() {
+  const box = (id, lo, hi, scale = 1) => { const text = $(id).value; return Math.min(hi, Math.max(lo, text === '' ? param(id).default : text * scale)); };
+  return { n: Math.round(box('n', 2, 10000)), sizeRange: box('sizeRange', 1, 10000), particles: Math.round(box('particles', 0, 5000)), particleShare: box('particleShare', 0, 0.99, 0.01),
+    diskMass: box('diskMass', param('diskMass').min, param('diskMass').max, EARTH), starMass: box('starMass', 0.1, 3), seed: Math.round(box('seed', param('seed').min, param('seed').max)) };
+}
+function keepPresets(next) { // false if the browser refuses to store them
+  try { writePresets(localStorage, next); mine = next; listPresets(); return true; }
+  catch (e) { status('Presets could not be saved: ' + e.message); return false; }
+}
+$('preset').onchange = () => {
+  const cfg = presetConfig($('preset').value);
+  if (cfg) showConfig(makeConfig(cfg)); else { $('settings').open = true; showPreset(makeConfig(readForm()), 'custom'); }
+};
+$('settings').oninput = e => { if (e.target !== $('presetName')) showPreset(makeConfig(readForm())); };
+$('saveForm').onsubmit = e => {
+  e.preventDefault();
+  const name = $('presetName').value.trim(), cfg = readForm();
+  if (!name || (Object.hasOwn(mine, name) && !confirm(`Replace your preset "${name}"?`))) return;
+  if (!keepPresets({ ...mine, [name]: cfg })) return;
+  showConfig(makeConfig(cfg)); showPreset(makeConfig(cfg), `my:${name}`); $('presetName').value = ''; status(`Preset "${name}" saved`);
+};
+$('deletePreset').onclick = () => {
+  const name = $('preset').value.slice(3), { [name]: gone, ...rest } = mine;
+  if (confirm(`Delete your preset "${name}"?`) && keepPresets(rest)) { showPreset(makeConfig(readForm())); status(`Preset "${name}" deleted`); }
+};
+listPresets();
 showConfig(makeConfig());
 const status = s => { $('status').textContent = s; };
 const send = m => worker.postMessage(m);
@@ -105,17 +146,6 @@ function histogram(m) { // mass bins relative to the lightest body: each covers 
   });
 }
 const short = v => v < 1000 ? String(v) : v < 1e6 ? `${Math.floor(v / 1000)}k` : `${Math.floor(v / 1e6)}M`;
-// The box is in percent; an empty one means 0.
-const shareInput = () => Math.min(0.99, Math.max(0, (+$('particleShare').value || 0) / 100));
-const sizeInput = () => Math.min(10000, Math.max(1, +$('sizeRange').value || 1));
-function restart() {
-  const n = Math.min(10000, Math.max(2, Math.round(+$('n').value) || param('n').default)), seed = Math.round(+$('seed').value) || 1;
-  const particles = Math.min(5000, Math.max(0, Math.round(+$('particles').value) || 0));
-  const particleShare = shareInput();
-  const mp = param('diskMass'), diskMass = Math.min(mp.max, Math.max(mp.min, (+$('diskMass').value || earths(mp.default)) * EARTH));
-  const cfg = { starMass: Math.min(3, Math.max(0.1, +$('starMass').value || 1)), diskMass, n, sizeRange: sizeInput(), seed, particles, particleShare }; // gas, snow line and step follow
-  start({ ...PRESETS[$('preset').value]?.config, ...cfg });
-}
 function start(cfg) {
   setPlaying(false); select(null); camera.fit(makeConfig(cfg)); view.follow = $('follow').checked = false;
   showConfig(makeConfig(cfg)); ready = false;
@@ -126,9 +156,10 @@ $('play').onclick = () => setPlaying(!playing);
 const speedText = v => v >= 1 ? `${v.toFixed(v < 10 ? 1 : 0)} yr/s max` : v > 1 / 90 ? `1 yr in ${Math.round(1 / v)} s` : `1 yr in ${Math.round(1 / v / 60)} min`;
 $('speed').oninput = e => { const v = 10 ** +e.target.value; $('speedv').textContent = speedText(v); send({ type: 'speed', value: v }); };
 $('restart').onclick = () => {
-  if (!confirm('Restart? This replaces the saved checkpoint at the next save.')) return;
-  restart();
-  if (auto) { auto = { base: baseOf(makeConfig({ diskMass: +$('diskMass').value * EARTH, starMass: +$('starMass').value, n: +$('n').value, sizeRange: sizeInput(), particles: +$('particles').value, particleShare: shareInput() })), cycle: 1 }; saveAuto(); setPlaying(true); }
+  if (!confirm('Start a new run? It replaces the saved one at the next save.')) return;
+  const cfg = readForm();
+  start(cfg);
+  if (auto) { auto = { base: baseOf(cfg), cycle: 1 }; saveAuto(); setPlaying(true); }
 };
 $('auto').onchange = e => {
   auto = e.target.checked && frame ? { base: baseOf(frame.cfg), cycle: 1 } : null;
@@ -186,6 +217,6 @@ window.addEventListener('keydown', e => { if (e.key === 'Escape') select(null); 
 try {
   const cp = await loadCheckpoint();
   if (cp) { send({ type: 'load', snapshot: cp }); status(`Resumed checkpoint at ${cp.t.toFixed(1)} yr`); }
-  else { restart(); status('New run'); }
-} catch (e) { restart(); status('Checkpoint unavailable: ' + e.message); }
+  else { start(readForm()); status('New run'); }
+} catch (e) { start(readForm()); status('Checkpoint unavailable: ' + e.message); }
 if (auto) { showAuto(); setPlaying(true); } // carry on where it left off

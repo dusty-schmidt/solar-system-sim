@@ -30,22 +30,23 @@ browser may still hold old files: clear its cached files (not site data, which h
 
 ## Things to try
 
-Changes to the disk or star apply when you press **Restart from seed**.
+Pick a preset under **New run** and press **Start this run**, then **Play**. To make your own, open **Change settings**, set what you want,
+type a name and press **Save preset**. Your presets are listed first, and stay in this browser at this address. Saving under the same name replaces one.
 
-- **Make gas giants.** Set solids to 400 Earth masses and N to 300, restart, and turn the speed all the way up. The first
+- **Make gas giants.** Pick the Quick giants preset (400 Earth masses, 300 bodies) and turn the speed all the way up. The first
   giants usually appear after a few hundred simulated years. The Heavy disk preset (240) makes fewer, and takes 2,000 to 3,000.
 - **Grow Earths.** The default disk has 30 Earth masses of solids, about what the young solar system had out to 12 AU. It
   makes rocky and icy worlds up to about Earth's mass, no giants.
-- **Change the star.** Around 0.5 Suns the ice line, and the giants, sit much closer in. Around 2 Suns only the outer edge is icy.
+- **Change the star.** Try the Small star and Big star presets. Around 0.5 Suns the ice line, and the giants, sit much closer in. Around 2 Suns only the outer edge is icy.
 - **Click any body** to see what it is made of, how it grew, where its material came from and what hit it.
 - **Leave it on a screen.** Tick **auto mode**, then press **Full screen** (Esc leaves it). The pace follows the action: down to
   one Earth year every 17 minutes while bodies collide, up to one every 10 seconds when it is quiet. After two to three days,
   once the system has settled, a new one starts, with the solids and star varied around the settings you began with. It
   carries on after a reload; after a reboot, start `serve.py` and open the page again. The slowest setting of the speed slider
   is also one year in 17 minutes.
-- **Change the mix of sizes.** The heaviest starting body has 100 times the mass of the lightest. Set it to 1 for equal bodies, or
+- **Change the mix of sizes.** The heaviest starting body has 100 times the mass of the lightest. The Equal bodies preset makes them all the same; set it
   higher for a few big ones among rubble. Small bodies pull too, only more weakly.
-- **Add even smaller stuff.** Set light particles to 2000 and restart. They are rubble that pulls on nothing, drawn as grey dots, and hold
+- **Add even smaller stuff.** Pick the Light particles preset. They are rubble that pulls on nothing, drawn as grey dots, and hold
   half of the solids unless you change the percentage. Planets grow by sweeping them up; click one to see how much it has taken.
   They feel the planets but not each other, so thousands are cheap. Those that touch clump together, and
   clumps become bodies of their own, with their own gravity, as mergers make room for them. At 0% they weigh nothing

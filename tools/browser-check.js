@@ -78,7 +78,7 @@ try {
   await press('restart'); await slider(1); await press('play'); await wait(1500); await press('play'); await wait(300);
   check((await js('F.dots.length / 3 + F.diag.particlesHitBody + F.diag.particlesHitStar')) === 300 && (await js('F.t')) > 0 && (await text('#diag')).includes('light '), 'light particles run along and are counted');
   await js(`const q = document.getElementById('speed'); q.value = 3; q.oninput({ target: q });
-    document.getElementById('diskMass').value = 400; document.getElementById('diskMass').oninput(); document.getElementById('n').value = 400; document.getElementById('particles').value = 0`);
+    document.getElementById('diskMass').value = 400; document.getElementById('n').value = 400; document.getElementById('particles').value = 0`);
   await press('restart'); await press('play');
   await wait(9000);
   await press('play'); await wait(300);
@@ -87,6 +87,21 @@ try {
   check((await js('F.m.length')) < 400, 'bodies merge');
   const want = await js('Math.min(8, Math.max(1, navigator.hardwareConcurrency - 2))');
   check((await js('crossOriginIsolated')) && (await js('F.diag.gravity')) === `${want} cpu thread${want > 1 ? 's' : ''}`, `gravity runs on ${want} thread${want > 1 ? 's' : ''}`);
+
+  // Presets: pick one, change it, save it under a name, find it again after a reload, delete it.
+  const pick = v => js(`{ const q = document.getElementById('preset'); q.value = ${JSON.stringify(v)}; q.dispatchEvent(new Event('change')); }`);
+  const type = (id, v) => js(`{ const q = document.getElementById('${id}'); q.value = ${JSON.stringify(v)}; q.dispatchEvent(new Event('input', { bubbles: true })); }`);
+  const chosen = () => js("document.getElementById('preset').value"), box = id => js(`document.getElementById('${id}').value`);
+  const running = await js('F.cfg.n');
+  await pick('quick-giants');
+  check((await box('n')) === '300' && (await box('diskMass')) === '400' && (await text('#summary')).startsWith('300 bodies') && (await js('F.cfg.n')) === running, 'a preset fills in the settings and leaves the run alone');
+  await type('n', '20'); await type('seed', '9');
+  check((await chosen()) === 'custom', 'changed settings count as custom');
+  await js("document.getElementById('presetName').value = 'My <b>test</b>'; document.getElementById('saveForm').requestSubmit()");
+  check((await chosen()) === 'my:My <b>test</b>', 'settings can be saved as a preset');
+  await pick('default'); await pick('my:My <b>test</b>');
+  check((await box('n')) === '20' && (await box('seed')) === '9' && (await box('diskMass')) === '400', 'a saved preset brings its settings back');
+  await cmd('Page.addScriptToEvaluateOnNewDocument', { source: 'window.confirm = () => true' });
 
   const big = JSON.parse(await js(HEAVIEST));
   for (const type of ['mousePressed', 'mouseReleased']) await cmd('Input.dispatchMouseEvent', { type, x: big.x, y: big.y, button: 'left', clickCount: 1 });
@@ -105,6 +120,9 @@ try {
   await cmd('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
   await cmd('Page.reload'); await wait(1500);
   check((await text('#status')).startsWith('Loaded run at') && (await js('F.diag.mergers')) === mergers, 'the saved run comes back after a reload');
+  check(await js("[...document.getElementById('preset').options].some(o => o.value === 'my:My <b>test</b>')"), 'saved presets survive a reload');
+  await pick('my:My <b>test</b>'); await press('deletePreset');
+  check(await js("![...document.getElementById('preset').options].some(o => o.value.startsWith('my:')) && document.getElementById('deletePreset').hidden"), 'a saved preset can be deleted');
   await js(tap(big.id)); await wait(400);
   check((await text('#detail b')).startsWith(`#${big.id} `) && (await js('D.mergers')) > 0, 'history survives the reload');
   check(await js("document.getElementById('detail').scrollWidth <= innerWidth"), 'the details fit a phone screen');
