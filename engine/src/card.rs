@@ -1,5 +1,6 @@
 //! Talks to the graphics card: sends it the bodies, starts gravity.wgsl and fetches the pulls.
 //! It uses wgpu, a library that works with cards of any make.
+use crate::particles::{Particles, close_factor};
 use crate::settings::*;
 use crate::vectors::*;
 use wgpu::BufferUsages as Use;
@@ -7,10 +8,11 @@ use wgpu::BufferUsages as Use;
 /// Must match gravity.wgsl: cells per AU, bodies worked out as one group, and parts of each sum.
 const CELLS: f64 = 1024.0;
 const WORKGROUP: u32 = 64;
-const PARTS: u32 = 8;
+const PARTS: u32 = 16;
 
 pub struct Card {
     pub name: String,
+    most: usize, // bodies and particles that fit in the reserved memory
     device: wgpu::Device,
     queue: wgpu::Queue,               // work waiting for the card
     sum_parts: wgpu::ComputePipeline, // the two programs in gravity.wgsl
@@ -35,15 +37,21 @@ struct Body {
 }
 
 impl Card {
-    /// Finds the card and reserves memory on it for `most` bodies. `any` also accepts a card imitated by software, for tests.
-    pub fn new(most: usize, any: bool) -> Card {
+    /// Finds a graphics card. `any` also accepts one imitated by software, for tests.
+    pub fn find(any: bool) -> Option<Card> {
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
         let all = pollster::block_on(instance.enumerate_adapters(wgpu::Backends::VULKAN));
-        let usable = |a: &wgpu::Adapter| any || a.get_info().device_type == wgpu::DeviceType::DiscreteGpu;
-        let adapter = all.into_iter().find(usable).expect("no graphics card found");
+        let real = |a: &wgpu::Adapter| matches!(a.get_info().device_type, wgpu::DeviceType::DiscreteGpu | wgpu::DeviceType::IntegratedGpu);
+        let mut usable: Vec<wgpu::Adapter> = all.into_iter().filter(|a| any || real(a)).collect();
+        usable.sort_by_key(|a| a.get_info().device_type != wgpu::DeviceType::DiscreteGpu); // a card of its own before a built-in one
+        let adapter = usable.into_iter().next()?;
         let request = wgpu::DeviceDescriptor { memory_hints: wgpu::MemoryHints::Performance, ..Default::default() };
-        let (device, queue) = pollster::block_on(adapter.request_device(&request)).expect("cannot use the graphics card");
+        let (device, queue) = pollster::block_on(adapter.request_device(&request)).ok()?;
+        Some(Card::with_room_for(4096, adapter.get_info().name, device, queue))
+    }
 
+    /// Reserves memory on the card for `most` bodies and particles.
+    fn with_room_for(most: usize, name: String, device: wgpu::Device, queue: wgpu::Queue) -> Card {
         let code = device.create_shader_module(wgpu::include_wgsl!("gravity.wgsl"));
         let use_as = |usage| wgpu::BindingType::Buffer { ty: usage, has_dynamic_offset: false, min_binding_size: None };
         let slot = |binding, usage| wgpu::BindGroupLayoutEntry {
@@ -92,14 +100,28 @@ impl Card {
                 wgpu::BindGroupEntry { binding: 3, resource: parts.as_entire_binding() },
             ],
         });
-        Card { name: adapter.get_info().name, device, queue, sum_parts, add_parts, connections, settings, bodies, pulls, copy_of_pulls }
+        Card { name, most, device, queue, sum_parts, add_parts, connections, settings, bodies, pulls, copy_of_pulls }
     }
 
-    /// Fills `pull` with the pull of all other bodies on each one, without the close share that close_passes.rs handles.
-    pub fn find_pulls(&mut self, position: &[Vector], mass: &[f64], star_mass: f64, pull: &mut [Vector]) {
-        let bodies: Vec<Body> = position.iter().zip(mass).map(|(p, m)| pack(*p, *m, star_mass)).collect();
+    /// Fills `pull` with the pull of all other bodies on each one, without the close share that close_passes.rs handles,
+    /// and does the same for the light particles.
+    pub fn find_pulls(
+        &mut self,
+        position: &[Vector],
+        mass: &[f64],
+        star_mass: f64,
+        softening: f64,
+        pull: &mut [Vector],
+        particles: &mut Particles,
+    ) {
+        let mut bodies: Vec<Body> = position.iter().zip(mass).map(|(p, m)| pack(*p, *m, star_mass)).collect();
+        let pulling = bodies.len() as u32;
+        bodies.extend(particles.position.iter().map(|p| pack(*p, 0.0, star_mass)));
         let count = bodies.len() as u32;
-        let settings = [count, (G as f32).to_bits(), ((SOFTENING * SOFTENING) as f32).to_bits(), 0];
+        if bodies.len() > self.most {
+            *self = Card::with_room_for(2 * bodies.len(), self.name.clone(), self.device.clone(), self.queue.clone());
+        }
+        let settings = [count, pulling, (G as f32).to_bits(), ((softening * softening) as f32).to_bits()];
         self.queue.write_buffer(&self.settings, 0, bytemuck::cast_slice(&settings));
         self.queue.write_buffer(&self.bodies, 0, bytemuck::cast_slice(&bodies));
 
@@ -121,7 +143,7 @@ impl Card {
         answer.map_async(wgpu::MapMode::Read, |result| result.expect("cannot read from the graphics card"));
         self.device.poll(wgpu::PollType::wait_indefinitely()).expect("the graphics card stopped responding");
         let numbers = answer.get_mapped_range().expect("cannot read from the graphics card");
-        for (pull, sum) in pull.iter_mut().zip(bytemuck::cast_slice::<u8, [f32; 4]>(&numbers)) {
+        for (pull, sum) in pull.iter_mut().chain(&mut particles.pull).zip(bytemuck::cast_slice::<u8, [f32; 4]>(&numbers)) {
             *pull = [sum[0] as f64, sum[1] as f64, sum[2] as f64];
         }
         drop(numbers);
@@ -134,7 +156,7 @@ fn pack(position: Vector, mass: f64, star_mass: f64) -> Body {
     let rest = [0, 1, 2].map(|k| (position[k] - cell[k] / CELLS) as f32);
     Body {
         cell: cell.map(|c| c as i32),
-        near: (1.5 * (mass / (3.0 * star_mass)).cbrt()) as f32,
+        near: close_factor(mass, star_mass) as f32,
         rest,
         mass: mass as f32,
         from_star: length(position) as f32,

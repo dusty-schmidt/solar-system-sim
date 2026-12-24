@@ -19,7 +19,7 @@ impl Sim {
 }
 
 /// `star` is G times the mass of the star. The method ("universal variables") also works for bodies that fly away for good.
-fn move_along_orbit(position: &mut Vector, velocity: &mut Vector, star: f64, years: f64) {
+pub fn move_along_orbit(position: &mut Vector, velocity: &mut Vector, star: f64, years: f64) {
     let distance = length(*position);
     let root = star.sqrt();
     let outward = dot(*position, *velocity) / root;

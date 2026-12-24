@@ -1,5 +1,7 @@
 //! What happens when bodies touch each other, or fall into the star.
+use crate::history::Merger;
 use crate::pairs::{Box2, find_pairs};
+use crate::particles::touched;
 use crate::settings::*;
 use crate::sim::Sim;
 use crate::vectors::*;
@@ -12,13 +14,13 @@ enum Outcome {
     Bounce(Vector), // the change of their speed relative to each other
 }
 
-/// Radius of a ball of rock (3000 kg per cubic metre) in AU, made wider by INFLATION.
-fn radius(mass: f64) -> f64 {
-    let suns_per_cubic_au = 3000.0 * 1.495978707e11f64.powi(3) / 1.98892e30;
-    INFLATION * (3.0 * mass / (4.0 * PI * suns_per_cubic_au)).cbrt()
-}
-
 impl Sim {
+    /// Radius in AU of a ball of rock (3000 kg per cubic metre), made wider by the setting radiusInflation.
+    pub fn radius(&self, mass: f64) -> f64 {
+        let suns_per_cubic_au = 3000.0 * 1.495978707e11f64.powi(3) / 1.98892e30;
+        self.settings.radius_inflation * (3.0 * mass / (4.0 * PI * suns_per_cubic_au)).cbrt()
+    }
+
     pub fn collide(&mut self) {
         let hits = self.find_hits();
         if hits.is_empty() {
@@ -45,6 +47,7 @@ impl Sim {
             }
         }
         self.remove(&gone);
+        self.changes += 1;
 
         // The lists are shorter now, so a body has moved up by the number of bodies gone before it.
         let gone_before = |i: usize| gone[..i].iter().filter(|&&g| g).count();
@@ -57,22 +60,20 @@ impl Sim {
     fn find_hits(&mut self) -> Vec<(usize, usize, ())> {
         let mut order = std::mem::take(&mut self.orders.touching);
         let (now, previous) = (&self.position, &self.previous);
-        let radius: Vec<f64> = self.mass.par_iter().with_min_len(1024).map(|&m| radius(m)).collect();
+        let radius: Vec<f64> = self.mass.par_iter().with_min_len(1024).map(|&m| self.radius(m)).collect();
         let path = |i: usize| Box2::around([previous[i][0], previous[i][1]], [now[i][0], now[i][1]], radius[i]);
         let boxes: Vec<Box2> = (0..self.count()).map(path).collect();
         let hits = find_pairs(&boxes, &mut order, |i, j| {
-            let start = subtract(previous[j], previous[i]);
-            let change = subtract(subtract(now[j], now[i]), start);
-            let squared = dot(change, change);
-            let when = if squared > 0.0 { (-dot(start, change) / squared).clamp(0.0, 1.0) } else { 0.0 };
-            let closest = along(start, when, change);
-            (dot(closest, closest) < (radius[i] + radius[j]).powi(2)).then_some(())
+            touched(subtract(previous[j], previous[i]), subtract(now[j], now[i]), radius[i] + radius[j]).then_some(())
         });
         self.orders.touching = order;
         hits
     }
 
-    /// Slow or head-on hits merge. Fast grazing ones bounce. js/core/collisions.js has the sources for this rule.
+    /// Slow or head-on hits merge. Fast grazing ones bounce.
+    /// A hit is grazing when the centre of the smaller body misses the larger one (Asphaug 2010, as quoted by Leinhardt & Stewart 2012,
+    /// ApJ 745, 79). ASSUMPTION: one speed limit for all of them. Genda et al. 2012 (ApJ 744, 137) find 1.09 to 1.57 escape speeds,
+    /// depending on the angle and the two masses.
     fn outcome(&self, i: usize, j: usize) -> Outcome {
         let start = subtract(self.previous[j], self.previous[i]);
         let end = subtract(self.position[j], self.position[i]);
@@ -80,7 +81,7 @@ impl Sim {
         if dot(start, path) >= 0.0 {
             return Outcome::Nothing; // they were already moving apart
         }
-        let (radius_i, radius_j) = (radius(self.mass[i]), radius(self.mass[j]));
+        let (radius_i, radius_j) = (self.radius(self.mass[i]), self.radius(self.mass[j]));
         let (touching, mass) = (radius_i + radius_j, self.mass[i] + self.mass[j]);
 
         // How far off centre they hit: 0 is head-on, 1 only just touches.
@@ -93,25 +94,32 @@ impl Sim {
         let speed = subtract(self.velocity[j], self.velocity[i]);
         let distance = length(end);
         let from_afar = (dot(speed, speed) - 2.0 * G * mass / distance).max(0.0);
-        let escape = 2.0 * G * mass * INFLATION / touching; // with their real radius; both are speeds squared
-        let fast = (1.0 + from_afar / escape).sqrt() > BOUNCE_SPEED;
+        let escape = 2.0 * G * mass * self.settings.radius_inflation / touching; // with their real radius; both are speeds squared
+        let fast = (1.0 + from_afar / escape).sqrt() > self.settings.hit_run_speed;
 
         if !(grazing && fast) {
             return Outcome::Merge;
         }
         let towards = -dot(speed, end) / distance;
-        let push = if towards > 0.0 { (1.0 + BOUNCE_LEFT) * towards } else { 0.0 }; // else they have already passed
+        let push = if towards > 0.0 { (1.0 + self.settings.restitution) * towards } else { 0.0 }; // else they have already passed
         Outcome::Bounce(end.map(|e| -e / distance * push))
     }
 
     /// The merged body is at the average position and has the average velocity, where the heavier one counts for more.
     fn merge(&mut self, big: usize, small: usize) {
         let mass = self.mass[big] + self.mass[small];
+        if self.has_grown(small) {
+            let earths = in_earths(mass);
+            self.event(format!("Big impact: #{} merged into #{}, now {earths} Earth masses", self.id[small], self.id[big]));
+        }
+        self.history.merges.push(Merger(self.time, self.id[big], self.id[small], self.mass[big], self.mass[small]));
         let share = self.mass[small] / mass;
         let (apart, speed) = (subtract(self.position[small], self.position[big]), subtract(self.velocity[small], self.velocity[big]));
         self.position[big] = along(self.position[big], share, apart);
         self.velocity[big] = along(self.velocity[big], share, speed);
         self.mass[big] = mass;
+        let matter = self.matter[small];
+        self.matter[big] += matter;
         self.mergers += 1;
     }
 
@@ -121,27 +129,48 @@ impl Sim {
         self.velocity[i] = along(self.velocity[i], self.mass[j] / mass, change);
         self.velocity[j] = along(self.velocity[j], -self.mass[i] / mass, change);
         self.bounces += 1;
+        for k in [i, j] {
+            *self.history.bounces.entry(self.id[k]).or_default() += 1;
+        }
+        if self.has_grown(i) && self.has_grown(j) {
+            self.event(format!("Big impact: #{} and #{} grazed and flew apart", self.id[i], self.id[j]));
+        }
+    }
+
+    /// Heavy enough to be worth a message.
+    fn has_grown(&self, i: usize) -> bool {
+        self.mass[i] >= self.grown_mass
     }
 
     pub fn fall_into_star(&mut self) {
         for i in (0..self.count()).rev() {
-            if length(self.position[i]) >= STAR_REACH {
+            if length(self.position[i]) >= self.settings.accrete_radius {
                 continue;
             }
             let before = self.energy_and_spin_of(&[i]);
             // The star moves to the centre of mass of the two. Positions are measured from it, so all others shift.
             let share = self.mass[i] / (self.star_mass + self.mass[i]);
             let fallen = self.position[i];
+            if self.has_grown(i) {
+                self.event(format!("#{} fell into the star", self.id[i]));
+            }
+            self.history.star.push((self.time, self.id[i]));
             self.star_mass += self.mass[i];
             self.fallen += 1;
             let mut gone = vec![false; self.count()];
             gone[i] = true;
             self.remove(&gone);
-            for position in &mut self.position {
-                *position = along(*position, -share, fallen);
-            }
+            self.shift(fallen.map(|x| -share * x));
+            self.changes += 1;
             let after = self.energy_and_spin_of(&[]);
             self.books.explain(before, after);
         }
     }
+}
+
+/// Two digits are enough for a message: 0.31, 5.2 or 320.
+fn in_earths(mass: f64) -> f64 {
+    let earths = mass / EARTH;
+    let digits = 10f64.powf(1.0 - earths.log10().floor());
+    (earths * digits).round() / digits
 }

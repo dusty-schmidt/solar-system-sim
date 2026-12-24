@@ -1,58 +1,120 @@
-//! Runs the simulation for a number of steps and says how long they took. README.md explains how to use it.
-mod card;
-mod close_passes;
-mod collisions;
-mod drag;
-mod energy;
-mod gravity;
-mod orbits;
-mod pairs;
-mod settings;
-mod sim;
-mod vectors;
-
-use card::Card;
-use sim::{Seconds, Sim};
+//! Starts the engine. Without options it shows the simulation at http://127.0.0.1:8765/.
+//! `solar-engine measure` runs without a page and prints how long each part of a step takes.
+use solar_engine::card::Card;
+use solar_engine::server::Server;
+use solar_engine::settings::Settings;
+use solar_engine::show::{Message, Request, Screen, Show};
+use solar_engine::sim::{Seconds, Sim};
+use std::net::TcpListener;
+use std::path::PathBuf;
+use std::sync::{Arc, mpsc::channel};
 use std::time::Instant;
+
+const HELP: &str = "usage: solar-engine [--port=8765] [--data=FOLDER] [--page=FOLDER]
+       solar-engine measure [--steps=1000] [--SETTING=VALUE ...]     settings.json lists the settings
+Both: --threads=8, --processor (do not use the graphics card), --any-card (also one imitated by software)";
 
 /// The first steps are slower, because everything is still starting up. They are not timed.
 const WARM_UP: usize = 20;
 
+/// Options look like --name=value or --name. Taking one removes it, so what is left at the end is unknown.
+struct Options(Vec<String>);
+
+impl Options {
+    fn take(&mut self, name: &str) -> Option<String> {
+        let wanted = |o: &String| o.strip_prefix("--").is_some_and(|o| o.split('=').next() == Some(name));
+        let option = self.0.remove(self.0.iter().position(wanted)?);
+        Some(option.split_once('=').map_or(String::new(), |(_, value)| value.to_string()))
+    }
+    fn number(&mut self, name: &str, default: usize) -> usize {
+        self.take(name).map_or(default, |v| v.parse().unwrap_or_else(|_| stop(&format!("--{name} needs a number"))))
+    }
+}
+
+fn stop(why: &str) -> ! {
+    eprintln!("{why}\n\n{HELP}");
+    std::process::exit(2)
+}
+
 fn main() {
-    let arguments: Vec<String> = std::env::args().skip(1).collect();
-    let given = |name: &str| arguments.iter().any(|a| a == name);
-    let value = |name: &str| arguments.iter().find_map(|a| a.strip_prefix(name)?.strip_prefix('='));
-    let number = |name: &str, default: usize| value(name).map_or(default, |v| v.parse().expect("not a number"));
+    let mut options = Options(std::env::args().skip(1).collect());
+    if options.take("help").is_some() {
+        return println!("{HELP}");
+    }
+    // 8 is best on a computer with 8 fast cores. More slow ones do not help, because the others then wait for them.
+    let cores = std::thread::available_parallelism().map_or(1, |c| c.get());
+    let threads = options.number("threads", cores.min(8));
+    rayon::ThreadPoolBuilder::new().num_threads(threads).build_global().unwrap();
+    let any = options.take("any-card").is_some();
+    let card = if options.take("processor").is_some() { None } else { Card::find(any) };
+    if options.0.first().is_some_and(|o| o == "measure") {
+        options.0.remove(0);
+        measure(options, card);
+    } else {
+        show(options, card);
+    }
+}
 
-    let file = arguments.iter().find(|a| !a.starts_with("--")).expect("which file has the starting disk? See README.md");
-    let state: Vec<f64> = bytemuck::pod_collect_to_vec(&std::fs::read(file).expect("cannot read that file"));
-    let steps = number("--steps", 1000).max(WARM_UP + 1);
-    let threads = number("--threads", 8);
-    rayon::ThreadPoolBuilder::new().num_threads(threads).build_global().expect("cannot start the threads");
-    let card = (!given("--processor")).then(|| Card::new(state[0] as usize, given("--any-card")));
+fn show(mut options: Options, card: Option<Card>) {
+    let port = options.number("port", 8765);
+    let home = std::env::var("HOME").or(std::env::var("USERPROFILE")).unwrap_or(".".to_string());
+    let data = options.take("data").map_or(PathBuf::from(home).join(".local/share/solar-system-sim"), PathBuf::from);
+    let page = options.take("page").map_or(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../page"), PathBuf::from);
+    if let Some(unknown) = options.0.first() {
+        stop(&format!("Unknown option: {unknown}"));
+    }
+    std::fs::create_dir_all(&data).unwrap_or_else(|e| stop(&format!("Cannot use {}: {e}", data.display())));
+    // 127.0.0.1 means that only this computer can connect.
+    let listener = TcpListener::bind(("127.0.0.1", port as u16)).unwrap_or_else(|e| stop(&format!("Cannot use port {port}: {e}")));
+
+    let screen = Arc::new(Screen::default());
+    let (show, inbox) = channel();
+    let stop_show = show.clone();
+    ctrlc::set_handler(move || {
+        let _ = stop_show.send(Message { viewer: 0, request: Request::Stop, answer: channel().0 });
+    })
+    .expect("cannot listen for Ctrl+C");
+    match &card {
+        Some(card) => println!("Graphics card: {}", card.name),
+        None => println!("No graphics card: gravity runs on the processor"),
+    }
+    println!("Open http://127.0.0.1:{port}/  (Ctrl+C saves the run and stops)");
+    let server = Server { page, screen: screen.clone(), show };
+    std::thread::spawn(move || server.run(listener));
+    Show::new(data, card, inbox, screen).run();
+}
+
+fn measure(mut options: Options, card: Option<Card>) {
+    let steps = options.number("steps", 1000).max(1);
+    let mut given = serde_json::Map::new();
+    for option in &options.0 {
+        let Some((name, value)) = option.strip_prefix("--").and_then(|o| o.split_once('=')) else {
+            stop(&format!("Unknown option: {option}"))
+        };
+        given.insert(name.to_string(), serde_json::from_str(value).unwrap_or_else(|_| stop(&format!("Bad value: {option}"))));
+    }
+    let settings = Settings::new(&given).unwrap_or_else(|e| stop(&e));
     let gravity_on = card.as_ref().map_or("the processor".to_string(), |c| c.name.clone());
-
-    let mut sim = Sim::new(&state, card);
+    let mut sim = Sim::new(settings, card);
+    let start = sim.count();
     for _ in 0..WARM_UP {
         sim.step();
     }
     sim.seconds = Seconds::default();
     let clock = Instant::now();
-    for _ in WARM_UP..steps {
+    for _ in 0..steps {
         sim.step();
     }
-    let per_step = |seconds: f64| 1000.0 * seconds / (steps - WARM_UP) as f64;
+    let per_step = |seconds: f64| 1000.0 * seconds / steps as f64;
     let total = per_step(clock.elapsed().as_secs_f64());
-
-    let s = &sim.seconds;
-    println!("{} bodies, {threads} threads, gravity on {gravity_on}", state[0]);
-    println!("  {total:.3} ms per step, {:.2} simulated years per second", settings::STEP * 1000.0 / total);
-    print!("  gravity {:.3}, close passes {:.3}, ", per_step(s.gravity), per_step(s.close_passes));
-    println!("collisions {:.3}, orbits {:.3}, drag {:.3}", per_step(s.collisions), per_step(s.orbits), per_step(s.drag));
     let (energy, spin) = sim.unexplained();
-    print!("  year {:.2}: {} bodies left, {} mergers, {} bounces, ", sim.time, sim.count(), sim.mergers, sim.bounces);
-    println!("{} fell into the star, lost energy {energy:.2e} and spin {spin:.2e}", sim.fallen);
-    if let Some(file) = value("--out") {
-        std::fs::write(file, bytemuck::cast_slice(&sim.state())).expect("cannot write that file");
-    }
+    let (s, p) = (&sim.seconds, &sim.particles);
+    println!("{start} bodies, {} threads, gravity on {gravity_on}", rayon::current_num_threads());
+    println!("  {total:.3} ms per step, {:.2} simulated years per second", sim.settings.dt * 1000.0 / total);
+    print!("  gravity {:.3}, close passes {:.3}, ", per_step(s.gravity), per_step(s.close_passes));
+    print!("collisions {:.3}, orbits {:.3}, ", per_step(s.collisions), per_step(s.orbits));
+    println!("gas {:.3}, light particles {:.3}", per_step(s.gas), per_step(s.particles));
+    println!("  year {:.2}: {} bodies and {} light particles left", sim.time, sim.count(), p.count());
+    println!("  {} mergers, {} bounces, {} fell into the star", sim.mergers, sim.bounces, sim.fallen);
+    println!("  lost energy {energy:.2e} and spin {spin:.2e}");
 }

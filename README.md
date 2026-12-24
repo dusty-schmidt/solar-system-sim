@@ -1,37 +1,45 @@
 # Solar system simulator
 
 Watch planets form. You start with a star and a disk of 2,500 rocky and icy bodies of all sizes. Gravity does the rest:
-they collide, merge and grow, and the biggest can pull in gas and become giants. It runs in your browser, with nothing to
-install except Python to serve the files.
+they collide, merge and grow, and the biggest can pull in gas and become giants. 
+An engine written in Rust does the calculating, with gravity on the graphics card if there is one. You watch in a browser, on as many devices as you like.
+The code is meant to be learned from: [GUIDE.md](GUIDE.md) is the way in.
 
 ![A rocky planet and its details window, with a gas giant (violet) farther out](docs/screenshot.png)
 
 ## Run it
 
-You need [Python 3](https://www.python.org/) and a current browser.
+You need [Rust](https://rustup.rs) and a current browser.
 
     git clone https://github.com/dusty-schmidt/solar-system-sim.git
-    cd solar-system-sim
-    python3 serve.py
+    cd solar-system-sim/engine
+    cargo run --release
 
-Then open http://127.0.0.1:8765/ and press **Play**. On Windows, use `python` if `python3` is not found. Ctrl+C stops it.
-Opening `index.html` directly does not work, because browsers block its modules without a server.
+The first start takes a minute or two, because the engine is built. Then open http://127.0.0.1:8765/ and press **Play**. Ctrl+C saves the run and stops it.
 
-On Linux with systemd you can instead run it in the background and close the terminal. Once, from the folder:
+On Linux with systemd you can instead run it in the background and close the terminal. Once, from the `solar-system-sim` folder:
 
     ln -s "$PWD/bin/solar-system-sim" ~/.local/bin/
 
-Then type `solar-system-sim` anywhere: it starts the server if needed, prints the link and opens it in Firefox.
+Then type `solar-system-sim` anywhere: it starts the engine if needed, prints the link and opens it in Firefox.
 `solar-system-sim stop` stops it, and `solar-system-sim help` lists the rest.
 
-To update, run `git pull` and reload the page; the server can keep running. The version in the top corner of the side panel
-tells you which one you are seeing. If you see an error right after an update, your
-browser may still hold old files: clear its cached files (not site data, which holds your saved run) and reload.
+To update, run `git pull` and start it again (`solar-system-sim restart`). The run goes on where it was, and open pages reload by themselves.
+The version is in the top corner of the side panel.
+
+## Watch from other devices
+
+The engine only answers to the computer it runs on. To let your own devices in, use [Tailscale](https://tailscale.com):
+
+    tailscale serve --bg --http=8765 http://127.0.0.1:8765
+
+Then open `http://NAME-OF-THE-COMPUTER:8765/` on a phone or another computer. They all show the same run. They can look around, zoom and click bodies, but
+the run is controlled only on the computer itself.
 
 ## Things to try
 
 Pick a preset under **New run** and press **Start this run**, then **Play**. To make your own, open **Change settings**, set what you want,
-type a name and press **Save preset**. Your presets are listed first, and stay in this browser at this address. Saving under the same name replaces one.
+type a name and press **Save preset**. Your presets are listed first. Saving under the same name replaces one.
 
 - **Make gas giants.** Pick the Quick giants preset (400 Earth masses, 300 bodies) and turn the speed all the way up. The first
   giants usually appear after a few hundred simulated years. The Heavy disk preset (240) makes fewer, and takes 2,000 to 3,000.
@@ -42,7 +50,7 @@ type a name and press **Save preset**. Your presets are listed first, and stay i
 - **Leave it on a screen.** Tick **auto mode**, then press **Full screen** (Esc leaves it). The pace follows the action: down to
   one Earth year every 17 minutes while bodies collide, up to one every 10 seconds when it is quiet. After two to three days,
   once the system has settled, a new one starts, with the solids and star varied around the settings you began with. It
-  carries on after a reload; after a reboot, start `serve.py` and open the page again. The slowest setting of the speed slider
+  goes on without a page open, and carries on where it was when you start the engine again. The slowest setting of the speed slider
   is also one year in 17 minutes.
 - **Change the mix of sizes.** The heaviest starting body has 100 times the mass of the lightest. The Equal bodies preset makes them all the same; set it
   higher for a few big ones among rubble. Small bodies pull too, only more weakly.
@@ -71,29 +79,16 @@ in our tests. The rest is simplified, so enjoy the patterns but do not trust the
 
 ## Good to know
 
-- A run is saved in your browser every 10 seconds while it plays, and comes back paused when you return. There is one save slot, so
-  two tabs overwrite each other. **Export** and **Import** keep runs as files.
-- Browsers slow down or stop background tabs.
-- It uses up to 8 processor cores to go faster, when started with `serve.py` as above. The **Diagnostics** list shows how
-  many (`gravity`). The results are exactly the same on any number of cores.
-- From about 5,000 bodies a graphics card is faster still, and is used by itself where the browser allows it. **Use Chromium or Chrome for
-  that**, at http://127.0.0.1:8765/ on the computer itself. Firefox on Linux has it switched off. Runs on the card keep energy as
-  well, but are not repeatable to the last digit; untick the box in the side panel if you need that.
-- To remove everything, delete the folder and your browser's site data for 127.0.0.1:8765.
+- The run goes on when you close the page. It is saved every 5 minutes, and when you stop the engine. **Export** and **Import** keep runs as files.
+- There is one run at a time. Starting a new one replaces it.
+- Any graphics card with Vulkan will do. Without one the processor does everything: fine up to a few thousand bodies. With few bodies the processor is faster
+  anyway, so the engine times both and picks. **Diagnostics** shows which one is at work (`gravity`).
+- Runs on the processor are the same to the last digit every time. Runs on the card keep energy as well, but are not repeatable.
+- To remove everything, delete the folder and `~/.local/share/solar-system-sim`, where the run and your presets are kept.
 
 ## For developers
 
-Plain JavaScript with no dependencies or build step. Tests and tools need Node 22 or newer:
-
-    npm test                        # unit tests
-    node tools/reference.js         # fixed runs must still give the same results
-    node tools/browser-check.js     # plays the real page in headless Chrome or Chromium
-    node tools/bench.js --threads=8 # speed
-    node tools/headless.js --years=3000 --preset=heavy-disk --threads=8
-    node tools/experiment.js --years=5000 --diskEarths=30,240 --seed=1,2,3
-
-[ARCHITECTURE.md](ARCHITECTURE.md) explains the code, [ROADMAP.md](ROADMAP.md) what comes next, and
-[results/](results/NOTES.md) the experiments so far.
+[GUIDE.md](GUIDE.md) explains the code, [ROADMAP.md](ROADMAP.md) what comes next, and [results/](results/NOTES.md) the experiments so far.
 
 ## Licence
 

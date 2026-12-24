@@ -1,5 +1,0 @@
-diskEarths,seed,encounterMass,dt,status,years_reached,bodies,mergers,hit_runs,largest_earth,giants,first_core_yr,first_giant_yr,dE,max_dE,dL,wall_s
-150,2,0.000009010470166333279,0.005,complete,40,395,105,0,2.10,0,,,-4.34e-5,4.34e-5,8.68e-15,4
-150,1,0.000009010470166333279,0.005,complete,40,419,81,0,2.70,0,,,-3.46e-5,3.46e-5,7.54e-16,5
-150,1,0.000009010470166333279,0.0025,complete,40,412,88,0,2.40,0,,,-1.76e-5,1.76e-5,3.34e-15,8
-150,2,0.000009010470166333279,0.0025,complete,40,397,103,0,2.10,0,,,-1.88e-5,1.88e-5,2.83e-15,9

@@ -14,6 +14,12 @@ impl Books {
 }
 
 impl Sim {
+    /// Books what changed since `before`, which came from `energy_and_spin_of` with the same bodies.
+    pub fn explain_since(&mut self, before: [f64; 4], involved: &[usize]) {
+        let after = self.energy_and_spin_of(involved);
+        self.books.explain(before, after);
+    }
+
     /// Energy, and spin around x, y and z, of everything together.
     pub fn energy_and_spin(&self) -> [f64; 4] {
         let everyone: Vec<usize> = (0..self.count()).collect();
@@ -37,11 +43,12 @@ impl Sim {
         for (k, &i) in list.iter().enumerate() {
             place[i] = k;
         }
+        let softening = self.settings.softening;
         let pulls = |(k, &i): (usize, &usize)| -> f64 {
             let others = (0..self.count()).filter(|&j| place[j] > k);
             let one = |j: usize| {
                 let apart = subtract(self.position[i], self.position[j]);
-                G * self.mass[i] * self.mass[j] / (dot(apart, apart) + SOFTENING * SOFTENING).sqrt()
+                G * self.mass[i] * self.mass[j] / (dot(apart, apart) + softening * softening).sqrt()
             };
             others.map(one).sum()
         };

@@ -5,9 +5,10 @@
 // It works with 32-bit numbers, good to about 7 digits. To lose nothing when two positions are subtracted, each comes in two
 // parts: a whole number of cells of 1/1024 AU, and the small rest.
 
-const PARTS = 8u; // must match card.rs
+const PARTS = 16u; // must match card.rs
 
-struct Settings { count: u32, G: f32, softening_squared: f32, unused: f32 }
+// `count` bodies and light particles, of which the first `pulling` are bodies. Particles feel pulls but have none.
+struct Settings { count: u32, pulling: u32, G: f32, softening_squared: f32 }
 struct Body {
   cell: vec3<i32>,
   near: f32,      // its part in the distance at which a pass counts as close
@@ -28,7 +29,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
   let me = bodies[i];
   let part = id.y;
   var sum = vec3<f32>(0.0);
-  for (var j = part * settings.count / PARTS; j < (part + 1u) * settings.count / PARTS; j++) {
+  for (var j = part * settings.pulling / PARTS; j < (part + 1u) * settings.pulling / PARTS; j++) {
     let other = bodies[j];
     let apart = vec3<f32>(other.cell - me.cell) / 1024.0 + (other.rest - me.rest);
     let squared = dot(apart, apart);

@@ -1,9 +1,9 @@
 //! Bodies that pass close to each other. Their pull changes too fast for one push per step, so they are moved together in as
 //! many small steps as it takes, feeling the star and each other at the same time (Chambers 1999, MNRAS 304, 793).
 use crate::gravity::close_share;
-use crate::pairs::{Box2, find_pairs};
+use crate::pairs::{Box2, closest_approach, find_pairs};
 use crate::settings::*;
-use crate::sim::Sim;
+use crate::sim::{BATCH, Sim};
 use crate::vectors::*;
 use rayon::prelude::*;
 
@@ -34,7 +34,8 @@ impl Sim {
     }
 
     /// A box for each body, wide enough that two boxes overlap if the bodies may get within `scale` times their close
-    /// distance during the next `years`. js/core/encounter.js explains the formula.
+    /// distance during the next `years`. With `room` for each body the sum is always enough:
+    /// the close distance depends on the masses and distances of both, and one body cannot be much farther out than the other.
     pub fn reach_boxes(&self, scale: f64, years: f64) -> Vec<Box2> {
         let hill = |mass: f64| scale * 3.0 * (mass / (3.0 * self.star_mass)).cbrt();
         let widest = hill(self.mass.iter().copied().fold(0.0, f64::max));
@@ -43,7 +44,7 @@ impl Sim {
             let room = (1.0 + 1e-9) * (hill(self.mass[i]) * length(p) + widest * years * length(v)) / (1.0 - widest);
             Box2::around([p[0], p[1]], [p[0] + years * v[0], p[1] + years * v[1]], if widest < 0.9 { room } else { 1e300 })
         };
-        (0..self.count()).into_par_iter().with_min_len(crate::sim::BATCH).map(one).collect()
+        (0..self.count()).into_par_iter().with_min_len(BATCH).map(one).collect()
     }
 
     /// Moves all bodies that are about to pass close to another one. Returns a mark for each body: true if it was moved here.
@@ -53,11 +54,8 @@ impl Sim {
         let passes = find_pairs(&boxes, &mut order, |i, j| {
             let apart = subtract(self.position[j], self.position[i]);
             let speed = subtract(self.velocity[j], self.velocity[i]);
-            // When are they closest, if both go straight on? Not before now, and not after this step.
-            let squared = dot(speed, speed);
-            let when = if squared > 0.0 { (-dot(apart, speed) / squared).clamp(0.0, years) } else { 0.0 };
             let near = self.close_distance(i, j);
-            (length(along(apart, when, speed)) < 1.2 * near).then_some(near)
+            (length(closest_approach(apart, speed, years)) < 1.2 * near).then_some(near)
         });
         self.orders.close = order;
 
@@ -118,8 +116,9 @@ impl Sim {
     fn move_group(&self, group: &Group, years: f64) -> Vec<f64> {
         let start = group.bodies.iter().flat_map(|&i| self.position[i].into_iter().chain(self.velocity[i])).collect();
         let star = G * self.star_mass;
+        let softening = self.settings.softening;
         // How fast each number is changing: a position by the velocity, and a velocity by the pulls.
-        small_steps(start, years, |now, change| {
+        small_steps(start, years, |now, _, change| {
             for (now, change) in now.chunks_exact(NUMBERS).zip(change.chunks_exact_mut(NUMBERS)) {
                 let squared = now[0] * now[0] + now[1] * now[1] + now[2] * now[2];
                 let strength = -star / (squared * squared.sqrt());
@@ -134,7 +133,7 @@ impl Sim {
                 if distance >= near {
                     continue;
                 }
-                let squared = distance * distance + SOFTENING * SOFTENING;
+                let squared = distance * distance + softening * softening;
                 let strength = close_share(distance, near) * G / (squared * squared.sqrt());
                 for k in 0..3 {
                     change[first + 3 + k] += strength * second_mass * apart[k];
@@ -155,25 +154,28 @@ const TRIES: [[f64; 5]; 6] = [
     [439.0 / 216.0, -8.0, 3680.0 / 513.0, -845.0 / 4104.0, 0.0],
     [-8.0 / 27.0, 2.0, -3544.0 / 2565.0, 1859.0 / 4104.0, -11.0 / 40.0],
 ];
+/// When each of the tries is, as a part of the small step.
+const MOMENTS: [f64; 6] = [0.0, 1.0 / 4.0, 3.0 / 8.0, 12.0 / 13.0, 1.0, 1.0 / 2.0];
 const BEST: [f64; 6] = [16.0 / 135.0, 0.0, 6656.0 / 12825.0, 28561.0 / 56430.0, -9.0 / 50.0, 2.0 / 55.0];
 const ROUGH: [f64; 6] = [25.0 / 216.0, 0.0, 1408.0 / 2565.0, 2197.0 / 4104.0, -1.0 / 5.0, 0.0];
 
-/// Follows `now` over the given time in small steps. Two mixtures, one better than the other, show how large the error is.
+/// Follows `now` over the given time in small steps. `find_change(numbers, time, change)` says how fast each number is changing.
+/// Two mixtures, one better than the other, show how large the error is.
 /// If it is too large the step is done again with a shorter one; if it is small, the next step is longer.
-fn small_steps(mut now: Vec<f64>, years: f64, find_change: impl Fn(&[f64], &mut [f64])) -> Vec<f64> {
+pub fn small_steps(mut now: Vec<f64>, years: f64, find_change: impl Fn(&[f64], f64, &mut [f64])) -> Vec<f64> {
     let size = now.len();
     let mut change = vec![vec![0.0; size]; 6];
     let mut trial = vec![0.0; size];
     let (mut done, mut step) = (0.0, years / 4.0);
     while done < years * (1.0 - 1e-12) {
         step = f64::min(step, years - done);
-        find_change(&now, &mut change[0]);
+        find_change(&now, done, &mut change[0]);
         for t in 1..6 {
             for q in 0..size {
                 let mix: f64 = (0..t).map(|k| TRIES[t][k] * change[k][q]).sum();
                 trial[q] = now[q] + step * mix;
             }
-            find_change(&trial, &mut change[t]);
+            find_change(&trial, done + MOMENTS[t] * step, &mut change[t]);
         }
         let mut error: f64 = 0.0;
         for q in 0..size {

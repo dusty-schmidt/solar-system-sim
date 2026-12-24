@@ -2,6 +2,7 @@
 //!
 //! Each body gets a box around the area it covers in a step. The boxes are sorted from left to right. Going through them in
 //! that order, a body can only meet the ones that start before its own box ends, and that is a short piece of the list.
+use crate::vectors::*;
 use rayon::prelude::*;
 
 /// The area a body covers, seen from above.
@@ -53,6 +54,37 @@ pub fn find_pairs<T: Send>(
         .collect();
     found.sort_unstable_by_key(|&(i, j, _)| (i, j));
     found
+}
+
+/// The same for two different kinds of things: particles that are inside the range of a body, from left to right.
+/// Returns (particle, body, answer), sorted by particle and then by body.
+pub fn find_visitors<T: Send>(
+    particles: &[Vector],
+    ranges: &[(f64, f64)],
+    order: &mut Vec<u32>,
+    check: impl Fn(usize, usize) -> Option<T> + Sync,
+) -> Vec<(usize, usize, T)> {
+    let points: Vec<Box2> = particles.iter().map(|p| Box2::around([p[0], p[1]], [p[0], p[1]], 0.0)).collect();
+    sort_by_left(&points, order);
+    let mut found: Vec<(usize, usize, T)> = ranges
+        .par_iter()
+        .enumerate()
+        .flat_map_iter(|(j, &(left, right))| {
+            let first = order.partition_point(|&i| particles[i as usize][0] < left);
+            let inside = order[first..].iter().map(|&i| i as usize).take_while(move |&i| particles[i][0] <= right);
+            inside.filter_map(|i| check(i, j).map(|answer| (i, j, answer))).collect::<Vec<_>>()
+        })
+        .collect();
+    found.sort_unstable_by_key(|&(i, j, _)| (i, j));
+    found
+}
+
+/// Where two things are closest, seen from one of them, when the other starts at `apart` and goes straight on at `speed`.
+/// Not before the start, and not after `years`.
+pub fn closest_approach(apart: Vector, speed: Vector, years: f64) -> Vector {
+    let squared = dot(speed, speed);
+    let when = if squared > 0.0 { (-dot(apart, speed) / squared).clamp(0.0, years) } else { 0.0 };
+    along(apart, when, speed)
 }
 
 /// Takes each body in turn and moves it to the left until it is in the right place. That is quick when few have to move;

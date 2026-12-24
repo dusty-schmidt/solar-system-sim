@@ -1,0 +1,202 @@
+// The controls, and the wiring between the engine, the camera, the renderer and the detail window.
+// A page on another device only watches: it hides everything with the class "control", and the engine would refuse it anyway.
+import { APP_VERSION } from '../version.js';
+import { Camera } from './camera.js';
+import { DetailWindow } from './detail.js';
+import { Engine } from './engine.js';
+import { Renderer } from './renderer.js';
+import { BOXES, EARTH, PRESETS, SETTINGS, complete, sameConfig } from './settings.js';
+
+const $ = id => document.getElementById(id);
+const canvas = $('view'), renderer = new Renderer(canvas), camera = new Camera(canvas);
+const view = { camera, selected: null, follow: false, dust: true };
+let frame = null; // the newest picture
+const status = text => { $('status').textContent = text; };
+const tidy = v => +v.toPrecision(6); // for the boxes: 30, not 30.000000000000004
+const earths = m => +(m / EARTH).toPrecision(3);
+$('version').textContent = `v${APP_VERSION}`;
+
+// ---- what comes from the engine ----
+let disconnected = false;
+const engine = new Engine({
+  async hello({ control }) {
+    document.body.classList.toggle('watching', !control);
+    if (disconnected && !(await (await fetch('version.js')).text()).includes(`'${APP_VERSION}'`)) location.reload(); // it was updated
+    disconnected = false;
+    status(control ? '' : 'Watching. This run is controlled on the computer it runs on.');
+    if (control) bringOldPresets();
+    if (view.selected !== null) select(view.selected);
+  },
+  lost() { disconnected = true; status('No connection to the engine. Trying again...'); },
+  frame(next) {
+    const first = !frame, other = first || next.cfg.seed !== frame.cfg.seed || next.cfg.rOut !== frame.cfg.rOut || next.t < frame.t;
+    const presetsChanged = first || JSON.stringify(next.presets) !== JSON.stringify(frame.presets);
+    frame = next;
+    if (presetsChanged) listPresets();
+    if (other) { camera.fit(frame.cfg); showConfig(frame.cfg); if (!first) select(null); }
+    showRun(); render();
+  },
+  detail({ detail: d }) { if (d.id === view.selected) detail.show(d); },
+  export({ t, run }) {
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(run)], { type: 'application/json' }));
+    link.download = `solar-sim-${Math.round(t)}yr.json`; link.click(); URL.revokeObjectURL(link.href);
+  },
+  error({ message }) { status(message); },
+});
+// Earlier versions kept presets in the browser. Hand them to the engine, once.
+function bringOldPresets() {
+  const old = JSON.parse(localStorage.getItem('solar-sim-presets') ?? '{}');
+  for (const [name, cfg] of Object.entries(old)) engine.send({ type: 'savePreset', name, cfg });
+  localStorage.removeItem('solar-sim-presets');
+}
+
+// ---- showing the run ----
+// Slow speeds read better as the time one Earth year takes.
+const speedText = v => v >= 1 ? `${v.toFixed(v < 10 ? 1 : 0)} yr/s max` : v > 1 / 90 ? `1 yr in ${Math.round(1 / v)} s` : `1 yr in ${Math.round(1 / v / 60)} min`;
+function showRun() {
+  const f = frame, d = f.diag, isAuto = f.pace !== null, solids = earths(f.cfg.diskMass), usual = earths(SETTINGS.diskMass.default);
+  $('play').textContent = f.playing ? 'Pause' : 'Play';
+  $('auto').checked = isAuto; $('speed').disabled = isAuto;
+  if (document.activeElement !== $('speed')) $('speed').value = Math.log10(f.speed);
+  $('speedv').textContent = speedText(f.pace ?? f.speed);
+  $('caption').textContent = [isAuto && `cycle ${f.cycle}`, `year ${Math.floor(f.t).toLocaleString('en')}`, `${f.n} bodies`, f.particles && `${f.particles} light particles`,
+    `${+f.cfg.starMass.toPrecision(2)} x Sun`, `${solids} Earth masses of solids`, !f.playing ? 'paused' : isAuto && speedText(f.pace), `v${APP_VERSION}`].filter(Boolean).join('  \u00b7  ');
+  $('boost').hidden = solids <= 1.01 * usual;
+  $('boost').textContent = `BOOSTED RUN: ${solids} Earth masses of solids (default ${usual})`;
+  if (f.error) status(f.error);
+  const lines = [['t', `${f.t.toFixed(1)} yr`], ['bodies', f.n]];
+  if (f.particles || d.particlesHitBody || d.particlesHitStar) lines.push(['light', f.particles], [' mass', `${(d.particleMass / EARTH).toPrecision(3)} Earth`],
+    [' swept up', d.particlesHitBody], [' in star', d.particlesHitStar], [' new bodies', d.newBodies]);
+  lines.push(['mergers', d.mergers], ['bounces', d.hitRuns], ['into star', d.accreted], ['star', `${d.starMass.toFixed(6)} Sun`], ['disk', `${(d.diskMass / EARTH).toPrecision(4)} Earth`],
+    ['ice', `${(100 * d.iceMass / d.diskMass).toFixed(1)}%`], ['gas', `${(d.gasMass / EARTH).toPrecision(3)} Earth`], ['gas left', `${(d.gasLeft / EARTH).toPrecision(3)} Earth`],
+    ['giants', d.giants], ['largest', `${d.largestEarth.toPrecision(3)} Earth`], ['dE/E', d.dE.toExponential(1)], ['dL/L', d.dL.toExponential(1)], ['gravity', d.gravity]);
+  $('diag').textContent = lines.map(([k, v]) => `${k.padEnd(11)} ${v}`).join('\n');
+  $('log').textContent = f.events.slice().reverse().map(e => `year ${e.t.toFixed(0)}: ${e.text}`).join('\n') || 'Nothing big yet';
+  histogram(f.m);
+}
+function histogram(m) { // mass bins relative to the lightest body: each covers 2x, or 4x, 8x... when the masses spread wider
+  const c = $('hist'), g = c.getContext('2d'), bins = new Array(12).fill(0);
+  let lo = Infinity, hi = 0;
+  for (const v of m) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+  const wide = Math.floor(Math.log2(hi / lo) / 12) + 1, short = v => v < 1000 ? String(v) : v < 1e6 ? `${Math.floor(v / 1000)}k` : `${Math.floor(v / 1e6)}M`;
+  for (const v of m) bins[Math.min(11, Math.floor(Math.log2(v / lo) / wide + 1e-6))]++;
+  const top = Math.log(1 + Math.max(...bins));
+  g.clearRect(0, 0, c.width, c.height);
+  bins.forEach((n, k) => {
+    const h = n ? 60 * Math.log(1 + n) / top : 0;
+    g.fillStyle = '#9fd0ff'; g.fillRect(k * 19, 64 - h, 17, h);
+    g.fillStyle = '#aaa'; g.font = '9px monospace'; g.fillText(short(2 ** (k * wide)), k * 19, 76);
+  });
+}
+function render() {
+  if (!frame) return;
+  const i = view.selected === null ? -1 : frame.id.indexOf(view.selected);
+  if (view.follow && i >= 0) camera.lookAt(frame.pos[3 * i], frame.pos[3 * i + 1]);
+  renderer.draw(frame, view);
+}
+
+// ---- settings and presets for a new run ----
+const presetConfig = id => id.startsWith('my:') ? frame?.presets[id.slice(3)] : PRESETS[id]?.config;
+function listPresets() {
+  const group = (label, options) => { const g = document.createElement('optgroup'); g.label = label; g.append(...options); return g; };
+  const chosen = $('preset').value, own = Object.keys(frame?.presets ?? {}).sort((a, b) => a.localeCompare(b)).map(name => new Option(name, `my:${name}`));
+  $('preset').replaceChildren(...(own.length ? [group('Your presets', own)] : []),
+    group('Built in', Object.entries(PRESETS).map(([id, p]) => new Option(p.label, id))), new Option('Custom', 'custom'));
+  $('preset').value = chosen;
+  showPreset(readBoxes());
+}
+function showConfig(cfg) { // fills the boxes, and names the preset they belong to
+  const all = complete(cfg);
+  for (const [k, { scale = 1 }] of Object.entries(BOXES)) $(k).value = tidy(all[k] / scale);
+  showPreset(cfg);
+}
+function showPreset(cfg, id = [...Object.keys(frame?.presets ?? {}).map(name => `my:${name}`), ...Object.keys(PRESETS)].find(k => sameConfig(cfg, presetConfig(k))) ?? 'custom') {
+  const c = complete(cfg);
+  $('preset').value = id; $('deletePreset').hidden = !id.startsWith('my:');
+  $('summary').textContent = [`${c.n.toLocaleString('en')} bodies`, c.sizeRange === 1 ? 'all equal' : '', c.particles && `${c.particles.toLocaleString('en')} light particles`,
+    `${earths(c.diskMass)} Earth masses of solids`, `${tidy(c.starMass)} x Sun`, `seed ${c.seed}`].filter(Boolean).join(', ');
+}
+function readBoxes() { // kept within their limits; an empty box means its default
+  return Object.fromEntries(Object.entries(BOXES).map(([k, { scale = 1, whole, min, max }]) => {
+    const s = SETTINGS[k], v = $(k).value === '' ? s.default : Math.min(max ?? s.max, Math.max(min ?? s.min, $(k).value * scale));
+    return [k, whole ? Math.round(v) : v];
+  }));
+}
+$('preset').onchange = () => {
+  const cfg = presetConfig($('preset').value);
+  if (cfg) showConfig(cfg); else { $('settings').open = true; showPreset(readBoxes(), 'custom'); }
+};
+$('settings').oninput = e => { if (e.target !== $('presetName')) showPreset(readBoxes()); };
+$('saveForm').onsubmit = e => {
+  e.preventDefault();
+  const name = $('presetName').value.trim();
+  if (!name || (Object.hasOwn(frame.presets, name) && !confirm(`Replace your preset "${name}"?`))) return;
+  engine.send({ type: 'savePreset', name, cfg: readBoxes() }); $('presetName').value = ''; status(`Preset "${name}" saved`);
+};
+$('deletePreset').onclick = () => {
+  const name = $('preset').value.slice(3);
+  if (confirm(`Delete your preset "${name}"?`)) { engine.send({ type: 'deletePreset', name }); status(`Preset "${name}" deleted`); }
+};
+$('restart').onclick = () => {
+  if (confirm('Start a new run? It replaces the one that is running now.')) { status(''); engine.send({ type: 'new', cfg: readBoxes() }); }
+};
+
+// ---- controls of the run ----
+$('play').onclick = () => engine.send({ type: 'play', value: !frame.playing });
+$('speed').oninput = e => engine.send({ type: 'speed', value: 10 ** +e.target.value });
+$('speed').onchange = e => e.target.blur(); // so that it shows changes made elsewhere again
+$('auto').onchange = e => engine.send({ type: 'auto', value: e.target.checked });
+$('export').onclick = () => engine.send({ type: 'export' });
+$('import').onchange = async e => {
+  const file = e.target.files[0];
+  if (file) { status('Loading...'); engine.send({ type: 'load', run: await file.text() }); }
+  e.target.value = '';
+};
+
+// ---- looking around: these stay on this page ----
+function select(id) { view.selected = id; if (id === null) detail.hide(); engine.send({ type: 'select', id }); render(); }
+const detail = new DetailWindow($('detail'), { onClose: () => select(null), onSelect: select });
+$('follow').onchange = e => { view.follow = e.target.checked; render(); };
+$('dust').onchange = e => { view.dust = e.target.checked; render(); };
+// Full screen, with only the system and a caption. Esc leaves it. The computer is asked not to blank the screen meanwhile.
+let wakeLock = null;
+async function keepAwake() {
+  try { if (document.fullscreenElement && !document.hidden) wakeLock = await navigator.wakeLock.request('screen'); else await wakeLock?.release(); } catch { /* browsers may refuse */ }
+}
+$('screen').onclick = () => document.documentElement.requestFullscreen().catch(e => status(`Full screen failed: ${e.message}`));
+document.addEventListener('fullscreenchange', () => { document.body.classList.toggle('screen', !!document.fullscreenElement); if (frame) camera.fit(frame.cfg); render(); keepAwake(); });
+document.addEventListener('visibilitychange', keepAwake);
+window.addEventListener('resize', () => { if (frame && document.fullscreenElement) camera.fit(frame.cfg); render(); });
+window.addEventListener('keydown', e => { if (e.key === 'Escape') select(null); });
+
+// Wheel or two fingers zoom, dragging moves the view, and a click picks a body.
+const zoom = factor => { camera.zoom(factor); render(); };
+canvas.onwheel = e => { e.preventDefault(); zoom(Math.exp(-e.deltaY * 0.001)); };
+let drag = null, pinch = 0;
+const touches = new Map();
+const spread = () => { const [p, q] = [...touches.values()]; return Math.hypot(p.x - q.x, p.y - q.y); };
+canvas.onpointerdown = e => {
+  touches.set(e.pointerId, { x: e.clientX, y: e.clientY }); canvas.setPointerCapture(e.pointerId);
+  if (touches.size === 2) { pinch = spread(); drag = null; }
+  else drag = { x: e.clientX, y: e.clientY, moved: false };
+};
+canvas.onpointermove = e => {
+  if (!touches.has(e.pointerId)) return;
+  touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (touches.size === 2) { const d = spread(); if (pinch && d) zoom(d / pinch); pinch = d; return; }
+  if (!drag) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (!drag.moved && Math.hypot(dx, dy) < 4) return;
+  drag = { x: e.clientX, y: e.clientY, moved: true };
+  view.follow = $('follow').checked = false; camera.pan(dx, dy); render();
+};
+canvas.onpointercancel = e => { touches.delete(e.pointerId); drag = null; };
+canvas.onpointerup = e => {
+  touches.delete(e.pointerId);
+  const click = drag && !drag.moved; drag = null;
+  if (!click || !frame) return;
+  const box = canvas.getBoundingClientRect();
+  select(camera.pick(frame, e.clientX - box.left, e.clientY - box.top));
+};
+listPresets(); showConfig({});
