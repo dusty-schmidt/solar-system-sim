@@ -25,12 +25,12 @@ function diskColor(distance) {
 // Between 0 and 1, and always the same for the same body, so that it keeps its look.
 const chance = (id, which) => { const v = Math.sin(id * 12.9898 + which * 78.233) * 43758.5453; return v - Math.floor(v); };
 
-// `origin` is in snow lines, `gasShare` the part of the mass that is gas.
+// Red, green and blue, from 0 to 255. `origin` is in snow lines, `gasShare` the part of the mass that is gas.
 export function bodyColor(id, origin, gasShare) {
   const shift = (1 + SHIFT) ** (chance(id, 1) + chance(id, 2) - 1); // two chances added up: small differences are the most common
   const light = 1 - DIM * chance(id, 3);
   const solid = diskColor(origin * shift).map(v => v * light);
-  return `rgb(${blend(solid, GAS, gasShare).map(Math.round)})`;
+  return blend(solid, GAS, gasShare).map(Math.round);
 }
 
 // The same colours as a bar for the legend, with the snow line in the middle.

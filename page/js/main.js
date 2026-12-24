@@ -10,11 +10,13 @@ import { Renderer } from './renderer.js';
 import { BOXES, EARTH, PRESETS, SETTINGS, complete, sameConfig } from './settings.js';
 
 const $ = id => document.getElementById(id);
-const canvas = $('view'), renderer = new Renderer(canvas), camera = new Camera(canvas);
+const canvas = $('view'), camera = new Camera(canvas);
 const view = { camera, selected: null };
 let frame = null, arrived = null; // the picture on screen, and the newest one
 let motion = null; // only on other devices, which get fewer pictures
 const status = text => { $('status').textContent = text; };
+let renderer;
+try { renderer = new Renderer(canvas, $('names')); } catch (e) { status(e.message); throw e; }
 const tidy = v => +v.toPrecision(6); // for the boxes: 30, not 30.000000000000004
 const earths = m => +(m / EARTH).toPrecision(3);
 $('version').textContent = `v${APP_VERSION}`;
@@ -89,6 +91,7 @@ function showRun() {
   lines.push(['mergers', d.mergers], ['bounces', d.hitRuns], ['into star', d.accreted], ['star', `${d.starMass.toFixed(6)} Sun`], ['disk', `${(d.diskMass / EARTH).toPrecision(4)} Earth`],
     ['ice', `${(100 * d.iceMass / d.diskMass).toFixed(1)}%`], ['gas', `${(d.gasMass / EARTH).toPrecision(3)} Earth`], ['gas left', `${(d.gasLeft / EARTH).toPrecision(3)} Earth`],
     ['giants', d.giants], ['largest', `${d.largestEarth.toPrecision(3)} Earth`], ['dE/E', d.dE.toExponential(1)], ['dL/L', d.dL.toExponential(1)], ['gravity', d.gravity]);
+  if (motion) lines.push(['drawn', smoothness()]);
   $('diag').textContent = lines.map(([k, v]) => `${k.padEnd(11)} ${v}`).join('\n');
   $('log').textContent = f.events.slice().reverse().map(e => `year ${e.t.toFixed(0)}: ${e.text}`).join('\n') || 'Nothing big yet';
   histogram(f.m);
@@ -120,13 +123,20 @@ function render() {
     if (frame) renderer.draw(frame, view);
   });
 }
-const REDRAW = 25; // milliseconds; more often would only drain the battery of a phone
+const drawings = []; // when, in the last few seconds; shown under Diagnostics, to tell a slow phone from a slow connection
+function smoothness() {
+  while (drawings.length > 2 && drawings[0] < drawings.at(-1) - 5000) drawings.shift();
+  if (drawings.length < 2) return '-';
+  const waits = drawings.slice(1).map((v, i) => v - drawings[i]);
+  return `${Math.round(1000 * waits.length / (drawings.at(-1) - drawings[0]))} per second, longest wait ${Math.round(Math.max(...waits))} ms`;
+}
+const REDRAW = 15; // milliseconds; more often would only drain the battery of a phone
 let drawn = 0, shown = null;
 function showMotion() {
   const now = performance.now();
   if (!motion.pictures.length) return;
   if (now - drawn < REDRAW) return render();
-  drawn = now;
+  drawings.push(now); drawn = now;
   const next = motion.at(now);
   if (next.from !== shown) { shown = next.from; showPicture(next); } else frame = next;
   renderer.draw(frame, view);

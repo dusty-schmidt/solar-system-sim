@@ -17,7 +17,7 @@ const port = 20000 + Math.floor(Math.random() * 20000), folder = mkdtempSync(joi
 const HERE = `http://127.0.0.1:${port}/`, AWAY = `http://another-device.localhost:${port}/`; // the same engine under another name, as from a phone
 const startEngine = () => spawn(engineFile, [`--port=${port}`, `--data=${join(folder, 'data')}`, '--no-open', '--processor', '--threads=2'], { stdio: 'inherit' });
 let engine = startEngine();
-const browser = spawn(chrome, ['--headless=new', '--no-sandbox', `--remote-debugging-port=${port + 1}`, `--user-data-dir=${join(folder, 'browser')}`, '--window-size=1300,900', 'about:blank'], { stdio: 'ignore' });
+const browser = spawn(chrome, ['--headless=new', '--no-sandbox', '--enable-unsafe-swiftshader', `--remote-debugging-port=${port + 1}`, `--user-data-dir=${join(folder, 'browser')}`, '--window-size=1300,900', 'about:blank'], { stdio: 'ignore' });
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const failures = [], errors = [];
@@ -36,6 +36,7 @@ async function openTab(url, phone = false) {
     const m = JSON.parse(e.data), text = JSON.stringify(m.params ?? '');
     if (m.id) pending.get(m.id)(m);
     else if (/ERR_CONNECTION_REFUSED|favicon/.test(text)) return; // the engine is stopped on purpose below
+    else if (/GPU stall due to ReadPixels/.test(text)) return; // Chrome without a screen copies every drawing back from its imitated graphics chip
     else if (m.method === 'Runtime.exceptionThrown' || m.method === 'Log.entryAdded' || m.params?.type === 'error') errors.push(text.slice(0, 300));
   };
   let last = 0;

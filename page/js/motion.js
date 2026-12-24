@@ -1,26 +1,29 @@
 // Smooth motion on a device that gets only a few pictures per second. Between two pictures every body goes round the star by itself.
 // What is on screen runs a little behind, so that the next picture is there in time, also when the connection stutters.
-const BEHIND = 0.45; // seconds
+const BEHIND = [0.45, 2]; // seconds: usually, and at most, while pictures come irregularly
 const LOST = 3; // seconds; farther behind than this, jump ahead
 const TURN = 2 * Math.PI;
 
 export class Motion {
   pictures = []; // the newest last
   year = null; // what is on screen
+  behind = BEHIND[0];
   add(picture) {
     const last = this.pictures.at(-1);
     if (last && (picture.t < last.t || picture.cfg.seed !== last.cfg.seed)) { this.pictures = []; this.year = null; } // another run
     if (picture.t === last?.t) this.pictures.pop();
     this.pictures.push(picture);
     if (this.pictures.length > 20) this.pictures.shift();
-    this.arrived = performance.now();
+    const now = performance.now(), gap = (now - this.arrived) / 1000 || 0;
+    this.behind = Math.min(BEHIND[1], Math.max(BEHIND[0], 1.3 * gap, 0.99 * this.behind)); // after a long wait, be prepared for another
+    this.arrived = now;
   }
 
   // The picture for this moment. `from` is the one it was made of.
   at(now) {
     const newest = this.pictures.at(-1), first = this.pictures[0], speed = newest.actual; // years per second
     const seconds = this.year === null ? 0 : (now - this.before) / 1000;
-    const wanted = newest.t + speed * ((now - this.arrived) / 1000 - BEHIND);
+    const wanted = newest.t + speed * ((now - this.arrived) / 1000 - this.behind);
     this.before = now;
     if (!newest.playing) this.year = newest.t;
     else if (this.year === null || Math.abs(wanted - this.year) > LOST * speed) this.year = wanted;
