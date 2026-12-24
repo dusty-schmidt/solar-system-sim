@@ -1,0 +1,102 @@
+// End-to-end check of the page in headless Chrome or Chromium: node tools/browser-check.js
+// Plays a run, opens the detail window, saves, reloads and checks the phone layout. Exits 1 on any failure.
+// Set CHROME to the browser's path if it is not found. Needs Node 22+ and Python 3.
+import { spawn, spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const chrome = process.env.CHROME ?? ['chromium', 'google-chrome-stable', 'google-chrome', 'chromium-browser']
+  .find(b => spawnSync('which', [b]).status === 0);
+if (!chrome) { console.error('No Chrome or Chromium found. Set CHROME=/path/to/browser.'); process.exit(1); }
+
+const port = 20000 + Math.floor(Math.random() * 20000), profile = mkdtempSync(join(tmpdir(), 'solar-sim-check-'));
+const server = spawn('python3', [join(root, 'serve.py'), String(port)], { stdio: 'ignore' });
+const flags = ['--headless=new', `--remote-debugging-port=${port + 1}`, `--user-data-dir=${profile}`, '--window-size=1300,900'];
+if (process.env.CI) flags.push('--no-sandbox');
+const browser = spawn(chrome, [...flags, 'about:blank'], { stdio: 'ignore' });
+const failures = [], errors = [];
+const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failures.push(what); };
+
+// Runs in the page before its own code: remembers the worker's latest frame and detail message.
+const SPY = `const W = Worker; window.Worker = class extends W { constructor(...a) { super(...a);
+  this.addEventListener('message', e => { if (e.data.type === 'frame') window.F = e.data; if (e.data.type === 'detail') window.D = e.data.detail; }); } };`;
+// Screen position of the heaviest body that is not hidden behind the detail window.
+const HEAVIEST = `(() => { const v = document.getElementById('view'), s = Math.min(v.clientWidth, v.clientHeight) / (2.1 * F.cfg.rOut);
+  const all = [...F.m.keys()].map(i => ({ id: F.id[i], m: F.m[i], x: v.clientWidth / 2 + F.pos[3 * i] * s, y: v.clientHeight / 2 - F.pos[3 * i + 1] * s }));
+  return JSON.stringify(all.filter(o => o.x > 420 && o.x < v.clientWidth - 5 && o.y > 5 && o.y < v.clientHeight - 5).sort((a, b) => b.m - a.m)[0]); })()`;
+// Taps the body with the given id (pointer events, as a phone sends them).
+const tap = id => `(() => { const v = document.getElementById('view'), s = Math.min(v.clientWidth, v.clientHeight) / (2.1 * F.cfg.rOut), i = F.id.indexOf(${id});
+  const o = { clientX: v.clientWidth / 2 + F.pos[3 * i] * s, clientY: v.clientHeight / 2 - F.pos[3 * i + 1] * s, pointerId: 1, bubbles: true };
+  v.setPointerCapture = () => {}; v.dispatchEvent(new PointerEvent('pointerdown', o)); v.dispatchEvent(new PointerEvent('pointerup', o)); })()`;
+
+try {
+  let target;
+  for (let i = 0; i < 60 && !target; i++) {
+    await wait(250);
+    try { target = (await (await fetch(`http://127.0.0.1:${port + 1}/json`)).json()).find(t => t.type === 'page'); } catch { /* not up yet */ }
+  }
+  if (!target) throw new Error('The browser did not start');
+  const ws = new WebSocket(target.webSocketDebuggerUrl), pending = new Map();
+  await new Promise(r => { ws.onopen = r; });
+  let seq = 0;
+  ws.onmessage = e => {
+    const m = JSON.parse(e.data);
+    if (m.id) pending.get(m.id)(m);
+    else if (m.method === 'Runtime.exceptionThrown' || m.method === 'Log.entryAdded' || m.params?.type === 'error') errors.push(JSON.stringify(m.params).slice(0, 300));
+  };
+  const cmd = (method, params = {}) => new Promise(r => { pending.set(++seq, r); ws.send(JSON.stringify({ id: seq, method, params })); });
+  const js = async expression => {
+    const { result } = await cmd('Runtime.evaluate', { expression, awaitPromise: true });
+    if (result.exceptionDetails) errors.push(`${expression.slice(0, 60)}: ${result.exceptionDetails.text}`);
+    return result.result.value;
+  };
+  const text = sel => js(`document.querySelector(${JSON.stringify(sel)})?.innerText ?? ''`);
+  const press = id => js(`document.getElementById('${id}').click()`);
+  for (const domain of ['Runtime', 'Log', 'Page']) await cmd(`${domain}.enable`);
+  await cmd('Page.addScriptToEvaluateOnNewDocument', { source: SPY });
+
+  await cmd('Page.navigate', { url: `http://127.0.0.1:${port}/` });
+  await wait(1500);
+  check((await text('#status')) === 'New run', 'a new run starts');
+  await js(`window.confirm = () => true; const q = document.getElementById('speed'); q.value = 3; q.oninput({ target: q });
+    document.getElementById('diskMass').value = 400; document.getElementById('diskMass').oninput(); document.getElementById('n').value = 300`);
+  await press('restart'); await press('play');
+  await wait(9000);
+  await press('play'); await wait(300);
+  const t = await js('F.t');
+  check(t > 50 && (await js('F.cfg.diskMass * 332946')) > 399, `a 400 Earth-mass run plays (reached year ${Math.round(t)})`);
+  check((await js('F.m.length')) < 300, 'bodies merge');
+
+  const big = JSON.parse(await js(HEAVIEST));
+  for (const type of ['mousePressed', 'mouseReleased']) await cmd('Input.dispatchMouseEvent', { type, x: big.x, y: big.y, button: 'left', clickCount: 1 });
+  await wait(400);
+  check((await text('#detail b')).startsWith(`#${big.id} `), 'clicking a body opens its details');
+  const shares = await js('D.materials.reduce((a, m) => a + m.share, 0)');
+  check(Math.abs(shares - 1) < 1e-9 && (await js('D.mergers')) > 0, 'materials add up and mergers are listed');
+  check((await js("document.querySelectorAll('#detail svg path').length")) === 1, 'the growth chart is drawn');
+  await js("document.querySelector('[data-s=impacts] [data-body]').click()"); await wait(300);
+  check((await text('[data-s=summary]')).startsWith(`Merged into #${big.id}`), 'a merged body links back to the survivor');
+  await cmd('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape' }); await wait(100);
+  check(await js("document.getElementById('detail').hidden"), 'Escape closes the details');
+
+  await press('save'); await wait(600);
+  const mergers = await js('F.diag.mergers');
+  await cmd('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  await cmd('Page.reload'); await wait(1500);
+  check((await text('#status')).startsWith('Loaded run at') && (await js('F.diag.mergers')) === mergers, 'the saved run comes back after a reload');
+  await js(tap(big.id)); await wait(400);
+  check((await text('#detail b')).startsWith(`#${big.id} `) && (await js('D.mergers')) > 0, 'history survives the reload');
+  check(await js("document.getElementById('detail').scrollWidth <= innerWidth"), 'the details fit a phone screen');
+  check(errors.length === 0, `no page errors${errors.length ? `: ${errors.join(' | ')}` : ''}`);
+} catch (e) {
+  check(false, e.message);
+} finally {
+  browser.kill(); server.kill();
+  await wait(300);
+  rmSync(profile, { recursive: true, force: true });
+}
+process.exit(failures.length ? 1 : 0);
