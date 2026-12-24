@@ -1,0 +1,115 @@
+# Runs on GitHub's computers for every change: tests the engine on Linux, Windows and Mac, and packs it for download.
+# When a change on `main` comes with a new version (page/version.js), the downloads are published under that number.
+name: build
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # An older Linux, because a program built on it also runs on newer ones, but not the other way round.
+          - system: linux
+            runner: ubuntu-22.04
+            targets: x86_64-unknown-linux-gnu
+            chrome: google-chrome
+          - system: windows
+            runner: windows-latest
+            targets: x86_64-pc-windows-msvc
+            chrome: C:\Program Files\Google\Chrome\Application\chrome.exe
+          # One program with two versions inside: for Macs with an Apple chip and with an Intel one.
+          - system: mac
+            runner: macos-latest
+            targets: aarch64-apple-darwin x86_64-apple-darwin
+            chrome: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    env:
+      # Downloads have to run on other people's computers. So, unlike engine/.cargo/config.toml, use only what every
+      # processor since about 2011 can do. On Windows, also pack Microsoft's C library, which not everyone has.
+      CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS: -C target-cpu=x86-64-v2
+      CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-cpu=x86-64-v2 -C target-feature=+crt-static
+      CARGO_TARGET_X86_64_APPLE_DARWIN_RUSTFLAGS: -C target-cpu=x86-64-v2
+      CARGO_TARGET_AARCH64_APPLE_DARWIN_RUSTFLAGS: -C target-cpu=apple-m1
+      CARGO_PROFILE_RELEASE_STRIP: true # a smaller download
+      MACOSX_DEPLOYMENT_TARGET: '11.0'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - name: Install a graphics card imitated by software
+        if: matrix.system == 'linux'
+        run: sudo apt-get update && sudo apt-get install -y mesa-vulkan-drivers
+      - name: Test the engine
+        working-directory: engine
+        run: |
+          rm .cargo/config.toml
+          # Fail, not skip, when no graphics card is found. Only the Windows computers at GitHub have none.
+          [ ${{ matrix.system }} = windows ] || export NEED_CARD=1
+          rustup target add ${{ matrix.targets }}
+          for target in ${{ matrix.targets }}; do cargo test --release --target $target; done
+      - name: Pack the download
+        working-directory: engine
+        run: |
+          mkdir ../download
+          for target in ${{ matrix.targets }}; do cargo build --release --target $target; done
+          case ${{ matrix.system }} in
+            linux) cp target/*/release/solar-engine ../download/solar-system-sim ;;
+            windows) cp target/*/release/solar-engine.exe ../download/solar-system-sim.exe ;;
+            mac) lipo -create target/*/release/solar-engine -output ../download/solar-system-sim ;;
+          esac
+          cp ../LICENSE ../download/LICENSE.txt
+          # The program contains libraries by others, whose licences ask to be passed on.
+          cargo vendor --locked ../libraries > /dev/null
+          (cd ../libraries && find . -maxdepth 2 -type f -iname 'licen[cs]e*' -exec tail -n +1 {} +) > ../download/LICENSES-OF-LIBRARIES.txt
+          cd ../download
+          case ${{ matrix.system }} in
+            linux) tar -czf ../solar-system-sim-linux.tar.gz * ;;
+            windows) 7z a ../solar-system-sim-windows.zip * ;;
+            mac) zip ../solar-system-sim-mac.zip * ;;
+          esac
+      - name: Start it like someone who double-clicks it
+        run: |
+          download/solar-system-sim &
+          for i in $(seq 60); do curl -fs http://127.0.0.1:8765/version.js && break; sleep 1; done
+          download/solar-system-sim | grep 'already running'
+          kill $!
+      - name: Try the page in a browser
+        run: node tools/browser-check.mjs
+        env:
+          ENGINE: ${{ github.workspace }}/download/solar-system-sim${{ matrix.system == 'windows' && '.exe' || '' }}
+          CHROME: ${{ matrix.chrome }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.system }}
+          path: solar-system-sim-*
+
+  publish:
+    needs: build
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: downloads
+          merge-multiple: true
+      - name: Publish, unless this version is already out
+        run: |
+          version=v$(sed -n "s/^export const APP_VERSION = '\(.*\)';$/\1/p" page/version.js)
+          if gh release view "$version" > /dev/null 2>&1; then echo "$version is already out"; exit 0; fi
+          gh release create "$version" downloads/* --target "$GITHUB_SHA" --title "$version" --generate-notes \
+            --notes "Download the file for your system below. How to start it: https://github.com/$GITHUB_REPOSITORY#run-it"
