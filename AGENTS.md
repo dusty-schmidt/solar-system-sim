@@ -3,6 +3,8 @@
 Planet formation simulator: plain JavaScript modules, no build, no dependencies. Public repo; branch `main`.
 
 - Read ARCHITECTURE.md before changing code, PHYSICS.md before changing physics. ROADMAP.md is in priority order.
+- The page shows a version (js/version.js). The pre-commit hook raises it on every commit: never bump it by hand, and in a
+  fresh clone run `git config core.hooksPath .githooks` first. After pushing, tell the owner the number they should see.
 - Before every commit: `npm test`, `node tools/reference.js`, and for anything the page loads `node tools/browser-check.js`. A DIFF means the physics changed. Use
   `--write` only when that is intended, and say so in the commit.
 - Energy error cannot show missed collisions. Judge accuracy changes on merger counts over several seeds too, and on full

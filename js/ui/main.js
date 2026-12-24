@@ -1,9 +1,11 @@
 import { Canvas2DRenderer } from './renderer.js';
 import { Camera } from './camera.js';
+import { APP_VERSION } from '../version.js';
 import { SCHEMA, PRESETS, EARTH, isBoosted, makeConfig } from '../core/params.js';
 import { DetailWindow } from './detail.js';
 import { saveCheckpoint, loadCheckpoint } from './store.js';
 const $ = id => document.getElementById(id);
+$('version').textContent = `v${APP_VERSION}`;
 const worker = new Worker(new URL('../worker.js', import.meta.url), { type: 'module' });
 const renderer = new Canvas2DRenderer($('view'));
 const camera = new Camera($('view'));

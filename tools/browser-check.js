@@ -2,6 +2,7 @@
 // Plays a run, opens the detail window, saves, reloads and checks the phone layout. Exits 1 on any failure.
 // Set CHROME to the browser's path if it is not found. Needs Node 22+ and Python 3.
 import { spawn, spawnSync } from 'node:child_process';
+import { APP_VERSION } from '../js/version.js';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -62,6 +63,7 @@ try {
   await cmd('Page.navigate', { url: `http://127.0.0.1:${port}/` });
   await wait(1500);
   check((await text('#status')) === 'New run', 'a new run starts');
+  check((await text('#version')) === `v${APP_VERSION}`, `the page shows version ${APP_VERSION}`);
   await js(`window.confirm = () => true; const q = document.getElementById('speed'); q.value = 3; q.oninput({ target: q });
     document.getElementById('diskMass').value = 400; document.getElementById('diskMass').oninput(); document.getElementById('n').value = 400`);
   await press('restart'); await press('play');

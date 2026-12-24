@@ -17,7 +17,8 @@ You need [Python 3](https://www.python.org/) and a current browser.
 Then open http://127.0.0.1:8765/ and press **Play**. On Windows, use `python` if `python3` is not found. Ctrl+C stops it.
 Opening `index.html` directly does not work, because browsers block its modules without a server.
 
-To update, run `git pull` and reload the page; the server can keep running. If you see an error right after an update, your
+To update, run `git pull` and reload the page; the server can keep running. The version in the top corner of the side panel
+tells you which one you are seeing. If you see an error right after an update, your
 browser may still hold old files: clear its cached files (not site data, which holds your saved run) and reload.
 
 ## Things to try
