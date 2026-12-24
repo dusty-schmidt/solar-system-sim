@@ -1,0 +1,14 @@
+[package]
+name = "solar-engine"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+bytemuck = "1.25"
+pollster = "1.0"
+rayon = "1.12"
+wgpu = { version = "31.0", default-features = false, features = ["std", "vulkan", "wgsl"] }
+
+[profile.release]
+debug = 1
