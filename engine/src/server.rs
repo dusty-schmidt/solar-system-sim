@@ -12,11 +12,16 @@ use std::net::{TcpListener, TcpStream};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::mpsc::{Sender, channel};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tungstenite::protocol::{Role, WebSocketConfig};
 use tungstenite::{Error, WebSocket, handshake::derive_accept_key};
 
 const LONGEST_REQUEST: u64 = 16 * 1024;
+/// Other devices get at most 5 pictures a second and move the bodies in between by themselves (page/js/motion.js). They may
+/// be on mobile internet, which can be slow and cost money.
+const PAUSE_FOR_OTHERS: Duration = Duration::from_millis(200);
+/// Pictures on their way to a viewer. With more, a slow connection would fill up with old ones, and the viewer fall behind.
+const ON_THEIR_WAY: usize = 2;
 const LARGEST_RUN: usize = 256 * 1024 * 1024; // a saved run sent by the page, in bytes
 
 #[derive(Clone)]
@@ -80,28 +85,35 @@ impl Server {
         let (answer, answers) = channel::<String>();
         let ended = |e: Error| std::io::Error::other(e);
         socket.send(json!({ "type": "hello", "control": control }).to_string().into()).map_err(ended)?;
-        let (mut seen, mut seen_bodies) = (0, 0);
+        let pause = if control { Duration::ZERO } else { PAUSE_FOR_OTHERS };
+        let (mut seen, mut seen_bodies, mut on_their_way, mut last) = (0, 0, 0, None::<Instant>);
         loop {
             // Wait for a new picture, but not for long: the viewer may have something to say.
+            let ready = on_their_way < ON_THEIR_WAY && last.is_none_or(|sent| sent.elapsed() >= pause);
+            let patience = Duration::from_millis(if ready { 50 } else { 5 });
             let newest = self.screen.picture.lock().unwrap();
-            let wait = self.screen.bell.wait_timeout_while(newest, Duration::from_millis(50), |p| p.number == seen).unwrap();
+            let wait = self.screen.bell.wait_timeout_while(newest, patience, |p| !ready || p.number == seen).unwrap();
             let picture = wait.0.clone();
             drop(wait);
-            if picture.bodies_number != seen_bodies {
-                socket.send(picture.bodies.to_vec().into()).map_err(ended)?;
-                seen_bodies = picture.bodies_number;
-            }
-            if picture.number != seen {
+            if ready && picture.number != seen {
+                if picture.bodies_number != seen_bodies {
+                    socket.send(picture.bodies.to_vec().into()).map_err(ended)?;
+                    seen_bodies = picture.bodies_number;
+                }
                 socket.send(picture.frame.clone().into()).map_err(ended)?;
                 seen = picture.number;
+                on_their_way += 1;
+                last = Some(Instant::now());
             }
             for text in answers.try_iter() {
                 socket.send(text.into()).map_err(ended)?;
             }
-            // Listen until the viewer is silent or there is a newer picture. Someone who keeps moving a slider is never silent.
-            while self.screen.picture.lock().unwrap().number == seen {
+            // Listen until the viewer is silent, but not for long: someone who keeps moving a slider is never silent.
+            let since = Instant::now();
+            while since.elapsed() < Duration::from_millis(20) {
                 match socket.read() {
                     Ok(tungstenite::Message::Text(text)) => match serde_json::from_str::<Request>(&text) {
+                        Ok(Request::Arrived) => on_their_way = on_their_way.saturating_sub(1),
                         Ok(request) if control || matches!(request, Request::Select { .. }) => {
                             let _ = self.show.send(Message { viewer, request, answer: answer.clone() });
                         }

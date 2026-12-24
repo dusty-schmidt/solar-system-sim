@@ -103,6 +103,9 @@ try {
   const phone = await openTab(AWAY, true);
   check(await phone.until("document.body.classList.contains('watching') && F.cfg.n === 300 && F.t > 20"), 'another device shows the same run');
   check(await phone.js("[...document.querySelectorAll('.control button, .control input')].every(e => e.offsetParent === null)"), 'it has no controls');
+  await phone.js('window.pictures = 0'); await wait(2000);
+  const few = (await phone.js('window.pictures')) / 2;
+  check(few >= 2 && few <= 6, `it gets about 5 pictures per second, to spare mobile internet (${few})`);
   await phone.press('play'); await wait(500);
   check(await phone.js('F.playing'), 'the engine refuses its requests');
   await main.press('play');
@@ -111,7 +114,7 @@ try {
   // The details of a body.
   await main.js("document.getElementById('settings').open = false");
   const heaviest = `(() => { const v = document.getElementById('view'), s = Math.min(v.clientWidth, v.clientHeight) / (2.6 * F.cfg.rOut);
-    const all = [...window.E.bodies.m.keys()].map(i => ({ id: E.bodies.id[i], m: E.bodies.m[i], x: v.clientWidth / 2 + E.pos[3 * i] * s, y: v.clientHeight / 2 - E.pos[3 * i + 1] * s }));
+    const all = [...window.E.bodies.m.keys()].map(i => ({ id: E.bodies.id[i], m: E.bodies.m[i], x: v.clientWidth / 2 + E.pos[2 * i] * s, y: v.clientHeight / 2 - E.pos[2 * i + 1] * s }));
     return JSON.stringify(all.sort((a, b) => b.m - a.m)[0]); })()`;
   // Ask the engine directly for a picture, to know where the bodies are.
   const peek = `new Promise(done => { import('/js/engine.js').then(({ Engine }) => { const none = () => {};

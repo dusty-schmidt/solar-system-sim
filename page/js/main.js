@@ -5,6 +5,7 @@ import { Camera } from './camera.js';
 import { legendColors } from './colors.js';
 import { DetailWindow } from './detail.js';
 import { Engine } from './engine.js';
+import { Motion } from './motion.js';
 import { Renderer } from './renderer.js';
 import { BOXES, EARTH, PRESETS, SETTINGS, complete, sameConfig } from './settings.js';
 
@@ -12,6 +13,7 @@ const $ = id => document.getElementById(id);
 const canvas = $('view'), renderer = new Renderer(canvas), camera = new Camera(canvas);
 const view = { camera, selected: null };
 let frame = null, arrived = null; // the picture on screen, and the newest one
+let motion = null; // only on other devices, which get fewer pictures
 const status = text => { $('status').textContent = text; };
 const tidy = v => +v.toPrecision(6); // for the boxes: 30, not 30.000000000000004
 const earths = m => +(m / EARTH).toPrecision(3);
@@ -23,6 +25,7 @@ let disconnected = false;
 const engine = new Engine({
   async hello({ control }) {
     document.body.classList.toggle('watching', !control);
+    motion = control ? null : new Motion();
     if (disconnected && !(await (await fetch('version.js')).text()).includes(`'${APP_VERSION}'`)) location.reload(); // it was updated
     disconnected = false;
     status(control ? '' : 'Watching. This run is controlled on the computer it runs on.');
@@ -30,7 +33,7 @@ const engine = new Engine({
     if (view.selected !== null) select(view.selected);
   },
   lost() { disconnected = true; status('No connection to the engine. Trying again...'); },
-  frame(next) { arrived = next; render(); },
+  frame(next) { arrived = next; motion?.add(next); render(); },
   detail({ detail: d }) { if (d.id === view.selected) detail.show(d); },
   export({ t, run }) {
     const link = document.createElement('a');
@@ -112,9 +115,22 @@ function render() {
   planned = true;
   requestAnimationFrame(() => {
     planned = false;
+    if (motion) return showMotion();
     if (arrived !== frame) showPicture(arrived);
     if (frame) renderer.draw(frame, view);
   });
+}
+const REDRAW = 25; // milliseconds; more often would only drain the battery of a phone
+let drawn = 0, shown = null;
+function showMotion() {
+  const now = performance.now();
+  if (!motion.pictures.length) return;
+  if (now - drawn < REDRAW) return render();
+  drawn = now;
+  const next = motion.at(now);
+  if (next.from !== shown) { shown = next.from; showPicture(next); } else frame = next;
+  renderer.draw(frame, view);
+  if (frame.playing) render();
 }
 function showPicture(next) {
   const before = frame, first = !before, other = first || next.cfg.seed !== before.cfg.seed || next.cfg.rOut !== before.cfg.rOut || next.t < before.t;

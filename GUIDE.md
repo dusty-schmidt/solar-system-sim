@@ -62,7 +62,7 @@ If you know some Python, three things will look new:
 On the processor a run is the same to the last digit every time, with any number of threads. On the card it is not.
 
 ## The page
-The engine sends a picture 20 times a second to every browser that is connected. A picture is a short JSON text followed by lists of numbers.
+The engine sends a picture 20 times a second to a browser on the same computer, and 5 times to other devices, which may be on a slow connection. A picture is a short JSON text followed by lists of numbers.
 
 | File in `page/js/` | What it does |
 |---|---|
@@ -71,9 +71,11 @@ The engine sends a picture 20 times a second to every browser that is connected.
 | `settings.js` | the settings with a box on the page, and the built-in presets |
 | `camera.js`, `renderer.js` | from AU to pixels and back; the drawing |
 | `colors.js` | the colour of a body |
+| `motion.js` | smooth motion between pictures, on other devices |
 | `detail.js` | the window about one body |
 
 For a 3D view, replace `camera.js` and `renderer.js`; nothing else knows how a body gets drawn, apart from its colour.
+The engine leaves out the height of the bodies above the disk, because the page does not show it; put it back in `make_picture` (`show.rs`).
 
 Everyone can watch, but only a browser on the computer itself can change anything. The engine checks this (`server.rs`); hiding the buttons is only for show.
 

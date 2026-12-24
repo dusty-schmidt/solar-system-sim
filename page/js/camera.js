@@ -16,7 +16,7 @@ export class Camera {
   pick(frame, px, py) {
     let best = PICK_RADIUS ** 2, id = null;
     for (let i = 0; i < frame.id.length; i++) {
-      const d = (this.x(frame.pos[3 * i]) - px) ** 2 + (this.y(frame.pos[3 * i + 1]) - py) ** 2;
+      const d = (this.x(frame.pos[2 * i]) - px) ** 2 + (this.y(frame.pos[2 * i + 1]) - py) ** 2;
       if (d < best) { best = d; id = frame.id[i]; }
     }
     return id;

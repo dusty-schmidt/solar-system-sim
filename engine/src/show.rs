@@ -50,7 +50,8 @@ pub enum Request {
     Export,
     Select {
         id: Option<u32>,
-    }, // the only one that a watcher may send
+    }, // a watcher may send this one,
+    Arrived, // and this one after every picture. The server takes care of it.
     #[serde(skip)]
     Stop,
 }
@@ -262,7 +263,7 @@ impl Show {
                 }
                 Ok(())
             }
-            Request::Stop => Ok(()),
+            Request::Arrived | Request::Stop => Ok(()),
         };
         if let Err(text) = result {
             let _ = message.answer.send(json!({ "type": "error", "message": text }).to_string());
@@ -420,7 +421,7 @@ impl Show {
         self.pictures += 1;
         let picture = Picture {
             number: self.pictures,
-            frame: pack(&header, bytes(bodies.chain(particles).flatten())),
+            frame: pack(&header, bytes(bodies.chain(particles).flat_map(|[x, y, _]| [x, y]))), // seen from above
             bodies: self.bodies.clone(),
             bodies_number: self.bodies_number,
         };
