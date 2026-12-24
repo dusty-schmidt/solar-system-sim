@@ -1,8 +1,9 @@
-// usage: node tools/headless.js [--years=3000] [--preset=heavy-disk] [--anyParam=value ...]
+// usage: node tools/headless.js [--years=3000] [--preset=heavy-disk] [--threads=8] [--anyParam=value ...]
+// --threads: processor cores used for gravity (default 1). It changes the speed, not the results.
 import { Sim } from '../js/core/sim.js';
 import { parseArgs } from './args.js';
-const { years = 3000, preset, cfg } = parseArgs(process.argv.slice(2));
-const s = new Sim(cfg), t0 = performance.now();
+const { years = 3000, preset, cfg, threads } = parseArgs(process.argv.slice(2), ['threads']);
+const s = new Sim(cfg, undefined, { threads: Number(threads ?? 1) }), t0 = performance.now();
 if (preset) console.log(`preset: ${preset.label}`);
 let next = 0;
 const report = () => console.log(JSON.stringify({ ...s.diagnostics(), wall_s: +((performance.now() - t0) / 1000).toFixed(1) }));

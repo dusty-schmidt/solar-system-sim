@@ -1,6 +1,6 @@
 // --key=value arguments, checked against the parameter schema. diskEarths is diskMass in Earth masses.
-// As in the browser, disk mass also sets the gas, and star mass the snow line and step, unless those are given too.
-import { SCHEMA, PRESETS, EARTH, forDisk, forStar, makeConfig } from '../js/core/params.js';
+// Disk mass also sets the gas, and star mass the snow line and step, unless those are given too (params.js).
+import { SCHEMA, PRESETS, EARTH, makeConfig } from '../js/core/params.js';
 export function parseArgs(argv, extra = []) {
   const out = { cfg: {} };
   for (const a of argv) {
@@ -11,6 +11,6 @@ export function parseArgs(argv, extra = []) {
     else if (k === 'diskEarths') out.cfg.diskMass = Number(v) * EARTH;
     else { const type = SCHEMA.find(p => p.key === k)?.type; out.cfg[k] = type === 'number' ? Number(v) : type === 'boolean' ? v === 'true' : v; }
   }
-  out.cfg = makeConfig({ ...out.preset?.config, ...(out.cfg.diskMass && forDisk(out.cfg.diskMass)), ...(out.cfg.starMass && forStar(out.cfg.starMass)), ...out.cfg });
+  out.cfg = makeConfig({ ...out.preset?.config, ...out.cfg });
   return out;
 }

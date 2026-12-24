@@ -23,8 +23,8 @@ The star moves consistently (barycentric velocities, heliocentric positions).
 - Solids: 30 Earth masses by default, close to the minimum-mass solar nebula out to 12 AU (about 29, from 7.1 and 30 g/cm^2
   at 1 AU, falling as r^-1.5; Hayashi 1981). The disk here falls as r^-1. The Heavy disk preset has 240.
 - Gas: 100 times the solids, spread as r^-1 out to 30 AU (gasExtent), decaying as exp(-t/3000 yr).
-- Star mass (0.1-3 Suns) also moves the snow line as mass^2 and shortens the step for heavier stars, in the browser and the
-  tools. Above about 2.1 Suns the whole disk is inside the snow line: no ice.
+- Star mass also moves the snow line as mass^2 and shortens the step for heavier stars, and disk mass sets the gas, unless
+  iceLine, dt or gasDiskMass is given (params.js). Above about 2.1 Suns the whole disk is inside the snow line: no ice.
 - Gas accretion starts at a core of 10 Earth masses (critCore), with an envelope e-folding time of 500 yr there, scaling as
   mass^-3 (heavily compressed). It stops at the lower of 318 Earth masses (crude gap limit) and the gas isolation mass: the gas
   within 2 sqrt(3) Hill radii of the orbit. That is about 20 Earth masses at 1 AU and 250 at 5.2 AU for 0.01 Msun of

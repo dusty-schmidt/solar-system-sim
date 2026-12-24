@@ -1,5 +1,4 @@
 // Detects touching pairs and applies the configured collision model (../collisions.js).
-import { collisionModels } from '../collisions.js';
 import { EARTH } from '../params.js';
 import { Scratch, SortedOrder } from '../sweep.js';
 import { TRACKED } from '../materials.js';
@@ -50,7 +49,7 @@ function hitAndRun(s, i, j, o) {
 }
 
 export function collide(s, hits) {
-  const model = collisionModels[s.cfg.collisionModel];
+  const model = s.collisionModels[s.cfg.collisionModel];
   if (!model) throw new Error(`Unknown collision model: ${s.cfg.collisionModel}`);
   s.account('collisions', () => {
     const dead = new Set();

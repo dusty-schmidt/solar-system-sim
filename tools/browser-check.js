@@ -63,13 +63,15 @@ try {
   await wait(1500);
   check((await text('#status')) === 'New run', 'a new run starts');
   await js(`window.confirm = () => true; const q = document.getElementById('speed'); q.value = 3; q.oninput({ target: q });
-    document.getElementById('diskMass').value = 400; document.getElementById('diskMass').oninput(); document.getElementById('n').value = 300`);
+    document.getElementById('diskMass').value = 400; document.getElementById('diskMass').oninput(); document.getElementById('n').value = 400`);
   await press('restart'); await press('play');
   await wait(9000);
   await press('play'); await wait(300);
   const t = await js('F.t');
   check(t > 50 && (await js('F.cfg.diskMass * 332946')) > 399, `a 400 Earth-mass run plays (reached year ${Math.round(t)})`);
-  check((await js('F.m.length')) < 300, 'bodies merge');
+  check((await js('F.m.length')) < 400, 'bodies merge');
+  const want = await js('Math.min(8, Math.max(1, navigator.hardwareConcurrency - 2))');
+  check((await js('crossOriginIsolated')) && (await js('F.diag.threads')) === want, `gravity runs on ${want} thread${want > 1 ? 's' : ''}`);
 
   const big = JSON.parse(await js(HEAVIEST));
   for (const type of ['mousePressed', 'mouseReleased']) await cmd('Input.dispatchMouseEvent', { type, x: big.x, y: big.y, button: 'left', clickCount: 1 });

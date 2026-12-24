@@ -7,3 +7,17 @@ lower is better. Add a row for every change that is meant to affect speed.
 |---|---|---|---|---|
 | Baseline (v0.9.0) | 0.692 | 7.534 | 0.842 | 0.255 |
 | Pair searches keep their sorted order and reuse memory (results bit-identical) | 0.539 | 6.640 | 0.613 | 0.171 |
+| Gravity on 8 threads (`--threads=8`; results bit-identical) | 0.329 | 3.098 | 0.413 | 0.149 |
+
+In the browser (headless Chromium, 500 bodies, speed slider at maximum): 9.6 simulated years per second before these changes,
+32.5 after. Besides the two changes above, the worker no longer rests 10 ms between slices when it is behind.
+
+Gravity alone, microseconds per call, by thread count (the machine has 8 fast and 16 slow cores):
+
+| Bodies | 1 | 3 | 4 | 6 | 8 | 12 | 16 |
+|---|---|---|---|---|---|---|---|
+| 300 | 186 | 101 | 84 | 64 | 54 | 45 | 46 |
+| 500 | 514 | 266 | 209 | 162 | 134 | 96 | 86 |
+| 2000 | 8166 | 4288 | 3298 | 2473 | 2239 | 1603 | 1415 |
+
+Letting idle helper threads spin instead of sleep gained up to 20% at 500 bodies and kept their cores fully busy; not used.

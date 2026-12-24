@@ -1,14 +1,14 @@
 import { Canvas2DRenderer } from './renderer.js';
-import { SCHEMA, PRESETS, EARTH, forDisk, forStar, isBoosted, makeConfig } from '../core/params.js';
+import { Camera } from './camera.js';
+import { SCHEMA, PRESETS, EARTH, isBoosted, makeConfig } from '../core/params.js';
 import { DetailWindow } from './detail.js';
 import { saveCheckpoint, loadCheckpoint } from './store.js';
 const $ = id => document.getElementById(id);
 const worker = new Worker(new URL('../worker.js', import.meta.url), { type: 'module' });
 const renderer = new Canvas2DRenderer($('view'));
-const view = { cx: 0, cy: 0, scale: 150, selected: null, follow: false, dust: true };
-const fit = cfg => { view.cx = view.cy = 0; view.scale = Math.min($('view').clientWidth, $('view').clientHeight) / (2.1 * cfg.rOut); };
-fit(makeConfig());
-const MIN_ZOOM = 1; // pixels per AU; far enough out to see scattered planets
+const camera = new Camera($('view'));
+const view = { camera, selected: null, follow: false, dust: true };
+camera.fit(makeConfig());
 let frame = null, playing = false, ready = false;
 
 const param = k => SCHEMA.find(p => p.key === k);
@@ -33,7 +33,7 @@ worker.onerror = e => status('Worker error: ' + e.message);
 worker.onmessage = async ({ data: d }) => {
   if (d.type === 'frame') { frame = d; ready = true; render(); }
   else if (d.type === 'detail') { if (d.detail.id === view.selected) detail.show(d.detail); }
-  else if (d.type === 'loaded') { showConfig(d.cfg); fit(d.cfg); status(`Loaded run at ${d.t.toFixed(1)} yr`); }
+  else if (d.type === 'loaded') { showConfig(d.cfg); camera.fit(d.cfg); status(`Loaded run at ${d.t.toFixed(1)} yr`); }
   else if (d.type === 'error') { setPlaying(false); status('Error: ' + d.message); }
   else if (d.reason === 'export') {
     const a = document.createElement('a');
@@ -47,12 +47,12 @@ worker.onmessage = async ({ data: d }) => {
 function render() {
   if (!frame) return;
   const i = view.selected === null ? -1 : frame.id.indexOf(view.selected);
-  if (view.follow && i >= 0) { view.cx = frame.pos[3 * i]; view.cy = frame.pos[3 * i + 1]; }
+  if (view.follow && i >= 0) camera.lookAt(frame.pos[3 * i], frame.pos[3 * i + 1]);
   renderer.draw(frame, view);
   $('boost').hidden = !isBoosted(frame.cfg);
   $('boost').textContent = `BOOSTED RUN: ${earths(frame.cfg.diskMass)} Earth masses of solids (default ${earths(param('diskMass').default)})`;
   const d = frame.diag;
-  $('diag').textContent = `t        ${d.t.toFixed(1)} yr\nbodies   ${d.n}\nmergers  ${d.mergers}\nbounces  ${d.hitRuns}\ngiants   ${d.giants}\nlargest  ${d.largestEarth.toPrecision(3)} Earth\ngas left ${Math.round(d.gasLeft / EARTH)} Earth masses\nstar     ${d.starMass.toPrecision(3)} x Sun\nto star  ${d.accreted}\n|dE/E0|  ${Math.abs(d.dE).toExponential(2)}\n|dL/L0|  ${d.dL.toExponential(2)}`;
+  $('diag').textContent = `t        ${d.t.toFixed(1)} yr\nbodies   ${d.n}\nmergers  ${d.mergers}\nbounces  ${d.hitRuns}\ngiants   ${d.giants}\nlargest  ${d.largestEarth.toPrecision(3)} Earth\ngas left ${Math.round(d.gasLeft / EARTH)} Earth masses\nstar     ${d.starMass.toPrecision(3)} x Sun\nto star  ${d.accreted}\nthreads  ${d.threads}\n|dE/E0|  ${Math.abs(d.dE).toExponential(2)}\n|dL/L0|  ${d.dL.toExponential(2)}`;
   $('log').textContent = frame.events.slice().reverse().map(e => `year ${e.t.toFixed(0)}: ${e.text}`).join('\n') || 'Nothing big yet';
   histogram(frame.m);
 }
@@ -71,8 +71,8 @@ function histogram(m) { // log2 mass bins relative to the lightest body
 function restart() {
   const n = Math.min(2000, Math.max(2, Math.round(+$('n').value) || 500)), seed = Math.round(+$('seed').value) || 1;
   const mp = param('diskMass'), diskMass = Math.min(mp.max, Math.max(mp.min, (+$('diskMass').value || earths(mp.default)) * EARTH));
-  const cfg = { ...PRESETS[$('preset').value]?.config, ...forStar(Math.min(3, Math.max(0.1, +$('starMass').value || 1))), ...forDisk(diskMass), n, seed };
-  setPlaying(false); select(null); fit(makeConfig(cfg)); view.follow = $('follow').checked = false;
+  const cfg = { starMass: Math.min(3, Math.max(0.1, +$('starMass').value || 1)), diskMass, n, seed }; // gas, snow line and step follow
+  setPlaying(false); select(null); camera.fit(makeConfig(cfg)); view.follow = $('follow').checked = false;
   showConfig(makeConfig(cfg)); ready = false;
   send({ type: 'new', cfg });
 }
@@ -89,11 +89,11 @@ $('import').onchange = async e => {
   e.target.value = '';
 };
 const cv = $('view');
-cv.onwheel = e => { e.preventDefault(); view.scale = Math.min(1e5, Math.max(MIN_ZOOM, view.scale * Math.exp(-e.deltaY * 0.001))); render(); };
+cv.onwheel = e => { e.preventDefault(); zoom(Math.exp(-e.deltaY * 0.001)); };
 let drag = null, pinch = 0;
 const touches = new Map();
 const spread = () => { const [p, q] = [...touches.values()]; return Math.hypot(p.x - q.x, p.y - q.y); };
-const zoom = k => { view.scale = Math.min(1e5, Math.max(MIN_ZOOM, view.scale * k)); render(); };
+const zoom = k => { camera.zoom(k); render(); };
 cv.onpointerdown = e => {
   touches.set(e.pointerId, { x: e.clientX, y: e.clientY }); cv.setPointerCapture(e.pointerId);
   if (touches.size === 2) { pinch = spread(); drag = null; }
@@ -107,7 +107,7 @@ cv.onpointermove = e => {
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
   if (!drag.moved && Math.hypot(dx, dy) < 4) return;
   drag = { x: e.clientX, y: e.clientY, moved: true };
-  view.follow = $('follow').checked = false; view.cx -= dx / view.scale; view.cy += dy / view.scale; render();
+  view.follow = $('follow').checked = false; camera.pan(dx, dy); render();
 };
 cv.onpointercancel = e => { touches.delete(e.pointerId); drag = null; };
 cv.onpointerup = e => {
@@ -115,13 +115,7 @@ cv.onpointerup = e => {
   const click = drag && !drag.moved; drag = null;
   if (!click || !frame) return;
   const b = cv.getBoundingClientRect();
-  let best = 100, id = null;
-  for (let i = 0; i < frame.id.length; i++) {
-    const d = (cv.clientWidth / 2 + (frame.pos[3 * i] - view.cx) * view.scale - (e.clientX - b.left)) ** 2 +
-      (cv.clientHeight / 2 - (frame.pos[3 * i + 1] - view.cy) * view.scale - (e.clientY - b.top)) ** 2;
-    if (d < best) { best = d; id = frame.id[i]; }
-  }
-  select(id);
+  select(camera.pick(frame, e.clientX - b.left, e.clientY - b.top));
 };
 setInterval(() => { if (playing) checkpoint(); }, 10000);
 document.addEventListener('visibilitychange', () => { if (document.hidden) checkpoint(); });

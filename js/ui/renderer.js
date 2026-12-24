@@ -4,11 +4,11 @@ export class Canvas2DRenderer {
   constructor(canvas) { this.c = canvas; this.g = canvas.getContext('2d'); }
   draw(f, view) {
     const { c, g } = this, w = c.width = c.clientWidth, h = c.height = c.clientHeight;
-    const sx = x => w / 2 + (x - view.cx) * view.scale, sy = y => h / 2 - (y - view.cy) * view.scale;
+    const cam = view.camera, sx = x => cam.x(x), sy = y => cam.y(y);
     g.fillStyle = '#05070d'; g.fillRect(0, 0, w, h);
     if (view.dust) { // COSMETIC ONLY: not simulated, no physical effect.
       g.fillStyle = `rgba(170,140,100,${0.12 * Math.exp(-f.t / f.cfg.gasTau)})`;
-      g.beginPath(); g.arc(sx(0), sy(0), f.cfg.rOut * view.scale, 0, 7); g.moveTo(sx(f.cfg.rIn), sy(0)); g.arc(sx(0), sy(0), f.cfg.rIn * view.scale, 0, 7, true); g.fill();
+      g.beginPath(); g.arc(sx(0), sy(0), f.cfg.rOut * cam.scale, 0, 7); g.moveTo(sx(f.cfg.rIn), sy(0)); g.arc(sx(0), sy(0), f.cfg.rIn * cam.scale, 0, 7, true); g.fill();
     }
     g.fillStyle = '#ffd35a'; g.beginPath(); g.arc(sx(0), sy(0), 7, 0, 7); g.fill();
     let m0 = Infinity; for (const m of f.m) m0 = Math.min(m0, m);

@@ -53,16 +53,20 @@ in our tests. The rest is simplified, so enjoy the patterns but do not trust the
 - A run is saved in your browser every 10 seconds while it plays, and comes back paused when you return. There is one save slot, so
   two tabs overwrite each other. **Export** and **Import** keep runs as files.
 - Browsers slow down or stop background tabs.
+- It uses up to 8 processor cores to go faster, when started with `serve.py` as above. The **Diagnostics** list shows how
+  many (`threads`). The results are exactly the same on any number of cores.
 - To remove everything, delete the folder and your browser's site data for 127.0.0.1:8765.
 
 ## For developers
 
-Plain JavaScript with no dependencies or build step. Tests and tools need Node 20 or newer:
+Plain JavaScript with no dependencies or build step. Tests and tools need Node 22 or newer:
 
-    node --test tests/*.test.js
-    node tools/reference.js
-    node tools/headless.js --years=3000 --preset=heavy-disk
-    node tools/experiment.js --years=5000 --diskEarths=5,60 --seed=1,2,3
+    npm test                        # unit tests
+    node tools/reference.js         # fixed runs must still give the same results
+    node tools/browser-check.js     # plays the real page in headless Chrome or Chromium
+    node tools/bench.js --threads=8 # speed
+    node tools/headless.js --years=3000 --preset=heavy-disk --threads=8
+    node tools/experiment.js --years=5000 --diskEarths=30,240 --seed=1,2,3
 
 [ARCHITECTURE.md](ARCHITECTURE.md) explains the code, [ROADMAP.md](ROADMAP.md) what comes next, and
 [results/](results/NOTES.md) the experiments so far.

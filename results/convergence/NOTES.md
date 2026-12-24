@@ -44,3 +44,21 @@ within 1.8e-4. Short runs did not show this. For disks up to 60 Earth masses `--
 
 Runs are chaotic: individual planets do not converge, only statistics can be compared. Not tested with these settings:
 n=2000, orbits near the 0.1 AU inner cutoff. Rows marked wall-limit in dt-1000yr.csv stopped early.
+
+## Why dt=0.02 loses accuracy (2026-12-23)
+
+Narrow 300 Earth-mass disk, n=500, 30000 yr, seeds 1-3, gasTau 1000 and 10000, dt=0.02. Each run was replayed step by step
+around every jump in the energy error.
+
+- The largest errors (peak 0.73%) came from one 3 Earth-mass planet that a 1050 Earth-mass giant had thrown onto an orbit with
+  a=0.40 AU, e=0.64, closest approach 0.14 AU. Every pass by the star changed the energy error by about 3e-4, up or down. At
+  that distance the planet moves 22 AU/yr, so one step covers three times its distance from the star.
+- A changed close-encounter distance (adding a speed term to the 3 Hill radii) did not help: peaks 1.0e-4 to 7.2e-3, as before.
+- Letting everything inside 0.3 AU join the star (accreteRadius 0.3 instead of 0.1) lowered the peaks to 6.4e-5 - 1.4e-3 from
+  2.3e-4 - 7.3e-3. Better, but four of six runs stayed above 3e-4.
+- So the rest is plain resolution: at dt=0.02 an orbit at 0.5 AU gets 18 steps and one at 0.33 AU gets 9, next to giants of up
+  to three Jupiter masses.
+
+Conclusion: dt=0.01 stays. A larger step for the whole system is not available while bodies orbit inside about 1 AU. The way
+to gain speed here is to give only the inner bodies small steps (individual or block time steps), or to integrate passes
+close to the star numerically, as Levison & Duncan 2000 (AJ 120, 2117) do. Both are real integrator work.

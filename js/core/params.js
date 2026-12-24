@@ -1,21 +1,23 @@
 // Single source of truth for parameters. kind: 'assumption' (chosen, not derived or fitted),
 // 'numerical' (accuracy/cost setting), 'setup' (scenario choice). None is fitted to published data.
 export const EARTH = 1 / 332946; // solar masses
+export const G = 4 * Math.PI ** 2; // AU^3 / (Msun yr^2)
 
 const num = (key, def, min, max, units, kind, desc) => ({ key, type: 'number', default: def, min, max, units, kind, desc });
 const bool = (key, def, kind, desc) => ({ key, type: 'boolean', default: def, units: '', kind, desc });
 const str = (key, def, kind, desc) => ({ key, type: 'string', default: def, units: '', kind, desc });
 
 const GAS_TO_SOLIDS = 100; // usual ratio for young disks
+const DISK = 30 * EARTH;
 
 export const SCHEMA = [
   num('seed', 1, -2147483648, 4294967295, '', 'setup', 'random seed of the initial disk'),
   num('n', 500, 1, 5000, 'bodies', 'setup', 'initial planetesimal count (UI allows 2000)'),
   num('starMass', 1, 0.05, 20, 'Msun', 'setup', 'initial star mass'),
-  num('diskMass', 30 * EARTH, 1e-9, 0.05, 'Msun', 'assumption', 'total solid mass'),
+  num('diskMass', DISK, 1e-9, 0.05, 'Msun', 'assumption', 'total solid mass'),
   num('rIn', 0.5, 0.05, 100, 'AU', 'assumption', 'disk inner edge'),
   num('rOut', 12, 0.1, 200, 'AU', 'assumption', 'disk outer edge'),
-  num('dt', 0.01, 1e-5, 1, 'yr', 'numerical', 'time step'),
+  num('dt', 0.01, 1e-5, 1, 'yr', 'numerical', 'time step; follows starMass unless given'),
   num('radiusInflation', 50, 1, 5000, 'x', 'assumption', 'collision radius multiplier; speeds up growth'),
   num('softening', 1e-4, 0, 0.1, 'AU', 'numerical', 'Plummer softening'),
   num('accreteRadius', 0.1, 0, 10, 'AU', 'numerical', 'bodies inside this join the star'),
@@ -27,12 +29,12 @@ export const SCHEMA = [
   num('encounterMass', 0, 0, 1000, 'Msun', 'numerical', 'pairs at least this heavy (combined) get close-encounter integration; 0 = all pairs, 1000 = off'),
   str('solver', 'direct', 'numerical', 'gravity solver module'),
   str('collisionModel', 'outcomes', 'setup', 'collision module'),
-  num('iceLine', 2.7, 0.1, 100, 'AU', 'assumption', 'snow line radius'),
+  num('iceLine', 2.7, 0.1, 100, 'AU', 'assumption', 'snow line radius; follows starMass unless given'),
   num('iceBoost', 3, 0.1, 20, 'x', 'assumption', 'solid density jump at the snow line'),
   num('iceFraction', 0.5, 0, 1, '', 'assumption', 'ice mass fraction beyond the snow line'),
   bool('gasAccretion', true, 'setup', 'enable gas accretion'),
   num('critCore', 10 * EARTH, 0.01 * EARTH, 1000 * EARTH, 'Msun', 'assumption', 'core mass that starts gas accretion'),
-  num('gasDiskMass', GAS_TO_SOLIDS * 30 * EARTH, 0, 0.5, 'Msun', 'assumption', 'H/He reservoir'),
+  num('gasDiskMass', GAS_TO_SOLIDS * DISK, 0, 0.5, 'Msun', 'assumption', 'H/He reservoir; follows diskMass unless given'),
   num('gasKH', 500, 1, 1e9, 'yr', 'assumption', 'envelope e-folding time at critCore (compressed)'),
   num('maxPlanet', 318 * EARTH, EARTH, 0.1, 'Msun', 'assumption', 'gas growth stops here (crude gap limit)'),
   num('gasExtent', 30, 0, 1000, 'AU', 'assumption', 'outer radius of the gas; sets how much is near a planet. 0 = gas is available everywhere'),
@@ -40,37 +42,38 @@ export const SCHEMA = [
   num('restitution', 0.5, 0, 1, '', 'assumption', 'normal velocity kept after a bounce'),
 ];
 
-export function addParams(list = []) {
-  for (const p of list) if (!SCHEMA.some(q => q.key === p.key)) SCHEMA.push(p);
-}
 export const defaults = () => Object.fromEntries(SCHEMA.map(p => [p.key, p.default]));
 
-// Full config from partial input; unknown keys and out-of-range values throw.
-export function makeConfig(input = {}) {
+// Settings that follow from another one unless they are given too.
+// - Gas goes with the solids, at the usual ratio.
+// - Snow line 2.7 AU (M/Msun)^2 (ASSUMPTION: luminosity ~ M^4 and a thin disk; newer models, e.g. arXiv:0710.1065, find a
+//   weaker dependence), and a shorter step for heavier stars so that every orbit keeps the same number of steps.
+const param = key => SCHEMA.find(p => p.key === key);
+const inRange = (key, v) => Math.min(param(key).max, Math.max(param(key).min, v));
+const FOLLOWS = {
+  gasDiskMass: c => inRange('gasDiskMass', GAS_TO_SOLIDS * c.diskMass),
+  iceLine: c => inRange('iceLine', param('iceLine').default * c.starMass ** 2),
+  dt: c => param('dt').default / Math.sqrt(Math.max(1, c.starMass)),
+};
+
+// Full config from partial input; unknown keys and out-of-range values throw. `extra` holds the parameters of
+// processes that are not built in.
+export function makeConfig(input = {}, extra = []) {
+  const schema = [...SCHEMA, ...extra];
   for (const [k, v] of Object.entries(input)) {
-    const p = SCHEMA.find(q => q.key === k);
+    const p = schema.find(q => q.key === k);
     if (!p) throw new Error(`Unknown parameter: ${k}`);
     if (typeof v !== p.type || (p.type === 'number' && !(v >= p.min && v <= p.max))) throw new Error(`Bad value for ${k}: ${v}`);
   }
-  return { ...defaults(), ...input };
-}
-
-// Gas goes with the solids.
-export function forDisk(diskMass) {
-  return { diskMass, gasDiskMass: Math.min(SCHEMA.find(p => p.key === 'gasDiskMass').max, GAS_TO_SOLIDS * diskMass) };
+  const cfg = { ...Object.fromEntries(schema.map(p => [p.key, p.default])), ...input };
+  for (const [k, follow] of Object.entries(FOLLOWS)) if (!(k in input)) cfg[k] = follow(cfg);
+  return cfg;
 }
 
 export const PRESETS = {
   default: { label: 'Default', config: {} },
-  'heavy-disk': { label: 'Heavy disk (BOOSTED: 240 Earth masses of solids)', config: forDisk(240 * EARTH) },
+  'heavy-disk': { label: 'Heavy disk (BOOSTED: 240 Earth masses of solids)', config: { diskMass: 240 * EARTH } },
 };
 // A body counts as a planet once it has grown from at least 5 starting bodies and has about Mercury's mass.
 export const planetMass = cfg => Math.max(0.05 * EARTH, 5 * cfg.diskMass / cfg.n);
-// Settings that go with a star's mass: snow line 2.7 AU (M/Msun)^2 (ASSUMPTION: luminosity ~ M^4 and
-// a thin disk; newer models, e.g. arXiv:0710.1065, find a weaker dependence), and a shorter step for heavier stars
-// so that every orbit keeps the same number of steps. Solid mass is not changed.
-export function forStar(starMass) {
-  const p = SCHEMA.find(q => q.key === 'iceLine'), d = defaults();
-  return { starMass, iceLine: Math.min(p.max, Math.max(p.min, d.iceLine * starMass ** 2)), dt: d.dt / Math.sqrt(Math.max(1, starMass)) };
-}
 export const isBoosted = cfg => cfg.diskMass > SCHEMA.find(p => p.key === 'diskMass').default * 1.01;

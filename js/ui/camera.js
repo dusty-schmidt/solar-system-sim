@@ -1,0 +1,25 @@
+// The view from above: what the camera looks at and how far it is zoomed in. Everything that turns simulation
+// coordinates (AU) into screen pixels, or back, is here, so a 3D view only has to replace this file and renderer.js.
+const MIN_ZOOM = 1, MAX_ZOOM = 1e5; // pixels per AU; far enough out to see scattered planets
+const PICK_RADIUS = 10; // pixels
+
+export class Camera {
+  cx = 0; cy = 0; scale = 150; // centre (AU) and pixels per AU
+  constructor(canvas) { this.canvas = canvas; }
+  // Shows the whole starting disk.
+  fit(cfg) { this.cx = this.cy = 0; this.scale = Math.min(this.canvas.clientWidth, this.canvas.clientHeight) / (2.1 * cfg.rOut); }
+  x(au) { return this.canvas.clientWidth / 2 + (au - this.cx) * this.scale; }
+  y(au) { return this.canvas.clientHeight / 2 - (au - this.cy) * this.scale; }
+  zoom(factor) { this.scale = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, this.scale * factor)); }
+  pan(dx, dy) { this.cx -= dx / this.scale; this.cy += dy / this.scale; } // by screen pixels
+  lookAt(x, y) { this.cx = x; this.cy = y; }
+  // Id of the body nearest to a point on the canvas, or null if none is close.
+  pick(frame, px, py) {
+    let best = PICK_RADIUS ** 2, id = null;
+    for (let i = 0; i < frame.id.length; i++) {
+      const d = (this.x(frame.pos[3 * i]) - px) ** 2 + (this.y(frame.pos[3 * i + 1]) - py) ** 2;
+      if (d < best) { best = d; id = frame.id[i]; }
+    }
+    return id;
+  }
+}

@@ -1,5 +1,7 @@
 import { Sim } from './core/sim.js';
 import { biography } from './core/biography.js';
+// Gravity threads: leave two cores for the page and the rest of the computer. One thread without shared memory.
+const threads = Math.min(8, Math.max(1, (navigator.hardwareConcurrency || 2) - 2));
 let sim = null, playing = false, speed = 5, lastPost = 0, lastDiag = 0, lastDetail = 0, diag = null, follow = null;
 
 function post(force) {
@@ -9,7 +11,7 @@ function post(force) {
   if (force || !diag || now - lastDiag > 1000) { diag = sim.diagnostics(); lastDiag = now; }
   const n = sim.n, pos = new Float32Array(3 * n), m = new Float64Array(sim.m), id = new Uint32Array(sim.id), ice = new Float64Array(sim.ice), gas = new Float64Array(sim.gas);
   for (let i = 0; i < n; i++) { pos[3 * i] = sim.x[i]; pos[3 * i + 1] = sim.y[i]; pos[3 * i + 2] = sim.z[i]; }
-  postMessage({ type: 'frame', t: sim.t, pos, m, id, diag: { ...diag, t: sim.t, n }, ice, gas, cfg: sim.cfg, events: sim.events.slice(-12), playing }, [pos.buffer, m.buffer, id.buffer, ice.buffer, gas.buffer]);
+  postMessage({ type: 'frame', t: sim.t, pos, m, id, diag: { ...diag, t: sim.t, n, threads: sim.pool ? threads : 1 }, ice, gas, cfg: sim.cfg, events: sim.events.slice(-12), playing }, [pos.buffer, m.buffer, id.buffer, ice.buffer, gas.buffer]);
   if (follow !== null && (force || now - lastDetail > 1000)) { lastDetail = now; postMessage({ type: 'detail', detail: biography(sim, follow) }); }
 }
 function fail(e) { playing = false; postMessage({ type: 'error', message: e.message }); }
@@ -21,18 +23,21 @@ function loop() {
   try {
     if (sim && playing) {
       owed += speed * elapsed;
-      const end = now + 40;
+      const end = now + 25; // short enough to send 20 views a second
       while (owed >= sim.cfg.dt && performance.now() < end) { sim.step(); owed -= sim.cfg.dt; }
       owed = Math.min(owed, speed * 0.1);
       post(false);
     }
   } catch (e) { fail(e); }
-  setTimeout(loop, 10);
+  // Behind schedule: go on at once, after any waiting messages. Otherwise sleep a little.
+  if (sim && playing && owed >= sim.cfg.dt) again.port2.postMessage(0); else setTimeout(loop, 10);
 }
+const again = new MessageChannel();
+again.port1.onmessage = loop;
 onmessage = ({ data: d }) => {
   try {
-    if (d.type === 'new') { sim = new Sim(d.cfg); owed = 0; diag = null; }
-    else if (d.type === 'load') { sim = Sim.deserialize(d.snapshot); owed = 0; diag = null; postMessage({ type: 'loaded', t: sim.t, cfg: sim.cfg }); }
+    if (d.type === 'new') { sim?.close(); sim = new Sim(d.cfg, undefined, { threads }); owed = 0; diag = null; }
+    else if (d.type === 'load') { const loaded = Sim.deserialize(d.snapshot, { threads }); sim?.close(); sim = loaded; owed = 0; diag = null; postMessage({ type: 'loaded', t: sim.t, cfg: sim.cfg }); }
     else if (d.type === 'play') playing = d.value;
     else if (d.type === 'speed') speed = d.value;
     else if (d.type === 'select') follow = d.id;

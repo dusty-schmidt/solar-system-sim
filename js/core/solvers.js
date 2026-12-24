@@ -1,8 +1,18 @@
 // Gravity solver interface: accelerations(sim) fills sim.ax/ay/az with body-body terms only.
 // (The star is handled analytically by the Kepler drift and the jump step.)
+import { GravityPool, threadsAvailable } from './gravity-pool.js';
+
+// Below this many bodies one thread is faster than waking the others (measured: results/BENCH.md).
+const THREAD_MIN = 150;
+
 export const directSolver = {
   name: 'direct',
   accelerations(s) {
+    if (s.threads > 1 && s.n >= THREAD_MIN && threadsAvailable) {
+      if (s.pool && s.pool.capacity < s.n) { s.pool.close(); s.pool = null; }
+      s.pool ??= new GravityPool(s.threads - 1, s.n);
+      return s.pool.accelerations(s);
+    }
     const { n, x, y, z, m, ax, ay, az, G } = s, e2 = s.cfg.softening ** 2;
     ax.fill(0); ay.fill(0); az.fill(0);
     for (let i = 0; i < n; i++) {
