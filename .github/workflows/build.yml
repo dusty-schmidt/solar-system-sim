@@ -1,12 +1,13 @@
 # Runs on GitHub's computers for every change: tests the engine on Linux, Windows and Mac, and packs it for download.
-# When a change on `main` comes with a new version (page/version.js), the downloads are published under that number.
+# When a change on `main` comes with a new version (page/version.js), the downloads are published under that number,
+# each as soon as it is ready. Macs are sometimes scarce at GitHub: when none came free in 15 minutes, run the failed job again.
 name: build
 on:
   push:
     branches: [main]
   pull_request:
 permissions:
-  contents: read
+  contents: write # to publish; a pull request from someone else's copy of the repository can only read
 jobs:
   build:
     strategy:
@@ -24,7 +25,7 @@ jobs:
             chrome: C:\Program Files\Google\Chrome\Application\chrome.exe
           # One program with two versions inside: for Macs with an Apple chip and with an Intel one.
           - system: mac
-            runner: macos-latest
+            runner: macos-15
             targets: aarch64-apple-darwin x86_64-apple-darwin
             chrome: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
     runs-on: ${{ matrix.runner }}
@@ -92,24 +93,15 @@ jobs:
         with:
           name: ${{ matrix.system }}
           path: solar-system-sim-*
-
-  publish:
-    needs: build
-    if: github.event_name == 'push'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    env:
-      GH_TOKEN: ${{ github.token }}
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
-        with:
-          path: downloads
-          merge-multiple: true
-      - name: Publish, unless this version is already out
+      - name: Publish, unless the download for this version is already out
+        if: github.event_name == 'push'
         run: |
           version=v$(sed -n "s/^export const APP_VERSION = '\(.*\)';$/\1/p" page/version.js)
-          if gh release view "$version" > /dev/null 2>&1; then echo "$version is already out"; exit 0; fi
-          gh release create "$version" downloads/* --target "$GITHUB_SHA" --title "$version" --generate-notes \
-            --notes "Download the file for your system below. How to start it: https://github.com/$GITHUB_REPOSITORY#run-it"
+          # Whichever system is ready first creates the page for this version. For the others this fails, which is fine.
+          gh release create "$version" --target "$GITHUB_SHA" --title "$version" --generate-notes \
+            --notes "Download the file for your system below. How to start it: https://github.com/$GITHUB_REPOSITORY#run-it" || true
+          file=$(ls solar-system-sim-*)
+          if gh release view "$version" --json assets --jq '.assets[].name' | grep -qx "$file"; then echo "already out"; exit 0; fi
+          gh release upload "$version" "$file"
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -120,6 +120,7 @@ try {
     await tab.send('Page.bringToFront'); // a tab in the background does not draw
     await tab.js(peek);
     const big = JSON.parse(await tab.js(heaviest));
+    check(await tab.js('E.bodies.origin.length === E.bodies.m.length && E.bodies.origin.every(d => d >= F.cfg.rIn && d <= F.cfg.rOut * F.cfg.blur)'), 'every body has a place where it formed, for its colour');
     await tab.click(big.x, big.y);
     check(await tab.until(`document.querySelector('#detail b').innerText.startsWith('#${big.id} ')`), `clicking a body on ${name} opens its details`);
     check(await tab.js('Math.abs(D.materials.reduce((a, m) => a + m.share, 0) - 1) < 1e-9 && D.mergers > 0'), 'materials add up and mergers are listed');
