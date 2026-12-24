@@ -110,7 +110,7 @@ try {
 
   // The details of a body.
   await main.js("document.getElementById('settings').open = false");
-  const heaviest = `(() => { const v = document.getElementById('view'), s = Math.min(v.clientWidth, v.clientHeight) / (2.1 * F.cfg.rOut);
+  const heaviest = `(() => { const v = document.getElementById('view'), s = Math.min(v.clientWidth, v.clientHeight) / (2.6 * F.cfg.rOut);
     const all = [...window.E.bodies.m.keys()].map(i => ({ id: E.bodies.id[i], m: E.bodies.m[i], x: v.clientWidth / 2 + E.pos[3 * i] * s, y: v.clientHeight / 2 - E.pos[3 * i + 1] * s }));
     return JSON.stringify(all.sort((a, b) => b.m - a.m)[0]); })()`;
   // Ask the engine directly for a picture, to know where the bodies are.

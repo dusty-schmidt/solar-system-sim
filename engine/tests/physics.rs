@@ -116,3 +116,9 @@ fn wrong_settings_are_refused_and_others_follow() {
     let masses = settings(json!({})).starting_masses();
     assert!((masses.iter().sum::<f64>() / settings(json!({})).disk_mass - 1.0).abs() < 1e-12);
 }
+
+#[test]
+fn a_seed_always_gives_the_same_disk() {
+    let disk = |seed: u32| Sim::new(settings(json!({ "seed": seed, "n": 200, "particles": 100 })), None).save();
+    assert!(disk(7) == disk(7) && disk(7) != disk(8));
+}

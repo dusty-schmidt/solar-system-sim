@@ -2,7 +2,6 @@
 //! where each started, and where it was some years later. The engine must get to the same place.
 //! It cannot be identical to the last digit, because the two languages round sines and roots differently.
 use solar_engine::history::Birth;
-use solar_engine::settings::Settings;
 use solar_engine::sim::Sim;
 use solar_engine::vectors::*;
 
@@ -72,21 +71,4 @@ fn light_particles_clump_and_feed_bodies() {
 #[test]
 fn light_particles_without_mass_only_show_where_gravity_pushes() {
     compare("massless");
-}
-
-#[test]
-fn a_seed_gives_the_same_disk() {
-    let old = load("particles.start");
-    let serde_json::Value::Object(cfg) = serde_json::to_value(&old.settings).unwrap() else { unreachable!() };
-    let new = Sim::new(Settings::new(&cfg).unwrap(), None);
-    assert_eq!(new.count(), old.count());
-    for i in 0..old.count() {
-        close(length(subtract(new.position[i], old.position[i])), 0.0, 1e-6, "position");
-        close(length(subtract(new.velocity[i], old.velocity[i])), 0.0, 1e-6, "velocity");
-        close(new.mass[i], old.mass[i], 1e-6 * old.mass[i], "mass");
-        close(new.matter[i].metal, old.matter[i].metal, 1e-6 * old.mass[i], "metal");
-    }
-    for i in 0..old.particles.count() {
-        close(length(subtract(new.particles.velocity[i], old.particles.velocity[i])), 0.0, 1e-6, "velocity of a particle");
-    }
 }

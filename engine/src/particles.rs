@@ -78,7 +78,7 @@ impl Sim {
         let star_velocity = self.star_velocity();
         for _ in 0..s.particles {
             let start = place(&s, s.particle_in, s.particle_out, &mut random);
-            let matter = solids_at(start.distance, s.particle_mass(), s.ice_line, s.ice_fraction);
+            let matter = solids_at(&s, start.distance, s.particle_mass());
             self.particles.add(start.position, along(start.velocity, 1.0, star_velocity), s.particle_mass(), matter, 1.0, start.distance);
         }
     }

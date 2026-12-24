@@ -395,7 +395,8 @@ impl Show {
             let origins = sim.history.origins();
             // A body from an old save without a record: where it is now is the best guess.
             let origin = |(id, position): (&u32, &[f64; 3])| origins.get(id).copied().unwrap_or(length(*position));
-            let numbers = sim.mass.iter().copied().chain(sim.matter.iter().map(|m| m.gas)).chain(sim.id.iter().zip(&sim.position).map(origin));
+            let numbers =
+                sim.mass.iter().copied().chain(sim.matter.iter().map(|m| m.gas)).chain(sim.id.iter().zip(&sim.position).map(origin));
             let sizes = sim.particles.pieces.iter().map(|p| p.cbrt()); // drawn that much larger
             let header = json!({ "type": "bodies", "n": sim.count(), "particles": sim.particles.count() });
             self.bodies = Arc::new(pack(&header, ids.chain(bytes(numbers.chain(sizes)))));

@@ -2,7 +2,7 @@
 // After a merger it lies in between, so colours out of place show how the disk gets mixed.
 // The colours are chosen to be easy to read. They are not what a telescope would see.
 
-// Distance in snow lines (1 = where water ice starts), and the colour there. In between, one blends into the next.
+// Distance in snow lines (1 = where bodies are half as icy as far out), and the colour there. In between, one blends into the next.
 const DISK = [
   [0.18, [158, 58, 44]], [0.4, [214, 104, 52]], [0.75, [232, 166, 98]], [1.1, [232, 214, 188]],
   [1.7, [164, 210, 222]], [2.8, [96, 164, 232]], [4.5, [92, 112, 214]],

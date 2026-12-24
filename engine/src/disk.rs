@@ -27,14 +27,48 @@ pub struct Start {
     pub distance: f64,
 }
 
+/// Climbs smoothly from 0 at one distance to 1 at another. Nothing in a disk of gas and dust starts or stops at an exact line.
+fn climb(distance: f64, from: f64, to: f64) -> f64 {
+    if from >= to {
+        return if distance >= from { 1.0 } else { 0.0 };
+    }
+    let part = ((distance / from).ln() / (to / from).ln()).clamp(0.0, 1.0);
+    part * part * (3.0 - 2.0 * part)
+}
+
+/// How far solids from this distance have the ice of the outer disk: 0 is dry, 1 is as icy as it gets. The snow line is halfway.
+pub fn iciness(s: &Settings, distance: f64) -> f64 {
+    climb(distance, s.ice_line / s.blur, s.ice_line * s.blur)
+}
+
+/// Where the last solids are, if the disk has thinned out to half at `to`. A narrow ring gets sharper edges, or it would no longer be one.
+fn edge_blur(s: &Settings, from: f64, to: f64) -> f64 {
+    s.blur.min((to / from).max(1.0).powf(0.25))
+}
+pub fn outer_end(s: &Settings, from: f64, to: f64) -> f64 {
+    to * edge_blur(s, from, to)
+}
+
+/// Mass of the solids in a ring at this distance, compared with rings of the same width elsewhere.
+/// The disk thins out as 1 / distance, so without edges and ice every ring would hold the same. Where water is frozen
+/// there is up to iceBoost times more.
+fn ring_mass(s: &Settings, from: f64, to: f64, distance: f64) -> f64 {
+    let blur = edge_blur(s, from, to);
+    let edges = climb(distance, from, from * blur) * (1.0 - climb(distance, to / blur, to * blur));
+    edges * (1.0 + (s.ice_boost - 1.0) * iciness(s, distance))
+}
+
 /// One body or particle on a nearly round orbit, somewhere between two distances.
 pub fn place(s: &Settings, from: f64, to: f64, random: &mut Random) -> Start {
-    // The disk thins out as 1 / distance, so every ring of the same width holds the same mass. Beyond the snow line there
-    // is iceBoost times more, because ice is solid there.
-    let line = s.ice_line.clamp(from, to);
-    let inner = line - from;
-    let pick = random.next() * (inner + s.ice_boost * (to - line));
-    let distance = if pick < inner { from + pick } else { line + (pick - inner) / s.ice_boost };
+    // Try distances until one is accepted. Rings with more mass accept more often, so they end up with more bodies.
+    let (end, most) = (outer_end(s, from, to), s.ice_boost.max(1.0));
+    let mut distance = from;
+    while from < to {
+        distance = from + (end - from) * random.next();
+        if random.next() * most < ring_mass(s, from, to, distance) {
+            break;
+        }
+    }
 
     let (sin, cos) = (2.0 * PI * random.next()).sin_cos();
     let speed = (G * s.star_mass / distance).sqrt(); // that of a round orbit
@@ -56,7 +90,7 @@ pub fn make_disk(s: &Settings) -> Vec<(Vector, Vector, f64, Matter)> {
         .into_iter()
         .map(|mass| {
             let start = place(s, s.r_in, s.r_out, &mut random);
-            (start.position, start.velocity, mass, solids_at(start.distance, mass, s.ice_line, s.ice_fraction))
+            (start.position, start.velocity, mass, solids_at(s, start.distance, mass))
         })
         .collect();
 
@@ -70,4 +104,36 @@ pub fn make_disk(s: &Settings) -> Vec<(Vector, Vector, f64, Matter)> {
         body.1 = along(body.1, -1.0 / mass, momentum);
     }
     bodies
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    /// How many of 20,000 places, per AU, lie between two distances.
+    fn crowding(s: &Settings, from: f64, to: f64) -> f64 {
+        let mut random = Random::new(1.0);
+        let places = (0..20_000).map(|_| place(s, s.r_in, s.r_out, &mut random).distance);
+        places.filter(|d| (from..to).contains(d)).count() as f64 / (to - from)
+    }
+
+    #[test]
+    fn the_disk_has_no_sudden_steps() {
+        let settings = |given: serde_json::Value| Settings::new(given.as_object().unwrap()).unwrap();
+        let (soft, sharp) = (settings(json!({})), settings(json!({ "blur": 1 })));
+        let step = |s: &Settings, at: f64| crowding(s, at, at + 0.3) / crowding(s, at - 0.3, at);
+        assert!(step(&sharp, 2.7) > 2.4, "three times as many solids from the snow line on");
+        assert!(step(&soft, 2.7) < 1.6, "{}", step(&soft, 2.7));
+        assert!(crowding(&sharp, 12.0, 20.0) == 0.0);
+        let half = crowding(&soft, 11.7, 12.3) / crowding(&soft, 6.0, 8.0);
+        assert!((half - 0.5).abs() < 0.08, "at rOut half is left, not {half}");
+        assert!(iciness(&soft, 1.0) == 0.0 && (iciness(&soft, 2.7) - 0.5).abs() < 1e-12 && iciness(&soft, 12.0) == 1.0);
+    }
+
+    #[test]
+    fn a_narrow_ring_stays_narrow() {
+        let s = Settings::new(json!({ "rIn": 5, "rOut": 5.5 }).as_object().unwrap()).unwrap();
+        assert!(outer_end(&s, s.r_in, s.r_out) < 5.7);
+    }
 }

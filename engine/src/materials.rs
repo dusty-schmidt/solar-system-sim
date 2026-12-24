@@ -2,6 +2,8 @@
 //!
 //! Sources: Lodders 2003 (ApJ 591, 1220) for rock, metal and gas, and the temperatures at which they melt away;
 //! Oberg et al. 2011 (ApJL 743, L16), Table 1, for carbon and ices. Combining the two is OUR ASSUMPTION.
+use crate::disk::iciness;
+use crate::settings::Settings;
 use serde::{Deserialize, Serialize};
 use std::ops::AddAssign;
 
@@ -87,9 +89,9 @@ pub fn disk_temperature(distance: f64, ice_line: f64) -> f64 {
 }
 
 /// What solids from this distance are made of: the materials that are solid at the temperature there.
-pub fn solids_at(distance: f64, mass: f64, ice_line: f64, ice_fraction: f64) -> Matter {
-    let ice = if distance >= ice_line { mass * ice_fraction } else { 0.0 };
-    let temperature = disk_temperature(distance, ice_line);
+pub fn solids_at(s: &Settings, distance: f64, mass: f64) -> Matter {
+    let ice = mass * s.ice_fraction * iciness(s, distance);
+    let temperature = disk_temperature(distance, s.ice_line);
     let part = |key: &str| {
         let wanted = MATERIALS.iter().find(|m| m.key == key).unwrap();
         if temperature >= wanted.solid_below {

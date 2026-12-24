@@ -6,8 +6,8 @@ const PICK_RADIUS = 10; // pixels
 export class Camera {
   cx = 0; cy = 0; scale = 150; // centre (AU) and pixels per AU
   constructor(canvas) { this.canvas = canvas; }
-  // Shows the whole starting disk.
-  fit(cfg) { this.cx = this.cy = 0; this.scale = Math.min(this.canvas.clientWidth, this.canvas.clientHeight) / (2.1 * cfg.rOut); }
+  // Shows the starting disk. Its edge is not sharp: half of the solids are left at rOut, and nearly nothing at the rim of the view.
+  fit(cfg) { this.cx = this.cy = 0; this.scale = Math.min(this.canvas.clientWidth, this.canvas.clientHeight) / (2.6 * cfg.rOut); }
   x(au) { return this.canvas.clientWidth / 2 + (au - this.cx) * this.scale; }
   y(au) { return this.canvas.clientHeight / 2 - (au - this.cy) * this.scale; }
   zoom(factor) { this.scale = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, this.scale * factor)); }
