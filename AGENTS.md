@@ -15,3 +15,5 @@ Planet formation simulator: plain JavaScript modules, no build, no dependencies.
 - The graphics card (js/core/gravity-gpu.js) rounds differently, so check it with tools/gpu-check.html, not with the reference cases.
 - Speed work: `node tools/bench.js` before and after, run alone, and a row in results/BENCH.md. It must not change results
   (plain MATCH from the reference check).
+- This is an educational codebase (owner, 2026-12-24): someone who once knew a little Python should be able to learn from it hands-on.
+  Plain names, one subject per file, comments that say why, no dead code or clutter. New engine work goes in engine/ (Rust; start at engine/README.md).

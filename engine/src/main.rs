@@ -1,46 +1,58 @@
-//! Trial of the simulator's math outside the browser (see README.md).
-//!   solar-engine start.bin [--steps=1000] [--gravity=card|card64|processor] [--threads=8] [--out=end.bin] [--any-card]
-mod gpu;
+//! Runs the simulation for a number of steps and says how long they took. README.md explains how to use it.
+mod card;
+mod close_passes;
+mod collisions;
+mod drag;
+mod energy;
+mod gravity;
+mod orbits;
+mod pairs;
+mod settings;
 mod sim;
-use sim::{Gravity, PHASES, Sim};
+mod vectors;
+
+use card::Card;
+use sim::{Seconds, Sim};
 use std::time::Instant;
 
-const CHUNKS: usize = 5; // the median chunk is reported, as in tools/bench.js
+/// The first steps are slower, because everything is still starting up. They are not timed.
+const WARM_UP: usize = 20;
 
 fn main() {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    let opt = |k: &str| args.iter().find_map(|a| a.strip_prefix(&format!("--{k}=")).map(str::to_owned));
-    let file = args.iter().find(|a| !a.starts_with("--")).expect("give a state file made by export.js");
-    let state: Vec<f64> = bytemuck::pod_collect_to_vec(&std::fs::read(file).expect("cannot read the state file"));
-    let (steps, threads) = (opt("steps").map_or(1000usize, |v| v.parse().unwrap()), opt("threads").map_or(8, |v| v.parse().unwrap()));
-    rayon::ThreadPoolBuilder::new().num_threads(threads).build_global().unwrap();
-    let mode = opt("gravity").unwrap_or("card".into());
-    let n = state[0] as usize;
-    let mut card = None;
-    let gravity = match mode.as_str() {
-        "processor" => Gravity::Processor,
-        "card" | "card64" => { let c = gpu::Card::new(n, mode == "card64", args.iter().any(|a| a == "--any-card")); card = Some(c.name.clone()); Gravity::Card(c) }
-        _ => panic!("unknown --gravity"),
-    };
-    let mut s = Sim::new(&state, gravity);
-    let warm = steps.min(20);
-    for _ in 0..warm { s.step(); }
-    s.spent = [0.0; 6];
-    let per = (steps - warm).div_ceil(CHUNKS);
-    let (mut done, mut times) = (warm, vec![]);
-    while done < steps {
-        let (k, t) = (per.min(steps - done), Instant::now());
-        for _ in 0..k { s.step(); }
-        times.push(t.elapsed().as_secs_f64() * 1000.0 / k as f64);
-        done += k;
+    let arguments: Vec<String> = std::env::args().skip(1).collect();
+    let given = |name: &str| arguments.iter().any(|a| a == name);
+    let value = |name: &str| arguments.iter().find_map(|a| a.strip_prefix(name)?.strip_prefix('='));
+    let number = |name: &str, default: usize| value(name).map_or(default, |v| v.parse().expect("not a number"));
+
+    let file = arguments.iter().find(|a| !a.starts_with("--")).expect("which file has the starting disk? See README.md");
+    let state: Vec<f64> = bytemuck::pod_collect_to_vec(&std::fs::read(file).expect("cannot read that file"));
+    let steps = number("--steps", 1000).max(WARM_UP + 1);
+    let threads = number("--threads", 8);
+    rayon::ThreadPoolBuilder::new().num_threads(threads).build_global().expect("cannot start the threads");
+    let card = (!given("--processor")).then(|| Card::new(state[0] as usize, given("--any-card")));
+    let gravity_on = card.as_ref().map_or("the processor".to_string(), |c| c.name.clone());
+
+    let mut sim = Sim::new(&state, card);
+    for _ in 0..WARM_UP {
+        sim.step();
     }
-    let count = (steps - warm).max(1) as f64;
-    times.sort_by(f64::total_cmp);
-    let ms = times.get(times.len() / 2).copied().unwrap_or(f64::NAN);
-    let (de, dl) = s.error();
-    println!("{n} bodies, {steps} steps, gravity: {} , {threads} threads", card.as_deref().map_or("processor".into(), |c| format!("{mode} ({c})")));
-    println!("  {ms:.3} ms/step, {:.2} simulated years per second", 10.0 / ms);
-    println!("  {}", PHASES.iter().zip(s.spent).map(|(p, t)| format!("{p} {:.3}", 1000.0 * t / count)).collect::<Vec<_>>().join(", "));
-    println!("  t {:.2} yr, {} bodies left, {} mergers, {} bounces, {} into the star, dE/E {de:.2e}, dL/L {dl:.2e}", s.t, s.x.len(), s.mergers, s.hit_runs, s.accreted);
-    if let Some(out) = opt("out") { std::fs::write(out, bytemuck::cast_slice(&s.state())).unwrap(); }
+    sim.seconds = Seconds::default();
+    let clock = Instant::now();
+    for _ in WARM_UP..steps {
+        sim.step();
+    }
+    let per_step = |seconds: f64| 1000.0 * seconds / (steps - WARM_UP) as f64;
+    let total = per_step(clock.elapsed().as_secs_f64());
+
+    let s = &sim.seconds;
+    println!("{} bodies, {threads} threads, gravity on {gravity_on}", state[0]);
+    println!("  {total:.3} ms per step, {:.2} simulated years per second", settings::STEP * 1000.0 / total);
+    print!("  gravity {:.3}, close passes {:.3}, ", per_step(s.gravity), per_step(s.close_passes));
+    println!("collisions {:.3}, orbits {:.3}, drag {:.3}", per_step(s.collisions), per_step(s.orbits), per_step(s.drag));
+    let (energy, spin) = sim.unexplained();
+    print!("  year {:.2}: {} bodies left, {} mergers, {} bounces, ", sim.time, sim.count(), sim.mergers, sim.bounces);
+    println!("{} fell into the star, lost energy {energy:.2e} and spin {spin:.2e}", sim.fallen);
+    if let Some(file) = value("--out") {
+        std::fs::write(file, bytemuck::cast_slice(&sim.state())).expect("cannot write that file");
+    }
 }

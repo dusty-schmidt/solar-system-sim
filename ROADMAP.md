@@ -1,10 +1,9 @@
 # Roadmap (in order)
-1. Version 1.0: mechanics and speed, before any new feature.
-   - Done: gravity on several cores, faster pair searches, settings rules in the core, benchmark, browser check,
-     automatic tests on GitHub for every push, light particles that feel planets but not each other
-     and that feed planets, clump together and become bodies, starting bodies of all sizes, gravity on the graphics card.
-   - Larger steps for outer bodies only. A larger step for everything is ruled out: the inner orbits and passes close to
-     the star need the small one (results/convergence/NOTES.md, last section).
+1. Version 1.0 (owner, 2026-12-24): the display we have now, with all the calculating done by a Rust engine on the graphics card, and a clean
+   code base to learn from.
+   - The engine runs on one computer and keeps going without a page open. Browsers only show it, and several can watch the same run.
+   - Phones watch; settings are changed on the computer that runs it.
+   - Done: a first step in Rust that matches js/core (engine/).
 2. Kuiper belt: light particles (js/core/particles.js) beyond the outer planets. The mechanics are ready; what is missing is
    sensible starting orbits, and a view and mode that suit them.
 3. Moons. Planets catch bodies now, but the longest hold in three 600 yr heavy runs was 0.5 yr. Needs realistic
@@ -14,6 +13,8 @@
 5. Gas accretion: a sourced model with gap opening instead of the compressed timescale and hard mass cap; then migration.
 6. Oort cloud: thousands of AU and millions of years, with passing stars and galactic tides. A separate mode, not this one.
 7. 3D renderer.
+8. Larger steps for outer bodies only. A larger step for everything is ruled out: the inner orbits and passes close to
+   the star need the small one (results/convergence/NOTES.md, last section).
 
 Done earlier: auto mode for a screen left running; wider disk and local gas supply, so giants form near and beyond the ice line; detail window, materials and formation history; star mass control; close-encounter integration for all pairs (results/convergence/NOTES.md).
 
