@@ -20,7 +20,7 @@ Unpack it and start `solar-system-sim`. A window with text opens, and then the s
 The first time, your computer may warn that it does not know who made this. That is because the program is not signed, which costs money every year.
 - **Windows:** click **More info**, then **Run anyway**.
 - **Mac:** close the warning. Open **System Settings > Privacy & Security**, scroll down to **Security**, click **Open Anyway** and confirm.
-- **Linux:** no warning, but start it from a terminal: `./solar-system-sim`
+- **Linux:** no warning, but start it from a terminal: `./solar-system-sim`. It needs a system from about 2022 or newer (Ubuntu 22.04, for example).
 
 Keep the window with text open while you use the simulator. To stop, press Ctrl+C in it: that saves the run, and the next start goes on from there.
 If you just close it on Windows, you can lose up to the last 5 minutes.

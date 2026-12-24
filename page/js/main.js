@@ -16,7 +16,7 @@ let frame = null, arrived = null; // the picture on screen, and the newest one
 let motion = null; // only on other devices, which get fewer pictures
 const status = text => { $('status').textContent = text; };
 let renderer;
-try { renderer = new Renderer(canvas, $('names')); } catch (e) { status(e.message); throw e; }
+try { renderer = new Renderer(canvas, $('names'), () => render()); } catch (e) { status(e.message); throw e; }
 const tidy = v => +v.toPrecision(6); // for the boxes: 30, not 30.000000000000004
 const earths = m => +(m / EARTH).toPrecision(3);
 $('version').textContent = `v${APP_VERSION}`;

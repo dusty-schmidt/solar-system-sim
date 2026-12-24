@@ -27,14 +27,14 @@ const PAINT = `
   }`;
 
 export class Renderer {
-  constructor(canvas, names) {
+  // redraw: called when the graphics chip is back after it was taken away, as phones do with a page in the background.
+  constructor(canvas, names, redraw) {
     this.canvas = canvas; this.names = names; this.text = names.getContext('2d');
     this.gl = canvas.getContext('webgl', { antialias: false });
     if (!this.gl) throw new Error('This browser cannot draw the system, because WebGL is switched off');
     this.prepare();
-    // A phone may take the graphics chip away from a page in the background.
     canvas.addEventListener('webglcontextlost', e => e.preventDefault());
-    canvas.addEventListener('webglcontextrestored', () => this.prepare());
+    canvas.addEventListener('webglcontextrestored', () => { this.prepare(); redraw(); });
   }
   prepare() {
     const { gl } = this, program = gl.createProgram();
