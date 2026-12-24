@@ -1,4 +1,5 @@
 //! Everything the page shows about one body, worked out from its state and its history.
+use crate::disk::outer_end;
 use crate::history::Birth;
 use crate::materials::*;
 use crate::settings::*;
@@ -70,7 +71,7 @@ impl Sim {
         let family = self.ancestors(id);
 
         // Where the solids came from: the mass that started in each zone of the disk.
-        let width = (s.r_out - s.r_in) / ZONES as f64;
+        let width = (outer_end(s, s.r_in, s.r_out) - s.r_in) / ZONES as f64;
         let zone = |distance: f64| (((distance - s.r_in) / width).max(0.0) as usize).min(ZONES - 1);
         let mut zones = [0.0; ZONES];
         let (mut known, mut swept, mut swept_mass) = (false, 0.0, 0.0);

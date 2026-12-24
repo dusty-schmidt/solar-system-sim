@@ -103,6 +103,9 @@ try {
   const phone = await openTab(AWAY, true);
   check(await phone.until("document.body.classList.contains('watching') && F.cfg.n === 300 && F.t > 20"), 'another device shows the same run');
   check(await phone.js("[...document.querySelectorAll('.control button, .control input')].every(e => e.offsetParent === null)"), 'it has no controls');
+  await phone.js('window.pictures = 0'); await wait(2000);
+  const few = (await phone.js('window.pictures')) / 2;
+  check(few >= 2 && few <= 6, `it gets about 5 pictures per second, to spare mobile internet (${few})`);
   await phone.press('play'); await wait(500);
   check(await phone.js('F.playing'), 'the engine refuses its requests');
   await main.press('play');
@@ -110,8 +113,8 @@ try {
 
   // The details of a body.
   await main.js("document.getElementById('settings').open = false");
-  const heaviest = `(() => { const v = document.getElementById('view'), s = Math.min(v.clientWidth, v.clientHeight) / (2.1 * F.cfg.rOut);
-    const all = [...window.E.bodies.m.keys()].map(i => ({ id: E.bodies.id[i], m: E.bodies.m[i], x: v.clientWidth / 2 + E.pos[3 * i] * s, y: v.clientHeight / 2 - E.pos[3 * i + 1] * s }));
+  const heaviest = `(() => { const v = document.getElementById('view'), s = Math.min(v.clientWidth, v.clientHeight) / (2.6 * F.cfg.rOut);
+    const all = [...window.E.bodies.m.keys()].map(i => ({ id: E.bodies.id[i], m: E.bodies.m[i], x: v.clientWidth / 2 + E.pos[2 * i] * s, y: v.clientHeight / 2 - E.pos[2 * i + 1] * s }));
     return JSON.stringify(all.sort((a, b) => b.m - a.m)[0]); })()`;
   // Ask the engine directly for a picture, to know where the bodies are.
   const peek = `new Promise(done => { import('/js/engine.js').then(({ Engine }) => { const none = () => {};
@@ -120,6 +123,7 @@ try {
     await tab.send('Page.bringToFront'); // a tab in the background does not draw
     await tab.js(peek);
     const big = JSON.parse(await tab.js(heaviest));
+    check(await tab.js('E.bodies.origin.length === E.bodies.m.length && E.bodies.origin.every(d => d >= F.cfg.rIn && d <= F.cfg.rOut * F.cfg.blur)'), 'every body has a place where it formed, for its colour');
     await tab.click(big.x, big.y);
     check(await tab.until(`document.querySelector('#detail b').innerText.startsWith('#${big.id} ')`), `clicking a body on ${name} opens its details`);
     check(await tab.js('Math.abs(D.materials.reduce((a, m) => a + m.share, 0) - 1) < 1e-9 && D.mergers > 0'), 'materials add up and mergers are listed');

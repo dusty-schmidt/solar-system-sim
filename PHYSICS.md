@@ -43,12 +43,17 @@ star, velocities from the centre of mass of everything. In the literature: a dem
 - Gas drag is the same as for a body of a particle's mass.
 
 ## Snow line and gas accretion (ASSUMPTIONS, all in engine/settings.json)
-- The disk spans 0.5-12 AU. iceLine 2.7 AU; solid density x3 beyond it; bodies there are 50% ice.
+- The disk spans 0.5-12 AU. iceLine 2.7 AU; solid density x3 far beyond it; bodies there are 50% ice.
+- None of these borders is a sharp line (engine/src/disk.rs). From 1.8 to 4 AU the ice climbs from 0 to 50% and the density to x3, halfway
+  at 2.7. The solids fade out between 8 and 18 AU, with half left at 12, and fade in from 0.5 to 0.75 AU. One setting, `blur` (1.5, an
+  ASSUMPTION), sets how wide all of these are. The width is a guess, but that they are gradual is not: the snow line moved while the bodies
+  formed (Oka et al. 2011, arXiv:1106.2682), kinds of asteroids are mixed across the belt (DeMeo & Carry 2014, arXiv:1408.2787), and disks
+  seen around other stars fit a fading edge better than a cut-off one (Hughes et al. 2008, arXiv:0801.4763).
 - Solids: 30 Earth masses by default, close to the minimum-mass solar nebula out to 12 AU (about 29, from 7.1 and 30 g/cm^2
   at 1 AU, falling as r^-1.5; Hayashi 1981). The disk here falls as r^-1. The Heavy disk preset has 240.
 - Gas: 100 times the solids, spread as r^-1 out to 30 AU (gasExtent), decaying as exp(-t/3000 yr).
 - Star mass also moves the snow line as mass^2 and shortens the step for heavier stars, and disk mass sets the gas, unless
-  iceLine, dt or gasDiskMass is given (engine/src/settings.rs). Above about 2.1 Suns the whole disk is inside the snow line: no ice.
+  iceLine, dt or gasDiskMass is given (engine/src/settings.rs). Above about 2.1 Suns nearly all of the disk is inside the snow line: little ice.
 - Gas accretion starts at a core of 10 Earth masses (critCore), with an envelope e-folding time of 500 yr there, scaling as
   mass^-3 (heavily compressed). It stops at the lower of 318 Earth masses (crude gap limit) and the gas isolation mass: the gas
   within 2 sqrt(3) Hill radii of the orbit. That is about 20 Earth masses at 1 AU and 250 at 5.2 AU for 0.01 Msun of
