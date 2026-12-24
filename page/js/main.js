@@ -9,8 +9,8 @@ import { BOXES, EARTH, PRESETS, SETTINGS, complete, sameConfig } from './setting
 
 const $ = id => document.getElementById(id);
 const canvas = $('view'), renderer = new Renderer(canvas), camera = new Camera(canvas);
-const view = { camera, selected: null, follow: false, dust: true };
-let frame = null; // the newest picture
+const view = { camera, selected: null };
+let frame = null, arrived = null; // the picture on screen, and the newest one
 const status = text => { $('status').textContent = text; };
 const tidy = v => +v.toPrecision(6); // for the boxes: 30, not 30.000000000000004
 const earths = m => +(m / EARTH).toPrecision(3);
@@ -28,14 +28,7 @@ const engine = new Engine({
     if (view.selected !== null) select(view.selected);
   },
   lost() { disconnected = true; status('No connection to the engine. Trying again...'); },
-  frame(next) {
-    const first = !frame, other = first || next.cfg.seed !== frame.cfg.seed || next.cfg.rOut !== frame.cfg.rOut || next.t < frame.t;
-    const presetsChanged = first || JSON.stringify(next.presets) !== JSON.stringify(frame.presets);
-    frame = next;
-    if (presetsChanged) listPresets();
-    if (other) { camera.fit(frame.cfg); showConfig(frame.cfg); if (!first) select(null); }
-    showRun(); render();
-  },
+  frame(next) { arrived = next; render(); },
   detail({ detail: d }) { if (d.id === view.selected) detail.show(d); },
   export({ t, run }) {
     const link = document.createElement('a');
@@ -89,11 +82,24 @@ function histogram(m) { // mass bins relative to the lightest body: each covers 
     g.fillStyle = '#aaa'; g.font = '9px monospace'; g.fillText(short(2 ** (k * wide)), k * 19, 76);
   });
 }
+// Draws once per refresh of the screen, however often something changes. Drawing every picture that arrives could take longer than the time
+// until the next one, and then the page would fall behind and freeze.
+let planned = false;
 function render() {
-  if (!frame) return;
-  const i = view.selected === null ? -1 : frame.id.indexOf(view.selected);
-  if (view.follow && i >= 0) camera.lookAt(frame.pos[3 * i], frame.pos[3 * i + 1]);
-  renderer.draw(frame, view);
+  if (planned) return;
+  planned = true;
+  requestAnimationFrame(() => {
+    planned = false;
+    if (arrived !== frame) showPicture(arrived);
+    if (frame) renderer.draw(frame, view);
+  });
+}
+function showPicture(next) {
+  const before = frame, first = !before, other = first || next.cfg.seed !== before.cfg.seed || next.cfg.rOut !== before.cfg.rOut || next.t < before.t;
+  frame = next;
+  if (first || JSON.stringify(next.presets) !== JSON.stringify(before.presets)) listPresets();
+  if (other) { camera.fit(frame.cfg); showConfig(frame.cfg); if (!first) select(null); }
+  showRun();
 }
 
 // ---- settings and presets for a new run ----
@@ -157,8 +163,6 @@ $('import').onchange = async e => {
 // ---- looking around: these stay on this page ----
 function select(id) { view.selected = id; if (id === null) detail.hide(); engine.send({ type: 'select', id }); render(); }
 const detail = new DetailWindow($('detail'), { onClose: () => select(null), onSelect: select });
-$('follow').onchange = e => { view.follow = e.target.checked; render(); };
-$('dust').onchange = e => { view.dust = e.target.checked; render(); };
 // Full screen, with only the system and a caption. Esc leaves it. The computer is asked not to blank the screen meanwhile.
 let wakeLock = null;
 async function keepAwake() {
@@ -189,7 +193,7 @@ canvas.onpointermove = e => {
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
   if (!drag.moved && Math.hypot(dx, dy) < 4) return;
   drag = { x: e.clientX, y: e.clientY, moved: true };
-  view.follow = $('follow').checked = false; camera.pan(dx, dy); render();
+  camera.pan(dx, dy); render();
 };
 canvas.onpointercancel = e => { touches.delete(e.pointerId); drag = null; };
 canvas.onpointerup = e => {

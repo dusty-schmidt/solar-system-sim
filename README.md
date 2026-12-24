@@ -73,7 +73,7 @@ in our tests. The rest is simplified, so enjoy the patterns but do not trust the
 - **Giants depend on simple rules.** They form near and beyond the ice line, as expected, but their exact masses and distances
   follow from assumptions about how much gas a planet can reach.
 - **Collisions only merge or bounce.** Nothing shatters, and there are no lasting moons yet.
-- **It starts with small bodies, not dust.** The faint haze is decoration.
+- **It starts with small bodies, not dust.** How dust grows into those is not simulated.
 
 [PHYSICS.md](PHYSICS.md) has the methods, sources and assumptions.
 

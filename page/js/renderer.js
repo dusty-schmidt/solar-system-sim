@@ -6,10 +6,6 @@ export class Renderer {
     const { c, g } = this, w = c.width = c.clientWidth, h = c.height = c.clientHeight;
     const cam = view.camera, sx = x => cam.x(x), sy = y => cam.y(y);
     g.fillStyle = '#05070d'; g.fillRect(0, 0, w, h);
-    if (view.dust) { // COSMETIC ONLY: not simulated, no physical effect.
-      g.fillStyle = `rgba(170,140,100,${0.12 * Math.exp(-f.t / f.cfg.gasTau)})`;
-      g.beginPath(); g.arc(sx(0), sy(0), f.cfg.rOut * cam.scale, 0, 7); g.moveTo(sx(f.cfg.rIn), sy(0)); g.arc(sx(0), sy(0), f.cfg.rIn * cam.scale, 0, 7, true); g.fill();
-    }
     g.fillStyle = '#ffd35a'; g.beginPath(); g.arc(sx(0), sy(0), 7, 0, 7); g.fill();
     g.fillStyle = '#8b93a8'; // light particles and their clumps, under the bodies
     for (let i = 0; i < f.dots.length; i += 3) {

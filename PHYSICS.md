@@ -16,7 +16,7 @@ star, velocities from the centre of mass of everything. In the literature: a dem
 - On the graphics card the pull between bodies is right to about 6 digits instead of 15. See results/NOTES.md for long runs.
 
 ## Approximations
-- Starts with planetesimals, not micron dust. The dust haze is cosmetic only.
+- Starts with planetesimals, not micron dust.
 - Radii are inflated 50x (3000 kg/m^3) so growth is visible on short runs; this speeds up accretion unrealistically.
 - Close encounters: a pair that comes close is moved in many small steps (Chambers 1999, engine/src/close_passes.rs).
   Collisions are looked for once per step, along a straight line from where each body was to where it is. Bodies inside 0.1 AU are absorbed by the star.
