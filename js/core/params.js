@@ -80,9 +80,17 @@ export function makeConfig(input = {}, extra = []) {
   return cfg;
 }
 
+// Starting points offered in the page and as --preset=name in the tools. Each lists only what differs from the defaults.
 export const PRESETS = {
   default: { label: 'Default', config: {} },
-  'heavy-disk': { label: 'Heavy disk (BOOSTED: 240 Earth masses of solids)', config: { diskMass: 240 * EARTH } },
+  quick: { label: 'Quick look (few bodies)', config: { n: 300 } },
+  'quick-giants': { label: 'Quick giants', config: { n: 300, diskMass: 400 * EARTH } },
+  'heavy-disk': { label: 'Heavy disk', config: { diskMass: 240 * EARTH } },
+  equal: { label: 'Equal bodies', config: { sizeRange: 1 } },
+  rubble: { label: 'Light particles', config: { n: 500, particles: 2000 } },
+  'small-star': { label: 'Small star', config: { starMass: 0.5 } },
+  'big-star': { label: 'Big star', config: { starMass: 2 } },
+  'graphics-card': { label: 'Graphics card test (10,000 bodies)', config: { n: 10000 } },
 };
 // Average mass of a starting body: the solids that are not in light particles, over the number of bodies.
 export const particleMass = c => c.particles ? c.diskMass * c.particleShare / c.particles : 0;

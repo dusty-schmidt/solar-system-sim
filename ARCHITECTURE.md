@@ -20,6 +20,7 @@
 | core/auto.js | auto mode: pace, when a system is settled, the next system's settings |
 | worker.js | runs the simulation off the page thread and sends views of it to the page |
 | ui/main.js | controls, saving, and the wiring between worker, camera, renderer and detail window |
+| ui/presets.js | the user's own presets, kept in the browser |
 | ui/camera.js | AU to pixels and back: fit, zoom, pan, picking |
 | ui/renderer.js, ui/detail.js | drawing the view; the detail window |
 | tools/ | headless run, reference check, parameter sweep, speed benchmark, browser check |
