@@ -66,3 +66,20 @@ The whole page, simulated years per second at the highest speed, same machine, o
 | 10,000 | 0.25 | 0.22 to 0.25 | 0.77 |
 
 At 10,000 bodies a step on the card takes about 13 ms, and gravity is only 3 of them. The rest is orbits, close passes and collisions, on one core.
+
+## The engine in Rust, trial (2026-12-24)
+
+`engine/` on the reference machine, outside the browser: gravity on the RTX 5070 Ti, the rest on 8 fast cores. Milliseconds per step. A backup was running
+during all runs, using about 40% of one core. The JavaScript column is js/core with the same card and 8 gravity threads, in Node 26.
+
+| Bodies | JavaScript | Rust | of which gravity | close passes | collisions | orbits | drag |
+|---|---|---|---|---|---|---|---|
+| 2,500 | - | 0.88 | 0.60 | 0.13 | 0.08 | 0.02 | 0.04 |
+| 5,000 | - | 1.98 | 1.23 | 0.33 | 0.18 | 0.06 | 0.11 |
+| 10,000 | 10.0 to 10.3 | 3.9 | 2.3 | 0.7 | 0.35 | 0.09 | 0.22 |
+| 20,000 | 34.6 | 8.0 | 4.7 | 1.6 | 0.9 | 0.17 | 0.39 |
+| 50,000 | - | 21.6 | 13.6 | 4.6 | 2.4 | 0.32 | 0.80 |
+
+- At 10,000 bodies: one core 5.2, all 24 cores 4.1. Gravity on the processor instead of the card: 12.8 on 8 cores, 10.3 on 24.
+- Gravity on the card in 64 bits: 15.5 at 10,000 bodies and 320 at 50,000. So 64 bits are quicker on the processor, and this mode was removed.
+- After 100 steps the card and the processor had the same bodies, with positions within 2.4e-8 AU (median 1e-11).
