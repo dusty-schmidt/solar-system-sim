@@ -13,6 +13,9 @@ const DISK = 30 * EARTH;
 export const SCHEMA = [
   num('seed', 1, -2147483648, 4294967295, '', 'setup', 'random seed of the initial disk'),
   num('n', 500, 1, 5000, 'bodies', 'setup', 'initial planetesimal count (UI allows 2000)'),
+  num('particles', 0, 0, 20000, 'particles', 'setup', 'light particles that feel the bodies but not each other (UI allows 5000)'),
+  num('particleIn', 0.5, 0.05, 1000, 'AU', 'setup', 'inner edge of the light particles; follows rIn unless given'),
+  num('particleOut', 12, 0.1, 1000, 'AU', 'setup', 'outer edge of the light particles; follows rOut unless given'),
   num('starMass', 1, 0.05, 20, 'Msun', 'setup', 'initial star mass'),
   num('diskMass', DISK, 1e-9, 0.05, 'Msun', 'assumption', 'total solid mass'),
   num('rIn', 0.5, 0.05, 100, 'AU', 'assumption', 'disk inner edge'),
@@ -45,12 +48,15 @@ export const SCHEMA = [
 export const defaults = () => Object.fromEntries(SCHEMA.map(p => [p.key, p.default]));
 
 // Settings that follow from another one unless they are given too.
+// - Light particles start where the bodies do.
 // - Gas goes with the solids, at the usual ratio.
 // - Snow line 2.7 AU (M/Msun)^2 (ASSUMPTION: luminosity ~ M^4 and a thin disk; newer models, e.g. arXiv:0710.1065, find a
 //   weaker dependence), and a shorter step for heavier stars so that every orbit keeps the same number of steps.
 const param = key => SCHEMA.find(p => p.key === key);
 const inRange = (key, v) => Math.min(param(key).max, Math.max(param(key).min, v));
 const FOLLOWS = {
+  particleIn: c => c.rIn,
+  particleOut: c => c.rOut,
   gasDiskMass: c => inRange('gasDiskMass', GAS_TO_SOLIDS * c.diskMass),
   iceLine: c => inRange('iceLine', param('iceLine').default * c.starMass ** 2),
   dt: c => param('dt').default / Math.sqrt(Math.max(1, c.starMass)),

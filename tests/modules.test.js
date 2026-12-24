@@ -10,7 +10,7 @@ import { migrate, VERSION } from '../js/core/save.js';
 const read = f => JSON.parse(readFileSync(new URL(`./fixtures/${f}`, import.meta.url)));
 const hash = s => { const h = createHash('sha256'); for (const k of ['x', 'y', 'z', 'vx', 'vy', 'vz', 'm', 'id']) h.update(Buffer.from(Float64Array.from(s[k]).buffer)); return h.digest('hex'); };
 
-for (const v of [1, 2, 4, 5]) test(`real version ${v} save loads and continues exactly`, () => {
+for (const v of [1, 2, 4, 5, 6]) test(`real version ${v} save loads and continues exactly`, () => {
   const save = read(`save-v${v}.json`), want = read(`save-v${v}.expected.json`);
   assert.equal(save.version, v);
   assert.equal(migrate(save).version, VERSION);

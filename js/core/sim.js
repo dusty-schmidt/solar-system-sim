@@ -6,6 +6,7 @@ import { EARTH, G, defaults, makeConfig } from './params.js';
 import { TRACKED } from './materials.js';
 import { makeDisk } from './disk.js';
 import { hybridDrift, splitForces } from './encounter.js';
+import { Particles, makeParticles } from './particles.js';
 import { solvers } from './solvers.js';
 import { PROCESSES } from './processes/index.js';
 import { collide } from './processes/collisions.js';
@@ -19,6 +20,7 @@ const FIELDS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'm', 'id', 'ice', 'gas', ...TRA
 
 export class Sim {
   // options: threads - gravity threads to use (default 1; results do not depend on it, call close() when done);
+  //          particles - light particles { x, y, z, vx, vy, vz } to use instead of the ring set by cfg.particles;
   //          processes, collisionModels - extra modules for this simulation only (see ARCHITECTURE.md).
   constructor(cfg = {}, bodies, options = {}) {
     this.threads = options.threads ?? 1;
@@ -38,6 +40,7 @@ export class Sim {
     list.forEach((b, i) => { for (const k of FIELDS) this[k][i] = b[k] ?? (k === 'id' ? i + 1 : 0); });
     this.m0 = this.cfg.diskMass / this.cfg.n;
     this.px.set(this.x); this.py.set(this.y); this.pz.set(this.z);
+    this.particles = new Particles(options.particles ?? makeParticles(this));
     this.state = Object.fromEntries(this.processes.map(p => [p.name, p.init?.(this) ?? {}]));
     this.forces();
     this.initial = this.totals();
@@ -75,7 +78,7 @@ export class Sim {
     let mass = 0, ice = 0, largest = 0;
     for (let i = 0; i < this.n; i++) { mass += this.m[i]; ice += this.ice[i]; largest = Math.max(largest, this.m[i]); }
     const extra = Object.assign({}, ...this.processes.map(p => p.diagnostics?.(this) ?? {}));
-    return { t: this.t, n: this.n, mergers: this.mergers, accreted: this.accreted, starMass: this.M, diskMass: mass, iceMass: ice,
+    return { t: this.t, n: this.n, particles: this.particles.n, particlesHitBody: this.particles.hitBody, particlesHitStar: this.particles.hitStar, mergers: this.mergers, accreted: this.accreted, starMass: this.M, diskMass: mass, iceMass: ice,
       ...extra, largestEarth: largest / EARTH,
       dE: res[0] / Math.abs(i0[0]), dL: Math.hypot(res[1], res[2], res[3]) / Math.hypot(i0[1], i0[2], i0[3]) };
   }
@@ -87,18 +90,26 @@ export class Sim {
   }
   kick(h) {
     for (let i = 0; i < this.n; i++) { this.vx[i] += h * this.ax[i]; this.vy[i] += h * this.ay[i]; this.vz[i] += h * this.az[i]; }
+    this.particles.kick(h);
   }
   jump(h) {
     const [px, py, pz] = this.momentum(), k = h / this.M;
     for (let i = 0; i < this.n; i++) { this.x[i] += k * px; this.y[i] += k * py; this.z[i] += k * pz; }
+    this.particles.shift(k * px, k * py, k * pz);
   }
-  drift(h) { hybridDrift(this, h, G * this.M); }
-  forces() { this.solver.accelerations(this); splitForces(this); }
+  drift(h) {
+    const mu = G * this.M, p = this.particles;
+    if (p.n) p.beforeDrift(this);
+    hybridDrift(this, h, mu);
+    if (p.n) p.drift(this, h, mu);
+  }
+  forces() { this.solver.accelerations(this); splitForces(this); this.particles.forces(this); }
   step() {
     const h = this.cfg.dt;
-    this.px.set(this.x); this.py.set(this.y); this.pz.set(this.z);
+    this.px.set(this.x); this.py.set(this.y); this.pz.set(this.z); this.particles.begin();
     this.kick(h / 2); this.jump(h / 2); this.drift(h); this.jump(h / 2);
     this.t += h; this.steps++;
+    if (this.particles.n) this.particles.absorb(this);
     this.run('drift', h);
     this.forces();
     this.kick(h / 2);
@@ -144,19 +155,20 @@ export class Sim {
   }
   serialize() {
     const o = { version: VERSION, cfg: this.cfg, t: this.t, steps: this.steps, M: this.M, m0: this.m0, mergers: this.mergers,
-      accreted: this.accreted, lost: this.lost, initial: this.initial, events: this.events, state: this.state };
+      accreted: this.accreted, lost: this.lost, initial: this.initial, events: this.events, state: this.state, particles: this.particles.serialize() };
     for (const k of FIELDS) o[k] = Array.from(this[k]);
     return structuredClone(o);
   }
   static deserialize(save, options) {
     const o = migrate(save), n = o.m.length;
     if (!FIELDS.every(k => Array.isArray(o[k]) && o[k].length === n && o[k].every(Number.isFinite))) throw new Error('Corrupt snapshot');
-    const s = new Sim({ ...defaults(), ...o.cfg }, [], options); // a setting missing from a save gets the default, as it always has
+    const s = new Sim({ ...defaults(), ...o.cfg }, [], { ...options, particles: [] }); // a setting missing from a save gets the default, as it always has
     s.alloc(n);
     for (const k of FIELDS) s[k].set(o[k]);
     for (const k of ['t', 'steps', 'M', 'm0', 'mergers', 'accreted', 'initial', 'events']) s[k] = structuredClone(o[k]);
     Object.assign(s.lost, structuredClone(o.lost));
     for (const k in o.state) s.state[k] = { ...s.state[k], ...o.state[k] };
+    s.particles = Particles.deserialize(o.particles);
     s.px.set(s.x); s.py.set(s.y); s.pz.set(s.z);
     s.forces();
     return s;

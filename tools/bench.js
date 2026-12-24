@@ -13,6 +13,9 @@ const CASES = {
   'default-500': { make: threads => new Sim({ n: 500, seed: 1 }, undefined, { threads }), steps: 1500 },
   'default-2000': { make: threads => new Sim({ n: 2000, seed: 1 }, undefined, { threads }), steps: 250 },
   'heavy-500': { make: threads => new Sim({ n: 500, seed: 1, ...heavy }, undefined, { threads }), steps: 1500 },
+  'light-2000': { make: threads => new Sim({ n: 500, seed: 1, particles: 2000 }, undefined, { threads }), steps: 500 },
+  // A late system: few bodies, many light particles.
+  'belt-5000': { make: threads => new Sim({ n: 20, seed: 1, particles: 5000 }, undefined, { threads }), steps: 500 },
   // 204 bodies with two gas giants: many close encounters.
   giants: { make: threads => Sim.deserialize(saved('bench-giants.json'), { threads }), steps: 3000 },
 };

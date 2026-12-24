@@ -18,6 +18,15 @@ The star moves consistently (barycentric velocities, heliocentric positions).
   It is not derived from a gas model. The gas has no gravity.
 - Reported drift excludes bookkept drag, merger and star-accretion changes.
 
+## Light particles (js/core/particles.js)
+- "Test particles": massless, pulled by the star and by every body, but not by each other. They cannot build planets or slow
+  them down, so use them for a population too light to matter to the planets, such as a belt.
+- Close passes are integrated with the same split as between bodies. The body's path during the step is a polynomial of degree 5
+  through its start and end. Against the body-body integrator, with a body of 1e-25 Suns in the particle's place, positions agree within
+  1e-7 AU over 3 years, including a pass at 0.17 Hill radii (tests/particles.test.js).
+- No gas drag: its strength depends on a body's mass, which they do not have.
+- A particle that touches a body (inflated radius) or comes within 0.1 AU of the star is removed and counted.
+
 ## Snow line and gas accretion (ASSUMPTIONS, all in js/core/params.js)
 - The disk spans 0.5-12 AU. iceLine 2.7 AU; solid density x3 beyond it; bodies there are 50% ice.
 - Solids: 30 Earth masses by default, close to the minimum-mass solar nebula out to 12 AU (about 29, from 7.1 and 30 g/cm^2

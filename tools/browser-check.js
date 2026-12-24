@@ -72,8 +72,11 @@ try {
   check((await js('F.pos[0]')) !== x0, 'bodies move smoothly at slow speed');
   await wait(3000); await press('play'); await wait(200);
   check((await js('F.t')) >= 0.02, 'a slow run still steps forward');
-  await js(`window.confirm = () => true; const q = document.getElementById('speed'); q.value = 3; q.oninput({ target: q });
-    document.getElementById('diskMass').value = 400; document.getElementById('diskMass').oninput(); document.getElementById('n').value = 400`);
+  await js(`window.confirm = () => true; document.getElementById('n').value = 50; document.getElementById('particles').value = 300`);
+  await press('restart'); await slider(1); await press('play'); await wait(1500); await press('play'); await wait(300);
+  check((await js('F.dots.length / 3 + F.diag.particlesHitBody + F.diag.particlesHitStar')) === 300 && (await js('F.t')) > 0 && (await text('#diag')).includes('light '), 'light particles run along and are counted');
+  await js(`const q = document.getElementById('speed'); q.value = 3; q.oninput({ target: q });
+    document.getElementById('diskMass').value = 400; document.getElementById('diskMass').oninput(); document.getElementById('n').value = 400; document.getElementById('particles').value = 0`);
   await press('restart'); await press('play');
   await wait(9000);
   await press('play'); await wait(300);

@@ -1,7 +1,8 @@
 // Versioned save format. MIGRATIONS[v] turns a version v save into version v+1.
 import { TRACKED, splitSolids } from './materials.js';
+import { Particles } from './particles.js';
 import { defaults } from './params.js';
-export const VERSION = 6;
+export const VERSION = 7;
 
 export const MIGRATIONS = {
   // v1: no composition or gas. Bodies are plain solids and keep perfect merging.
@@ -27,6 +28,8 @@ export const MIGRATIONS = {
   },
   // v5: gas was available everywhere, at any distance from the star.
   5: o => ({ ...o, version: 6, cfg: { gasExtent: 0, ...o.cfg } }),
+  // v6: no light particles.
+  6: o => ({ ...o, version: 7, particles: new Particles().serialize() }),
 };
 
 export function migrate(save) {

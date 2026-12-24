@@ -43,6 +43,8 @@ Changes to the disk or star apply when you press **Restart from seed**.
   once the system has settled, a new one starts, with the solids and star varied around the settings you began with. It
   carries on after a reload; after a reboot, start `serve.py` and open the page again. The slowest setting of the speed slider
   is also one year in 17 minutes.
+- **Add light particles.** They feel the planets but not each other, so thousands are cheap. Set light particles to 2000,
+  restart, and watch planets stir and clear them. They show as small grey dots and cannot grow into planets.
 - **Change the seed** for a different starting disk. The same settings and seed start the same system.
 - **Scroll to zoom out** (pinch on a phone) to find planets that were thrown far out.
 

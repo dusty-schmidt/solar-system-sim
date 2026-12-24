@@ -11,6 +11,8 @@ export class Canvas2DRenderer {
       g.beginPath(); g.arc(sx(0), sy(0), f.cfg.rOut * cam.scale, 0, 7); g.moveTo(sx(f.cfg.rIn), sy(0)); g.arc(sx(0), sy(0), f.cfg.rIn * cam.scale, 0, 7, true); g.fill();
     }
     g.fillStyle = '#ffd35a'; g.beginPath(); g.arc(sx(0), sy(0), 7, 0, 7); g.fill();
+    g.fillStyle = '#8b93a8'; // light particles: all the same size, under the bodies
+    for (let i = 0; i < f.dots.length; i += 3) g.fillRect(sx(f.dots[i]) - 0.75, sy(f.dots[i + 1]) - 0.75, 1.5, 1.5);
     let m0 = Infinity; for (const m of f.m) m0 = Math.min(m0, m);
     const radius = i => Math.min(11, 1.5 * Math.cbrt(f.m[i] / m0)); // marker size, not physical radius
     for (let i = 0; i < f.m.length; i++) {

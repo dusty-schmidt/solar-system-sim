@@ -22,6 +22,7 @@ export default {
     }
     // The gas takes momentum away; re-centre on the new barycentre, then book the E and L change.
     for (let i = 0; i < s.n; i++) { s.vx[i] -= dpx / Mt; s.vy[i] -= dpy / Mt; s.vz[i] -= dpz / Mt; }
+    s.particles.boost(-dpx / Mt, -dpy / Mt, -dpz / Mt);
     const [qx, qy, qz] = s.momentum();
     dE = (qx * qx + qy * qy + qz * qz - px * px - py * py - pz * pz) / (2 * s.M);
     for (let i = 0; i < s.n; i++) {

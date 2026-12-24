@@ -25,3 +25,14 @@ Letting idle helper threads spin instead of sleep gained up to 20% at 500 bodies
 Full runs with `--threads=8` (30000 yr, n=500) ended exactly as the one-thread runs in sweep-wide-disk.csv did: the default disk,
 seed 1, with 288 bodies and 212 mergers in 527 s instead of 1225 s; the 240 Earth-mass disk, seed 3, with 164 bodies, 336 mergers and
 two giants. Firefox 162 ran the worker at 38 simulated years per second on 8 threads, and 21.5 on one thread without the headers.
+
+Light particles (0.9.7), measured on a slower 4-core cloud machine, so do not compare with the table at the top. Milliseconds per step:
+
+| Case | 1 thread | 3 threads |
+|---|---|---|
+| light-2000 (500 bodies, 2000 light particles) | 14.6 | 8.6 |
+| belt-5000 (20 bodies, 5000 light particles) | 3.1 | 3.0 |
+| belt-5000 with the 5000 as ordinary bodies of almost no mass | 155 | not measured |
+
+With hundreds of bodies most of the time goes to their pull on the particles, which the threads share. With few bodies it goes to
+moving the particles along their orbits, which runs on one thread.

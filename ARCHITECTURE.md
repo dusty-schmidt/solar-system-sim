@@ -7,9 +7,10 @@
 | core/params.js | parameter schema, presets, validation, and the settings that follow from others |
 | core/sim.js | state arrays, Wisdom-Holman step, diagnostics, save/load |
 | core/disk.js | starting conditions: the planetesimal disk |
+| core/particles.js | light particles: pulled by the star and the bodies, pulling on nothing |
 | core/encounter.js | hybrid close-encounter integration |
 | core/sweep.js | shared helpers for the sorted pair searches |
-| core/solvers.js, gravity-pool.js, gravity-thread.js | body-body gravity, on one thread or several |
+| core/solvers.js, gravity-pool.js, gravity-thread.js | gravity between bodies and on light particles, on one thread or several |
 | core/processes/ | physics processes run by the step loop |
 | core/materials.js | materials, elements, disk temperature |
 | core/biography.js | everything the detail window shows about a body |
@@ -37,6 +38,14 @@ body-body gravity (all pairs, grows with the square of the body count), then the
   memory; it is never saved.
 - A change that is only meant to make things faster must leave `node tools/reference.js` at plain MATCH.
 
+## Light particles
+`sim.particles` (core/particles.js) takes the same step as the bodies. `cfg.particles` starts a ring of them between `particleIn`
+and `particleOut`; `new Sim(cfg, bodies, { particles: [{ x, y, z, vx, vy, vz }] })` starts them anywhere (position from the star,
+barycentric velocity, as for bodies).
+- They must never change the bodies, not even by rounding (tests/particles.test.js), so energy and momentum books ignore them.
+- A process that moves the origin (the star) must call `s.particles.shift(...)`, and one that changes the velocity frame must call
+  `s.particles.boost(...)`, as star.js, drag.js and gas.js do. Otherwise the particles get a kick that does not exist.
+
 ## Add a parameter
 Add one entry to SCHEMA in params.js (name, units, default, range, description, kind), then read `s.cfg.name`.
 It is validated, saved and accepted by the tools as `--name=value`. A UI control is added by hand.
@@ -55,7 +64,7 @@ See the interface at the top of core/processes/index.js. Add it to PROCESSES, or
 - Collision model: add to `collisionModels` in collisions.js, or pass `{ collisionModels: { name: model } }` to one Sim;
   `resolve(sim, i, j)` returns `{type}` or `{apply(sim, i, j, dead)}`. Fragmentation can create bodies with `sim.addBodies`.
 - Gravity solver: see core/solvers.js; select it with the `solver` parameter.
-- Another view (3D): the worker sends frames `{ t, pos (x, y, z per body), m, id, ice, gas, cfg, diag, events }` about 20 times a
+- Another view (3D): the worker sends frames `{ t, pos (x, y, z per body), dots (x, y, z per light particle), m, id, ice, gas, cfg, diag, events }` about 20 times a
   second. Replace ui/camera.js and ui/renderer.js; main.js only calls `camera.fit/zoom/pan/lookAt/pick` and `renderer.draw(frame, view)`.
 
 ## Materials and history

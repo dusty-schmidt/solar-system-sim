@@ -13,6 +13,7 @@ export default {
         s.M += s.m[i]; s.accreted++;
         s.compact(new Set([i]));
         for (let k = 0; k < s.n; k++) { s.x[k] -= qx; s.y[k] -= qy; s.z[k] -= qz; }
+        s.particles.shift(-qx, -qy, -qz);
       });
     }
   },
