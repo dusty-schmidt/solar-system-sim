@@ -15,6 +15,7 @@ export const SCHEMA = [
   num('n', 500, 1, 5000, 'bodies', 'setup', 'initial planetesimal count (UI allows 2000)'),
   num('particles', 0, 0, 20000, 'particles', 'setup', 'light particles that feel the bodies but not each other (UI allows 5000)'),
   num('particleShare', 0.5, 0, 0.99, '', 'assumption', 'share of diskMass that starts in the light particles, if there are any'),
+  bool('clumping', true, 'setup', 'light particles that touch merge, and clumps become full bodies while there are fewer than n'),
   num('particleIn', 0.5, 0.05, 1000, 'AU', 'setup', 'inner edge of the light particles; follows rIn unless given'),
   num('particleOut', 12, 0.1, 1000, 'AU', 'setup', 'outer edge of the light particles; follows rOut unless given'),
   num('starMass', 1, 0.05, 20, 'Msun', 'setup', 'initial star mass'),

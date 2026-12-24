@@ -21,10 +21,11 @@ export default {
       s.vx[i] += dx; s.vy[i] += dy; s.vz[i] += dz;
       dpx += s.m[i] * dx; dpy += s.m[i] * dy; dpz += s.m[i] * dz; Mt += s.m[i];
     }
-    const p = s.particles, t0 = c.stopTime0 * Math.cbrt(p.mass / s.m0) / diss;
-    for (let i = 0; i < (p.mass ? p.n : 0); i++) {
+    const p = s.particles;
+    for (let i = 0; i < p.n; i++) {
+      if (!p.m[i]) continue;
       const x = p.x[i], y = p.y[i], R = Math.sqrt(x * x + y * y) || 1e-9, vg = (1 - c.eta) * Math.sqrt(s.G * s.M / R);
-      const f = -Math.expm1(-h / (t0 * Math.sqrt(x * x + y * y + p.z[i] * p.z[i]) ** c.gasPower));
+      const f = -Math.expm1(-h / (c.stopTime0 * Math.cbrt(p.m[i] / s.m0) / diss * Math.sqrt(x * x + y * y + p.z[i] * p.z[i]) ** c.gasPower));
       p.vx[i] += f * (sx - vg * y / R - p.vx[i]); p.vy[i] += f * (sy + vg * x / R - p.vy[i]); p.vz[i] += f * (sz - p.vz[i]);
     }
     // The gas takes momentum away; re-centre on the new barycentre, then book the E and L change.

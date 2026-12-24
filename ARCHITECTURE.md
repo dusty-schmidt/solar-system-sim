@@ -7,7 +7,7 @@
 | core/params.js | parameter schema, presets, validation, and the settings that follow from others |
 | core/sim.js | state arrays, Wisdom-Holman step, diagnostics, save/load |
 | core/disk.js | starting conditions: the planetesimal disk |
-| core/particles.js | light particles: pulled by the star and the bodies, pulling on nothing, swept up by bodies |
+| core/particles.js | light particles: pulled by the star and the bodies, pulling on nothing; they clump, feed bodies and become bodies |
 | core/encounter.js | hybrid close-encounter integration |
 | core/sweep.js | shared helpers for the sorted pair searches |
 | core/solvers.js, gravity-pool.js, gravity-thread.js | gravity between bodies and on light particles, on one thread or several |
@@ -42,8 +42,8 @@ body-body gravity (all pairs, grows with the square of the body count), then the
 `sim.particles` (core/particles.js) takes the same step as the bodies. `cfg.particles` starts a ring of them between `particleIn`
 and `particleOut`; `new Sim(cfg, bodies, { particles: [{ x, y, z, vx, vy, vz }] })` starts them anywhere (position from the star,
 barycentric velocity, as for bodies).
-- `cfg.particleShare` of the solids is in them; `sim.particles.mass` is the mass of each. Energy and momentum books count only the
-  bodies and the star, so what a body sweeps up is booked as coming from outside (`feed`), as gas is.
+- `cfg.particleShare` of the solids is in them; `sim.particles.m` holds the mass of each and `count` how many first particles it is made of. Energy and momentum books count only the
+  bodies and the star, so what a body sweeps up, or a clump that becomes a body, is booked as coming from outside (`feed`), as gas is.
 - With a share of 0 they must never change the bodies, not even by rounding (tests/particles.test.js).
 - A process that moves the origin (the star) must call `s.particles.shift(...)`, and one that changes the velocity frame must call
   `s.particles.boost(...)`, as star.js, drag.js and gas.js do. Otherwise the particles get a kick that does not exist.
@@ -66,7 +66,7 @@ See the interface at the top of core/processes/index.js. Add it to PROCESSES, or
 - Collision model: add to `collisionModels` in collisions.js, or pass `{ collisionModels: { name: model } }` to one Sim;
   `resolve(sim, i, j)` returns `{type}` or `{apply(sim, i, j, dead)}`. Fragmentation can create bodies with `sim.addBodies`.
 - Gravity solver: see core/solvers.js; select it with the `solver` parameter.
-- Another view (3D): the worker sends frames `{ t, pos (x, y, z per body), dots (x, y, z per light particle), m, id, ice, gas, cfg, diag, events }` about 20 times a
+- Another view (3D): the worker sends frames `{ t, pos (x, y, z per body), dots (x, y, z per light particle), dotSize, m, id, ice, gas, cfg, diag, events }` about 20 times a
   second. Replace ui/camera.js and ui/renderer.js; main.js only calls `camera.fit/zoom/pan/lookAt/pick` and `renderer.draw(frame, view)`.
 
 ## Materials and history

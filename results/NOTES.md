@@ -83,3 +83,17 @@ drag. So they form close in and do not migrate. Drag is not the cause.
 - By 1500 yr the bodies had swept up 25-27% of the particles, about 30 Earth masses, or a fifth of the mass in bodies.
 - For the same total, planets come out smaller: the bodies start half as heavy, and the particles cannot clump. Three seeds are too few to
   say how much the food adds to the single heaviest body.
+
+## Light particles that clump (0.9.9, 2026-12-24)
+As above, with 1000 particles, 1500 yr, seeds 1-3:
+
+| | heaviest body | swept up by bodies | new bodies from clumps | bodies at the end |
+|---|---|---|---|---|
+| no clumping | 11.2, 12.5, 12.4 | 28, 28, 26% | - | 90, 88, 101 |
+| clumping | 11.3, 10.8, 10.2 | 32, 34, 38% | 60, 51, 51 | 117, 122, 115 |
+
+- A first rule, that a clump needed the mass of a starting body (13 particles here), made no new body in any of the three runs:
+  without pulling on each other, particles rarely meet that often. Now any clump becomes a body while there are fewer than n.
+- About half of the particles are still orbiting at 1500 yr.
+- Cost of clumping on the 4-core cloud machine, one thread: 7.07 to 7.21 ms per step (500 bodies, 2000 particles) and 2.68 to 3.28
+  (20 bodies, 5000 particles).
