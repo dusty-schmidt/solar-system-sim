@@ -1,6 +1,6 @@
 // Auto mode: a run left on a screen. The pace follows the collisions, and a settled system makes way for a new one.
 // The numbers are choices about viewing, not physics. They were fitted to measured merger times (30, 240 and 400 Earth
-// masses, n=500) so that a cycle lasts about three days; nothing here changes the simulation.
+// masses, n=500); whole cycles run with this code took 2.1 to 3.0 days (n=300 and 500). Nothing here changes the simulation.
 export const AUTO = {
   slowest: 0.001, fastest: 0.1, // simulated years per second: one year in 17 minutes to one year in 10 seconds
   recent: 5, secondsPerMerger: 500, // each of the last few mergers gets about this much screen time
