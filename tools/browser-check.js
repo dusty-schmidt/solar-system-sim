@@ -36,7 +36,7 @@ const tap = id => `(() => { const v = document.getElementById('view'), s = Math.
 
 try {
   let target;
-  for (let i = 0; i < 60 && !target; i++) {
+  for (let i = 0; i < 240 && !target; i++) { // up to a minute: cold starts on GitHub are slow
     await wait(250);
     try { target = (await (await fetch(`http://127.0.0.1:${port + 1}/json`)).json()).find(t => t.type === 'page'); } catch { /* not up yet */ }
   }
