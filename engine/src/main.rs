@@ -1,18 +1,19 @@
-//! Starts the engine. Without options it shows the simulation at http://127.0.0.1:8765/.
+//! Starts the engine. Without options it shows the simulation in the browser, at http://127.0.0.1:8765/.
 //! `solar-engine measure` runs without a page and prints how long each part of a step takes.
 use solar_engine::card::Card;
+use solar_engine::launch::{PORTS, already_runs, listen, open_browser};
 use solar_engine::server::Server;
 use solar_engine::settings::Settings;
 use solar_engine::show::{Message, Request, Screen, Show};
 use solar_engine::sim::{Seconds, Sim};
-use std::net::TcpListener;
 use std::path::PathBuf;
 use std::sync::{Arc, mpsc::channel};
 use std::time::Instant;
 
-const HELP: &str = "usage: solar-engine [--port=8765] [--data=FOLDER] [--page=FOLDER]
+const HELP: &str = "usage: solar-engine [--port=8765] [--data=FOLDER] [--page=FOLDER] [--no-open]
        solar-engine measure [--steps=1000] [--SETTING=VALUE ...]     settings.json lists the settings
-Both: --threads=8, --processor (do not use the graphics card), --any-card (also one imitated by software)";
+Both: --threads=8, --processor (do not use the graphics card), --any-card (also one imitated by software)
+--no-open does not open the browser; --page reads the page from a folder instead of the program itself";
 
 /// The first steps are slower, because everything is still starting up. They are not timed.
 const WARM_UP: usize = 20;
@@ -56,16 +57,24 @@ fn main() {
 }
 
 fn show(mut options: Options, card: Option<Card>) {
-    let port = options.number("port", 8765);
+    let ports = options.take("port").map_or(PORTS, |p| p.parse().map_or_else(|_| stop("--port needs a number up to 65535"), |p| p..=p));
+    let open = options.take("no-open").is_none();
     let home = std::env::var("HOME").or(std::env::var("USERPROFILE")).unwrap_or(".".to_string());
     let data = options.take("data").map_or(PathBuf::from(home).join(".local/share/solar-system-sim"), PathBuf::from);
-    let page = options.take("page").map_or(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../page"), PathBuf::from);
+    let page = options.take("page").map(PathBuf::from);
     if let Some(unknown) = options.0.first() {
         stop(&format!("Unknown option: {unknown}"));
     }
+    if let Some(port) = ports.clone().find(|p| already_runs(*p)) {
+        println!("It is already running: http://127.0.0.1:{port}/");
+        if open {
+            open_browser(&format!("http://127.0.0.1:{port}/"));
+        }
+        return;
+    }
     std::fs::create_dir_all(&data).unwrap_or_else(|e| stop(&format!("Cannot use {}: {e}", data.display())));
-    // 127.0.0.1 means that only this computer can connect.
-    let listener = TcpListener::bind(("127.0.0.1", port as u16)).unwrap_or_else(|e| stop(&format!("Cannot use port {port}: {e}")));
+    let listener = listen(ports.clone()).unwrap_or_else(|e| stop(&format!("Cannot use port {}: {e}", ports.start())));
+    let url = format!("http://{}/", listener.local_addr().unwrap());
 
     let screen = Arc::new(Screen::default());
     let (show, inbox) = channel();
@@ -78,9 +87,13 @@ fn show(mut options: Options, card: Option<Card>) {
         Some(card) => println!("Graphics card: {}", card.name),
         None => println!("No graphics card: gravity runs on the processor"),
     }
-    println!("Open http://127.0.0.1:{port}/  (Ctrl+C saves the run and stops)");
+    println!("The simulator is at {url}");
+    println!("Keep this window open while it runs. Ctrl+C saves the run and stops.");
     let server = Server { page, screen: screen.clone(), show };
     std::thread::spawn(move || server.run(listener));
+    if open {
+        open_browser(&url);
+    }
     Show::new(data, card, inbox, screen).run();
 }
 

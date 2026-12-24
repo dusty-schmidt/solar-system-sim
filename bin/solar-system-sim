@@ -46,7 +46,7 @@ start() {
     build
     systemctl --user reset-failed "$unit.service" 2>/dev/null || true
     systemd-run --user --quiet --collect --unit="$unit" --description="Solar system simulator" \
-      "$root/engine/target/release/solar-engine" --port="$port" --data="$data"
+      "$root/engine/target/release/solar-engine" --port="$port" --data="$data" --no-open
     tries=0
     until serving; do
       tries=$((tries + 1))

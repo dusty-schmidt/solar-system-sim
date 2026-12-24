@@ -1,5 +1,5 @@
 //! Talks to the graphics card: sends it the bodies, starts gravity.wgsl and fetches the pulls.
-//! It uses wgpu, a library that works with cards of any make.
+//! It uses wgpu, a library that works with cards of any make, through Vulkan or, on a Mac, Metal.
 use crate::particles::{Particles, close_factor};
 use crate::settings::*;
 use crate::vectors::*;
@@ -40,7 +40,7 @@ impl Card {
     /// Finds a graphics card. `any` also accepts one imitated by software, for tests.
     pub fn find(any: bool) -> Option<Card> {
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
-        let all = pollster::block_on(instance.enumerate_adapters(wgpu::Backends::VULKAN));
+        let all = pollster::block_on(instance.enumerate_adapters(wgpu::Backends::VULKAN | wgpu::Backends::METAL));
         let real = |a: &wgpu::Adapter| matches!(a.get_info().device_type, wgpu::DeviceType::DiscreteGpu | wgpu::DeviceType::IntegratedGpu);
         let mut usable: Vec<wgpu::Adapter> = all.into_iter().filter(|a| any || real(a)).collect();
         usable.sort_by_key(|a| a.get_info().device_type != wgpu::DeviceType::DiscreteGpu); // a card of its own before a built-in one

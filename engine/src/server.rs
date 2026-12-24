@@ -2,13 +2,14 @@
 //!
 //! Every connection has a thread of its own. Most just ask for a file; a page then opens one more connection, a "web socket",
 //! that stays open and carries messages both ways.
+use crate::page;
 use crate::settings;
 use crate::show::{Message, Request, Screen};
 use serde_json::json;
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
-use std::path::{Component, Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::mpsc::{Sender, channel};
 use std::time::Duration;
@@ -20,7 +21,7 @@ const LARGEST_RUN: usize = 256 * 1024 * 1024; // a saved run sent by the page, i
 
 #[derive(Clone)]
 pub struct Server {
-    pub page: PathBuf, // the folder with the files of the page
+    pub page: Option<PathBuf>, // a folder with the files of the page, instead of the copies in the program
     pub screen: Arc<Screen>,
     pub show: Sender<Message>,
 }
@@ -54,7 +55,7 @@ impl Server {
         if ask.path == "/settings.json" {
             return respond(&mut stream, "200 OK", "application/json", settings::LIST.as_bytes());
         }
-        match read_file(&self.page, &ask.path) {
+        match page::read(self.page.as_deref(), &ask.path) {
             Some((kind, content)) => respond(&mut stream, "200 OK", kind, &content),
             None => respond(&mut stream, "404 Not Found", "text/plain", b"Not found"),
         }
@@ -162,21 +163,6 @@ fn respond(stream: &mut TcpStream, status: &str, kind: &str, content: &[u8]) -> 
     stream.write_all(content)
 }
 
-/// Only files inside the folder of the page: a path with `..` in it could lead anywhere.
-fn read_file(folder: &Path, path: &str) -> Option<(&'static str, Vec<u8>)> {
-    let path = Path::new(if path == "/" { "index.html" } else { path.trim_start_matches('/') });
-    if !path.components().all(|part| matches!(part, Component::Normal(_))) {
-        return None;
-    }
-    let kind = match path.extension()?.to_str()? {
-        "html" => "text/html; charset=utf-8",
-        "js" => "text/javascript",
-        "css" => "text/css",
-        _ => return None,
-    };
-    Some((kind, std::fs::read(folder.join(path)).ok()?))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -199,13 +185,5 @@ mod tests {
         assert!(ask("127.0.0.1:8765", "http://127.0.0.1:8765", &[]).from_our_page());
         assert!(!ask("127.0.0.1:8765", "https://example.com", &[]).from_our_page());
         assert!(!ask("127.0.0.1:8765", "", &[]).from_our_page());
-    }
-
-    #[test]
-    fn files_outside_the_page_are_not_sent() {
-        let folder = Path::new(env!("CARGO_MANIFEST_DIR"));
-        assert!(read_file(folder, "/../index.html").is_none());
-        assert!(read_file(folder, "//etc/passwd.js").is_none());
-        assert!(read_file(folder, "/Cargo.toml").is_none());
     }
 }

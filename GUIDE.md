@@ -6,6 +6,7 @@ For learning from it as much as for changing it. The calculating happens in `eng
 ```
 cd engine
 cargo run --release                             # the engine with its page, at http://127.0.0.1:8765/
+cargo run --release -- --page=../page           # the same, but after a change to the page a reload is enough
 cargo run --release -- measure --steps=1000     # without a page: how long does each part of a step take?
 cargo run --release -- measure --n=10000 --processor     # 10,000 bodies, without the graphics card
 cargo test --release                            # is everything still right?
@@ -41,6 +42,8 @@ Everything is in `engine/src/`. Start with `settings.rs` and `sim.rs`; the other
 | `show.rs` | keeps the run going at the chosen speed, and makes the pictures for the page |
 | `auto.rs` | auto mode: the pace, and when to start a new system |
 | `server.rs` | sends the page and the pictures to browsers |
+| `page.rs` | the files of the page, copied into the program |
+| `launch.rs` | finding a free port and opening the browser |
 | `main.rs`, `vectors.rs` | the options of the program; arithmetic with positions |
 
 If you know some Python, three things will look new:
@@ -54,7 +57,7 @@ If you know some Python, three things will look new:
   graphics card is made for. It calculates with about 7 digits, enough for these small pushes.
 - Everything else is on the processor, with about 16 digits. It is faster there: lots of different small cases, and little of each.
 - The trip to the card and back takes time, so with few bodies the processor is faster at gravity too. `choose_gravity` in `show.rs` times both.
-- Any card with Vulkan works, whatever the brand. Without one, the processor does it all.
+- Any card with Vulkan works, whatever the brand, and on a Mac any with Metal. Without one, the processor does it all.
 
 On the processor a run is the same to the last digit every time, with any number of threads. On the card it is not.
 
@@ -74,6 +77,7 @@ For a 3D view, replace `camera.js` and `renderer.js`; nothing else knows how a b
 Everyone can watch, but only a browser on the computer itself can change anything. The engine checks this (`server.rs`); hiding the buttons is only for show.
 
 ## Changing things
+- **A new file for the page:** add it to the list in `page.rs`.
 - **A setting:** add it to `settings.json` and to `Settings` in `settings.rs`. If old saves lack it they get the default. If it should follow another setting, add it to `follow` in `settings.rs`.
   A box on the page is added in `page/index.html` and `page/js/settings.js`.
 - **Something that happens in every step:** write it in a file of its own, and call it from `step` in `sim.rs`. If it changes energy or spin, tell the books (`energy.rs`), or it looks like an error.
@@ -85,3 +89,4 @@ Everyone can watch, but only a browser on the computer itself can change anythin
   orbits, energy, the card against the processor, and that the number of threads makes no difference (`engine/tests/physics.rs`).
   A change to the physics that you want will make some of the recorded runs fail. Then record new ones, and say so.
 - `node tools/browser-check.mjs` plays the real page in headless Chrome or Chromium, as a computer and as a phone.
+- GitHub does both on Linux, Windows and Mac for every change (`.github/workflows/build.yml`).

@@ -1,5 +1,6 @@
 // Tries the page in headless Chrome or Chromium, together with the real engine: node tools/browser-check.mjs
-// Needs Node 22+ and a built engine (cargo build --release in engine/). Set CHROME to the browser's path if it is not found.
+// Needs Node 22+ and a built engine (cargo build --release in engine/). Set CHROME to the browser's path if it is not found,
+// and ENGINE to try another copy of the engine.
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -7,14 +8,14 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { APP_VERSION } from '../page/version.js';
 
-const engineFile = fileURLToPath(new URL('../engine/target/release/solar-engine', import.meta.url));
+const engineFile = process.env.ENGINE ?? fileURLToPath(new URL('../engine/target/release/solar-engine', import.meta.url));
 const chrome = process.env.CHROME ?? ['chromium', 'google-chrome-stable', 'google-chrome', 'chromium-browser'].find(b => spawnSync('which', [b]).status === 0);
 if (!chrome) { console.error('No Chrome or Chromium found. Set CHROME=/path/to/browser.'); process.exit(1); }
 if (!existsSync(engineFile)) { console.error('The engine is not built yet. Run: cd engine && cargo build --release'); process.exit(1); }
 
 const port = 20000 + Math.floor(Math.random() * 20000), folder = mkdtempSync(join(tmpdir(), 'solar-sim-check-'));
 const HERE = `http://127.0.0.1:${port}/`, AWAY = `http://another-device.localhost:${port}/`; // the same engine under another name, as from a phone
-const startEngine = () => spawn(engineFile, [`--port=${port}`, `--data=${join(folder, 'data')}`, '--processor', '--threads=2'], { stdio: 'inherit' });
+const startEngine = () => spawn(engineFile, [`--port=${port}`, `--data=${join(folder, 'data')}`, '--no-open', '--processor', '--threads=2'], { stdio: 'inherit' });
 let engine = startEngine();
 const browser = spawn(chrome, ['--headless=new', '--no-sandbox', `--remote-debugging-port=${port + 1}`, `--user-data-dir=${join(folder, 'browser')}`, '--window-size=1300,900', 'about:blank'], { stdio: 'ignore' });
 
@@ -163,6 +164,6 @@ try {
 } finally {
   browser.kill(); engine.kill('SIGTERM');
   await wait(500);
-  rmSync(folder, { recursive: true, force: true });
+  rmSync(folder, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }); // Windows lets go of the files a little later
 }
 process.exit(failures.length ? 1 : 0);
