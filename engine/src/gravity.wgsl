@@ -1,8 +1,11 @@
 // Gravity between the bodies, on the graphics card. This is not Rust but WGSL, a language for graphics cards.
-// The card runs `main` once for every body, thousands of them at the same time.
+// The card runs `main` thousands of times at the same time. It has more workers than there are bodies, so the sum for each body
+// is split into PARTS, and `add_parts` puts them together.
 //
 // It works with 32-bit numbers, good to about 7 digits. To lose nothing when two positions are subtracted, each comes in two
 // parts: a whole number of cells of 1/1024 AU, and the small rest.
+
+const PARTS = 8u; // must match card.rs
 
 struct Settings { count: u32, G: f32, softening_squared: f32, unused: f32 }
 struct Body {
@@ -16,14 +19,16 @@ struct Body {
 @group(0) @binding(0) var<uniform> settings: Settings;
 @group(0) @binding(1) var<storage, read> bodies: array<Body>;
 @group(0) @binding(2) var<storage, read_write> pulls: array<vec4<f32>>;
+@group(0) @binding(3) var<storage, read_write> parts: array<vec4<f32>>;
 
 @compute @workgroup_size(64)
 fn main(@builtin(global_invocation_id) id: vec3<u32>) {
   let i = id.x;
   if (i >= settings.count) { return; }
   let me = bodies[i];
+  let part = id.y;
   var sum = vec3<f32>(0.0);
-  for (var j = 0u; j < settings.count; j++) {
+  for (var j = part * settings.count / PARTS; j < (part + 1u) * settings.count / PARTS; j++) {
     let other = bodies[j];
     let apart = vec3<f32>(other.cell - me.cell) / 1024.0 + (other.rest - me.rest);
     let squared = dot(apart, apart);
@@ -39,7 +44,16 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     }
     sum += strength * apart;
   }
-  pulls[i] = vec4<f32>(settings.G * sum, 0.0);
+  parts[PARTS * i + part] = vec4<f32>(sum, 0.0);
+}
+
+@compute @workgroup_size(64)
+fn add_parts(@builtin(global_invocation_id) id: vec3<u32>) {
+  let i = id.x;
+  if (i >= settings.count) { return; }
+  var sum = vec4<f32>(0.0);
+  for (var part = 0u; part < PARTS; part++) { sum += parts[PARTS * i + part]; }
+  pulls[i] = settings.G * sum;
 }
 
 // The part of the pull that is not left to close_passes.rs: 1 - close_share() in gravity.rs.

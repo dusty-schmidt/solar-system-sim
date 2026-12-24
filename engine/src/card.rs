@@ -4,15 +4,17 @@ use crate::settings::*;
 use crate::vectors::*;
 use wgpu::BufferUsages as Use;
 
-/// Must match gravity.wgsl: cells per AU, and bodies worked out as one group.
+/// Must match gravity.wgsl: cells per AU, bodies worked out as one group, and parts of each sum.
 const CELLS: f64 = 1024.0;
 const WORKGROUP: u32 = 64;
+const PARTS: u32 = 8;
 
 pub struct Card {
     pub name: String,
     device: wgpu::Device,
-    queue: wgpu::Queue, // work waiting for the card
-    program: wgpu::ComputePipeline,
+    queue: wgpu::Queue,               // work waiting for the card
+    sum_parts: wgpu::ComputePipeline, // the two programs in gravity.wgsl
+    add_parts: wgpu::ComputePipeline,
     connections: wgpu::BindGroup, // which memory is which variable in gravity.wgsl
     settings: wgpu::Buffer,
     bodies: wgpu::Buffer,
@@ -43,14 +45,34 @@ impl Card {
         let (device, queue) = pollster::block_on(adapter.request_device(&request)).expect("cannot use the graphics card");
 
         let code = device.create_shader_module(wgpu::include_wgsl!("gravity.wgsl"));
-        let program = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+        let use_as = |usage| wgpu::BindingType::Buffer { ty: usage, has_dynamic_offset: false, min_binding_size: None };
+        let slot = |binding, usage| wgpu::BindGroupLayoutEntry {
+            binding,
+            visibility: wgpu::ShaderStages::COMPUTE,
+            ty: use_as(usage),
+            count: None,
+        };
+        let (read, write) = (wgpu::BufferBindingType::Storage { read_only: true }, wgpu::BufferBindingType::Storage { read_only: false });
+        let slots = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: None,
-            layout: None,
-            module: &code,
-            entry_point: Some("main"),
-            compilation_options: Default::default(),
-            cache: None,
+            entries: &[slot(0, wgpu::BufferBindingType::Uniform), slot(1, read), slot(2, write), slot(3, write)],
         });
+        let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: None,
+            bind_group_layouts: &[Some(&slots)],
+            immediate_size: 0,
+        });
+        let program = |name| {
+            device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+                label: None,
+                layout: Some(&layout),
+                module: &code,
+                entry_point: Some(name),
+                compilation_options: Default::default(),
+                cache: None,
+            })
+        };
+        let (sum_parts, add_parts) = (program("main"), program("add_parts"));
 
         let reserve = |bytes: usize, usage| {
             device.create_buffer(&wgpu::BufferDescriptor { label: None, size: bytes as u64, usage, mapped_at_creation: false })
@@ -59,16 +81,18 @@ impl Card {
         let bodies = reserve(most * size_of::<Body>(), Use::STORAGE | Use::COPY_DST);
         let pulls = reserve(most * 16, Use::STORAGE | Use::COPY_SRC);
         let copy_of_pulls = reserve(most * 16, Use::MAP_READ | Use::COPY_DST);
+        let parts = reserve(most * 16 * PARTS as usize, Use::STORAGE);
         let connections = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: None,
-            layout: &program.get_bind_group_layout(0),
+            layout: &slots,
             entries: &[
                 wgpu::BindGroupEntry { binding: 0, resource: settings.as_entire_binding() },
                 wgpu::BindGroupEntry { binding: 1, resource: bodies.as_entire_binding() },
                 wgpu::BindGroupEntry { binding: 2, resource: pulls.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 3, resource: parts.as_entire_binding() },
             ],
         });
-        Card { name: adapter.get_info().name, device, queue, program, connections, settings, bodies, pulls, copy_of_pulls }
+        Card { name: adapter.get_info().name, device, queue, sum_parts, add_parts, connections, settings, bodies, pulls, copy_of_pulls }
     }
 
     /// Fills `pull` with the pull of all other bodies on each one, without the close share that close_passes.rs handles.
@@ -82,8 +106,10 @@ impl Card {
         // Write down what the card has to do, then hand it over in one go.
         let mut orders = self.device.create_command_encoder(&Default::default());
         let mut pass = orders.begin_compute_pass(&Default::default());
-        pass.set_pipeline(&self.program);
         pass.set_bind_group(0, &self.connections, &[]);
+        pass.set_pipeline(&self.sum_parts);
+        pass.dispatch_workgroups(count.div_ceil(WORKGROUP), PARTS, 1);
+        pass.set_pipeline(&self.add_parts);
         pass.dispatch_workgroups(count.div_ceil(WORKGROUP), 1, 1);
         drop(pass);
         let bytes = 16 * count as u64;
