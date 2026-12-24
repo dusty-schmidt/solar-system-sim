@@ -21,3 +21,7 @@ Gravity alone, microseconds per call, by thread count (the machine has 8 fast an
 | 2000 | 8166 | 4288 | 3298 | 2473 | 2239 | 1603 | 1415 |
 
 Letting idle helper threads spin instead of sleep gained up to 20% at 500 bodies and kept their cores fully busy; not used.
+
+Full runs with `--threads=8` (30000 yr, n=500) ended exactly as the one-thread runs in sweep-wide-disk.csv did: the default disk,
+seed 1, with 288 bodies and 212 mergers in 527 s instead of 1225 s; the 240 Earth-mass disk, seed 3, with 164 bodies, 336 mergers and
+two giants. Firefox 162 ran the worker at 38 simulated years per second on 8 threads, and 21.5 on one thread without the headers.
