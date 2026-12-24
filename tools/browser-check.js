@@ -64,6 +64,14 @@ try {
   await wait(1500);
   check((await text('#status')) === 'New run', 'a new run starts');
   check((await text('#version')) === `v${APP_VERSION}`, `the page shows version ${APP_VERSION}`);
+  const slider = v => js(`{ const q = document.getElementById('speed'); q.value = ${v}; q.oninput({ target: q }); }`);
+  await slider(-3);
+  check((await text('#speedv')) === '1 yr in 17 min', 'the slowest speed is one year in 17 minutes');
+  await slider(-2); await press('play'); await wait(500);
+  const x0 = await js('F.pos[0]'); await wait(300);
+  check((await js('F.pos[0]')) !== x0, 'bodies move smoothly at slow speed');
+  await wait(3000); await press('play'); await wait(200);
+  check((await js('F.t')) >= 0.02, 'a slow run still steps forward');
   await js(`window.confirm = () => true; const q = document.getElementById('speed'); q.value = 3; q.oninput({ target: q });
     document.getElementById('diskMass').value = 400; document.getElementById('diskMass').oninput(); document.getElementById('n').value = 400`);
   await press('restart'); await press('play');

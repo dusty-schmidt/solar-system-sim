@@ -79,7 +79,9 @@ function restart() {
   send({ type: 'new', cfg });
 }
 $('play').onclick = () => setPlaying(!playing);
-$('speed').oninput = e => { const v = 10 ** +e.target.value; $('speedv').textContent = v.toFixed(v < 10 ? 1 : 0); send({ type: 'speed', value: v }); };
+// Slow speeds read better as the time one Earth year takes.
+const speedText = v => v >= 1 ? `${v.toFixed(v < 10 ? 1 : 0)} yr/s max` : v > 1 / 90 ? `1 yr in ${Math.round(1 / v)} s` : `1 yr in ${Math.round(1 / v / 60)} min`;
+$('speed').oninput = e => { const v = 10 ** +e.target.value; $('speedv').textContent = speedText(v); send({ type: 'speed', value: v }); };
 $('restart').onclick = () => { if (confirm('Restart? This replaces the saved checkpoint at the next save.')) restart(); };
 $('follow').onchange = e => { view.follow = e.target.checked; render(); };
 $('dust').onchange = e => { view.dust = e.target.checked; render(); };

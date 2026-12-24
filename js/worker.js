@@ -10,7 +10,14 @@ function post(force) {
   lastPost = now;
   if (force || !diag || now - lastDiag > 1000) { diag = sim.diagnostics(); lastDiag = now; }
   const n = sim.n, pos = new Float32Array(3 * n), m = new Float64Array(sim.m), id = new Uint32Array(sim.id), ice = new Float64Array(sim.ice), gas = new Float64Array(sim.gas);
-  for (let i = 0; i < n; i++) { pos[3 * i] = sim.x[i]; pos[3 * i + 1] = sim.y[i]; pos[3 * i + 2] = sim.z[i]; }
+  // At slow speeds a step comes only every few seconds, so the view moves each body along its velocity in between.
+  // Drawing only: the simulation is not touched.
+  const ahead = Math.min(owed, sim.cfg.dt), [px, py, pz] = sim.momentum();
+  for (let i = 0; i < n; i++) {
+    pos[3 * i] = sim.x[i] + ahead * (sim.vx[i] + px / sim.M);
+    pos[3 * i + 1] = sim.y[i] + ahead * (sim.vy[i] + py / sim.M);
+    pos[3 * i + 2] = sim.z[i] + ahead * (sim.vz[i] + pz / sim.M);
+  }
   postMessage({ type: 'frame', t: sim.t, pos, m, id, diag: { ...diag, t: sim.t, n, threads: sim.pool ? threads : 1 }, ice, gas, cfg: sim.cfg, events: sim.events.slice(-12), playing }, [pos.buffer, m.buffer, id.buffer, ice.buffer, gas.buffer]);
   if (follow !== null && (force || now - lastDetail > 1000)) { lastDetail = now; postMessage({ type: 'detail', detail: biography(sim, follow) }); }
 }
@@ -25,7 +32,7 @@ function loop() {
       owed += speed * elapsed;
       const end = now + 25; // short enough to send 20 views a second
       while (owed >= sim.cfg.dt && performance.now() < end) { sim.step(); owed -= sim.cfg.dt; }
-      owed = Math.min(owed, speed * 0.1);
+      owed = Math.min(owed, Math.max(speed * 0.1, 2 * sim.cfg.dt)); // drop a backlog, but always let a whole step build up
       post(false);
     }
   } catch (e) { fail(e); }

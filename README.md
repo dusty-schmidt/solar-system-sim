@@ -31,6 +31,7 @@ Changes to the disk or star apply when you press **Restart from seed**.
   makes rocky and icy worlds up to about Earth's mass, no giants.
 - **Change the star.** Around 0.5 Suns the ice line, and the giants, sit much closer in. Around 2 Suns only the outer edge is icy.
 - **Click any body** to see what it is made of, how it grew, where its material came from and what hit it.
+- **Slow it down** to leave it on a screen: the slowest speed is one Earth year every 17 minutes.
 - **Change the seed** for a different starting disk. The same settings and seed start the same system.
 - **Scroll to zoom out** (pinch on a phone) to find planets that were thrown far out.
 
