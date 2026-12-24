@@ -2,7 +2,7 @@
 // Integrator: democratic-heliocentric Wisdom-Holman (symplectic without drag/mergers),
 // with hybrid close-encounter integration for massive pairs (encounter.js).
 // State: q = heliocentric position (x,y,z), v = barycentric velocity (vx,vy,vz).
-import { EARTH, G, defaults, makeConfig, particleMass, startMass } from './params.js';
+import { EARTH, G, defaults, makeConfig, startMass } from './params.js';
 import { TRACKED } from './materials.js';
 import { makeDisk } from './disk.js';
 import { hybridDrift, splitForces } from './encounter.js';
@@ -40,7 +40,7 @@ export class Sim {
     list.forEach((b, i) => { for (const k of FIELDS) this[k][i] = b[k] ?? (k === 'id' ? i + 1 : 0); });
     this.m0 = startMass(this.cfg);
     this.px.set(this.x); this.py.set(this.y); this.pz.set(this.z);
-    this.particles = new Particles(options.particles ?? makeParticles(this), particleMass(this.cfg));
+    this.particles = new Particles(options.particles ?? makeParticles(this), this.cfg);
     this.state = Object.fromEntries(this.processes.map(p => [p.name, p.init?.(this) ?? {}]));
     this.forces();
     this.initial = this.totals();
@@ -78,7 +78,7 @@ export class Sim {
     let mass = 0, ice = 0, largest = 0;
     for (let i = 0; i < this.n; i++) { mass += this.m[i]; ice += this.ice[i]; largest = Math.max(largest, this.m[i]); }
     const extra = Object.assign({}, ...this.processes.map(p => p.diagnostics?.(this) ?? {}));
-    return { t: this.t, n: this.n, particles: this.particles.n, particlesHitBody: this.particles.hitBody, particlesHitStar: this.particles.hitStar, particleMass: this.particles.n * this.particles.mass, mergers: this.mergers, accreted: this.accreted, starMass: this.M, diskMass: mass, iceMass: ice,
+    return { t: this.t, n: this.n, particles: this.particles.n, particlesHitBody: this.particles.hitBody, particlesHitStar: this.particles.hitStar, particleMass: this.particles.mass, newBodies: this.particles.bodies, mergers: this.mergers, accreted: this.accreted, starMass: this.M, diskMass: mass, iceMass: ice,
       ...extra, largestEarth: largest / EARTH,
       dE: res[0] / Math.abs(i0[0]), dL: Math.hypot(res[1], res[2], res[3]) / Math.hypot(i0[1], i0[2], i0[3]) };
   }
@@ -109,7 +109,7 @@ export class Sim {
     this.px.set(this.x); this.py.set(this.y); this.pz.set(this.z); this.particles.begin();
     this.kick(h / 2); this.jump(h / 2); this.drift(h); this.jump(h / 2);
     this.t += h; this.steps++;
-    if (this.particles.n) this.particles.absorb(this);
+    if (this.particles.n) this.particles.contacts(this);
     this.run('drift', h);
     this.forces();
     this.kick(h / 2);
@@ -120,12 +120,15 @@ export class Sim {
   isBig(a, b) { return Math.min(this.m[a], this.m[b]) >= 5 * this.m0; }
   collide(hits) { collide(this, hits); }
   event(text) { this.events.push({ t: this.t, text }); if (this.events.length > 40) this.events.shift(); }
-  // For modules that create bodies (fragmentation). Appends, so existing indices stay valid.
+  // For modules that create bodies (fragmentation, clumps of light particles). Appends, so existing indices stay valid.
   addBodies(list) {
     const keys = [...FIELDS, 'px', 'py', 'pz'], old = Object.fromEntries(keys.map(k => [k, this[k]])), n0 = this.n;
     this.alloc(n0 + list.length);
     for (const k of keys) this[k].set(old[k]);
-    let id = Math.max(0, ...old.id);
+    // Never the number of a body that is gone: its history is kept.
+    const h = this.state.history;
+    let id = 0;
+    for (const q of [old.id, Object.keys(h.born), ...h.merges.map(r => [r[1], r[2]]), h.star.map(r => r[1])]) for (const v of q) id = Math.max(id, +v);
     list.forEach((b, j) => {
       for (const k of FIELDS) this[k][n0 + j] = b[k] ?? (k === 'id' ? ++id : 0);
       this.px[n0 + j] = this.x[n0 + j]; this.py[n0 + j] = this.y[n0 + j]; this.pz[n0 + j] = this.z[n0 + j];

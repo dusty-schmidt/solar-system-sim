@@ -19,12 +19,15 @@ The star moves consistently (barycentric velocities, heliocentric positions).
 - Reported drift excludes bookkept drag, merger and star-accretion changes.
 
 ## Light particles (js/core/particles.js)
-- Small solids, pulled by the star and by every body, but not by each other. They cannot merge with each other, and their own
-  pull is left out: bodies do not feel them until they touch. So the slowing and rounding of planet orbits by small bodies
-  (dynamical friction) is missing.
+- Small solids, pulled by the star and by every body. Their own pull is left out: they do not feel each other, and bodies do not feel
+  them until they touch. So the slowing and rounding of planet orbits by small bodies (dynamical friction) is missing.
+- Particles that touch each other merge (`clumping`). Size follows from mass as for bodies, inflated radius included. They always
+  merge and never bounce or break. Without their own gravity they do not draw each other in, so they meet less often than real ones would.
+- A clump of two or more becomes a full body, with its own gravity, as soon as there are fewer than n bodies (heaviest clump first).
+  Until then it stays a light particle. The limit is about speed, not physics: a run never has more bodies than it started with.
 - `particleShare` of the solids (default half, an ASSUMPTION) starts in them, split evenly; the starting bodies hold the rest. With
   a share of 0 they are massless test particles and change nothing.
-- A body that touches one (inflated radius, always a merger) takes in its mass, momentum, and the rock and ice of the distance where it
+- A body that touches one (inflated radii, always a merger) takes in its mass, momentum, and the rock and ice of the distance where it
   started. So does the star, within 0.1 AU. The change in energy and angular momentum is booked as `sweep`.
 - Close passes are integrated with the same split as between bodies. The body's path during the step is a polynomial of degree 5
   through its start and end. Against the body-body integrator, with a body of 1e-25 Suns in the particle's place, positions agree within

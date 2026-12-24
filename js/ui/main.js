@@ -86,7 +86,7 @@ function render() {
   $('boost').hidden = !isBoosted(frame.cfg);
   $('boost').textContent = `BOOSTED RUN: ${earths(frame.cfg.diskMass)} Earth masses of solids (default ${earths(param('diskMass').default)})`;
   const d = frame.diag;
-  $('diag').textContent = `t        ${d.t.toFixed(1)} yr\nbodies   ${d.n}${d.particles || d.particlesHitBody || d.particlesHitStar ? `\nlight    ${d.particles}\n mass    ${(d.particleMass / EARTH).toPrecision(3)} Earth\n swept up ${d.particlesHitBody}\n to star  ${d.particlesHitStar}` : ''}\nmergers  ${d.mergers}\nbounces  ${d.hitRuns}\ngiants   ${d.giants}\nlargest  ${d.largestEarth.toPrecision(3)} Earth\ngas left ${Math.round(d.gasLeft / EARTH)} Earth masses\nstar     ${d.starMass.toPrecision(3)} x Sun\nto star  ${d.accreted}\nthreads  ${d.threads}\n|dE/E0|  ${Math.abs(d.dE).toExponential(2)}\n|dL/L0|  ${d.dL.toExponential(2)}`;
+  $('diag').textContent = `t        ${d.t.toFixed(1)} yr\nbodies   ${d.n}${d.particles || d.particlesHitBody || d.particlesHitStar || d.newBodies ? `\nlight    ${d.particles}\n mass    ${(d.particleMass / EARTH).toPrecision(3)} Earth\n swept up ${d.particlesHitBody}\n to star  ${d.particlesHitStar}\n new bodies ${d.newBodies}` : ''}\nmergers  ${d.mergers}\nbounces  ${d.hitRuns}\ngiants   ${d.giants}\nlargest  ${d.largestEarth.toPrecision(3)} Earth\ngas left ${Math.round(d.gasLeft / EARTH)} Earth masses\nstar     ${d.starMass.toPrecision(3)} x Sun\nto star  ${d.accreted}\nthreads  ${d.threads}\n|dE/E0|  ${Math.abs(d.dE).toExponential(2)}\n|dL/L0|  ${d.dL.toExponential(2)}`;
   $('log').textContent = frame.events.slice().reverse().map(e => `year ${e.t.toFixed(0)}: ${e.text}`).join('\n') || 'Nothing big yet';
   histogram(frame.m);
 }

@@ -1,5 +1,6 @@
 // Where each body came from and how it grew. Records only; changes nothing. All of it is saved.
-//   born: id -> [distance (AU), mass]       merges: [t, into, from, mass of into, mass of from]
+//   born: id -> [distance (AU), mass], and for a clump of light particles also [..., how many, their average starting distance]
+//       merges: [t, into, from, mass of into, mass of from]
 //   swept: id -> { mass, count, from: { distance: mass } } light particles taken in, by starting distance (in quarters of an AU)
 //   growth: id -> [[t, mass]] growth from gas and light particles    star: [t, id]        bounces: id -> count
 // The merger list has no cap: every merger removes a body, so it stays shorter than the number of bodies.
@@ -10,9 +11,10 @@ export function recordBounce(s, i, j) {
   const b = s.state.history.bounces;
   for (const k of [i, j]) b[s.id[k]] = (b[s.id[k]] ?? 0) + 1;
 }
-export function recordSweep(s, i, born, m) {
+export const recordClump = (s, i, count, from) => s.state.history.born[s.id[i]].push(count, from);
+export function recordSweep(s, i, born, m, count) {
   const h = s.state.history, q = h.swept[s.id[i]] ??= { mass: 0, count: 0, from: {} }, zone = Math.floor(4 * born);
-  q.mass += m; q.count++; q.from[zone] = (q.from[zone] ?? 0) + m;
+  q.mass += m; q.count += count; q.from[zone] = (q.from[zone] ?? 0) + m;
 }
 export const recordStar = (s, i) => s.state.history.star.push([s.t, s.id[i]]);
 

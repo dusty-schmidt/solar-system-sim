@@ -93,16 +93,16 @@
   "particlesHitStar": 0
  },
  "fed": {
-  "hash": "6f0eb1c5c136c8e5a2245e6d9519f8500fd08d8ce7116f98e4854109ca519166",
+  "hash": "a029c58462a7266227b7281a73b8bcef40b8f716555352c01fae2c12f30bfe2a",
   "n": 98,
   "mergers": 2,
   "hitRuns": 0,
   "accreted": 0,
   "gasTaken": 0,
-  "dE": 5.671548832176818e-9,
-  "dL": 9.87038852927342e-13,
-  "particles": 484,
-  "particlesHitBody": 16,
+  "dE": 8.129600600286395e-9,
+  "dL": 7.053855769849054e-13,
+  "particles": 481,
+  "particlesHitBody": 19,
   "particlesHitStar": 0
  }
 }

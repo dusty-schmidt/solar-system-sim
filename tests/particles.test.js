@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Sim, G, EARTH } from '../js/core/sim.js';
+import { rng } from '../js/core/rng.js';
 import { biography } from '../js/core/biography.js';
 
 const steps = (s, n) => { for (let i = 0; i < n; i++) s.step(); return s; };
@@ -105,8 +106,8 @@ const heavy = { n: 80, seed: 6, rOut: 4, diskMass: 200 * EARTH, radiusInflation:
 
 test('bodies grow by sweeping up particles: mass, ice and materials all add up', () => {
   const s = new Sim(heavy), c = s.cfg;
-  const inParticles = () => sum(Array.from(s.particles.born, r => r >= c.iceLine ? s.particles.mass * c.iceFraction : 0));
-  assert.ok(Math.abs(sum(s.m) + s.particles.n * s.particles.mass - c.diskMass) < 1e-15);
+  const inParticles = () => sum(s.particles.ice);
+  assert.ok(Math.abs(sum(s.m) + s.particles.mass - c.diskMass) < 1e-15);
   assert.ok(Math.abs(sum(s.m) / c.diskMass - 0.5) < 1e-12);
   const ice = sum(s.ice) + inParticles();
   steps(s, 1500);
@@ -115,6 +116,7 @@ test('bodies grow by sweeping up particles: mass, ice and materials all add up',
   assert.ok(Math.abs(sum(s.m) + d.particleMass - c.diskMass) < 1e-15);
   assert.ok(Math.abs(sum(s.ice) + inParticles() - ice) < 1e-15);
   assert.equal(sum(Object.values(h.swept).map(q => q.count)), d.particlesHitBody);
+  assert.equal(sum(s.particles.count) + d.particlesHitBody + s.particles.promoted, 400);
   // What is booked is what changed: nothing else drifts, and the centre of mass stays at rest.
   assert.ok(Math.abs(d.dE) < 1e-4 && d.dL < 1e-9, JSON.stringify(d));
   // The details of every body still account for all its mass.
@@ -127,7 +129,7 @@ test('bodies grow by sweeping up particles: mass, ice and materials all add up',
 
 test('taking in particles conserves momentum, for a body and for the star', () => {
   const s = new Sim({ ...quiet, diskMass: 100 * EARTH, n: 1, particles: 2 }, [circle(1, 0, { m: 10 * EARTH }), circle(4, 2, { m: 30 * EARTH })],
-    { particles: [circle(1.0000001, 0, { vx: 3 }), circle(0.05, 1, { vz: 2 }), circle(9, 3)] }), p = s.particles, m = p.mass;
+    { particles: [circle(1.0000001, 0, { vx: 3 }), circle(0.05, 1, { vz: 2 }), circle(9, 3)] }), p = s.particles, m = p.m[0];
   // Everything in one resting frame. The origin and frame move, so compare differences between the untouched body and particle
   // with the centre of mass of all: star, bodies and particles.
   const state = () => {
@@ -141,7 +143,7 @@ test('taking in particles conserves momentum, for a body and for the star', () =
     return out;
   };
   const before = state(), mass = s.M + sum(s.m) + m * p.n;
-  p.absorb(s);
+  p.contacts(s);
   assert.deepEqual([p.n, p.hitBody, p.hitStar], [1, 1, 1]);
   const after = state();
   assert.ok(Math.abs(s.M + sum(s.m) + m * p.n - mass) < 1e-15);
@@ -155,4 +157,57 @@ test('particles feel the same gas drag as a body of their mass', () => {
   const r = Math.hypot(s.x[0], s.y[0]);
   assert.ok(r < 0.95);
   assert.ok(Math.abs(Math.hypot(p.x[0], p.y[0]) - r) < 1e-6);
+});
+
+// Many particles in a narrow, crowded ring, so that they meet often.
+const crowd = { n: 200, particleShare: 0.9, seed: 3, rIn: 2, rOut: 3.4, diskMass: 100 * EARTH, radiusInflation: 400, particles: 600, gasAccretion: false };
+
+test('particles clump and clumps become bodies: nothing is lost and histories stay apart', () => {
+  const s = new Sim(crowd), c = s.cfg, p = s.particles, KEYS = ['m', 'ice', 'metal', 'sulfide', 'oxides', 'organics', 'co2', 'co'];
+  const all = () => KEYS.map(k => sum(s[k]) + sum(p[k])), before = all(), ids = new Set(s.id);
+  let largest = 0;
+  for (let i = 0; i < 1500; i++) { s.step(); assert.ok(s.n <= c.n); largest = Math.max(largest, ...p.count); for (const id of s.id) ids.add(id); }
+  const d = s.diagnostics(), h = s.state.history;
+  assert.ok(largest > 1 && d.newBodies > 3 && s.mergers > 0, JSON.stringify(d));
+  assert.ok(d.accreted + d.particlesHitStar === 0);
+  all().forEach((v, k) => assert.ok(Math.abs(v - before[k]) < 1e-15, KEYS[k]));
+  assert.equal(sum(p.count) + p.hitBody + p.promoted, 600);
+  assert.ok(Math.abs(d.dE) < 1e-4 && d.dL < 1e-9, JSON.stringify(d));
+  // Every new body has a number of its own, never that of a body that is gone.
+  assert.equal(ids.size, 200 + d.newBodies);
+  assert.equal(Object.keys(h.born).length, ids.size);
+  assert.equal(sum(Object.values(h.born).map(b => b[2] ?? 0)), p.promoted);
+  for (const id of s.id) {
+    const b = biography(s, id), m = s.m[s.id.indexOf(id)] / EARTH;
+    assert.ok(Math.abs(sum(b.zones.map(z => z.mass)) / m - 1) < 1e-9);
+    assert.ok(Math.abs(sum(b.materials.map(q => q.share)) - 1) < 1e-9);
+  }
+  // A save in the middle of it continues exactly.
+  const t = Sim.deserialize(JSON.parse(JSON.stringify(s.serialize())));
+  steps(s, 200); steps(t, 200);
+  assert.equal(bodyState(t) + particleState(t), bodyState(s) + particleState(s));
+});
+
+test('the search finds every pair of particles that touches, and no other', () => {
+  const s = new Sim({ n: 1, particles: 300 }), p = s.particles, R = rng(5), box = q => q * (R() - 0.5);
+  let found = 0;
+  for (let round = 0; round < 40; round++) {
+    p.px.forEach((_, i) => { for (const k of ['x', 'y', 'z']) { p['p' + k][i] = box(2); p[k][i] = p['p' + k][i] + box(round % 4 ? 0.1 : 1); } });
+    const radius = Float64Array.from(p.m, () => 0.05 * R() ** 2), into = new Int32Array(p.n).fill(-1), want = [];
+    into[7] = 0; // already taken in by a body
+    for (let a = 0; a < p.n; a++) for (let b = a + 1; b < p.n; b++) {
+      if (a === 7 || b === 7) continue;
+      const d = ['x', 'y', 'z'].map(k => p['p' + k][b] - p['p' + k][a]), v = ['x', 'y', 'z'].map((k, q) => p[k][b] - p[k][a] - d[q]);
+      const t = Math.min(1, Math.max(0, -sum(d.map((q, k) => q * v[k])) / sum(v.map(q => q * q))));
+      if (Math.hypot(...d.map((q, k) => q + t * v[k])) < radius[a] + radius[b]) want.push([a, b]);
+    }
+    assert.deepEqual(p.touching(radius, into), want);
+    found += want.length;
+  }
+  assert.ok(found > 100, `${found}`);
+});
+
+test('without clumping, particles pass through each other', () => {
+  const s = steps(new Sim({ ...crowd, clumping: false }), 1000);
+  assert.ok(s.particles.count.every(c => c === 1) && s.particles.bodies === 0);
 });

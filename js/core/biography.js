@@ -35,7 +35,7 @@ export function biography(s, id) {
       for (const [r, v] of Object.entries(w.from)) zone((+r + 0.5) / 4).mass += E(v);
     }
     if (!b) continue;
-    zone(b[0]).mass += E(b[1]); known++;
+    zone(b[3] ?? b[0]).mass += E(b[1]); known++;
   }
   const first = h.born[id]?.[1] ?? own[0]?.[3] ?? h.growth[id]?.[0][1] ?? m;
   const growth = [[h.since, first], ...own.map(q => [q[0], q[3] + q[4]]), ...(h.growth[id] ?? []), [s.t, m]].sort((p, q) => p[0] - q[0]);
@@ -44,7 +44,7 @@ export function biography(s, id) {
     orbit: { a, e, inc, years: a > 0 ? Math.sqrt(a ** 3 / s.M) : null, r: Math.hypot(s.x[i], s.y[i], s.z[i]), temperature: a > 0 ? diskTemperature(a, c.iceLine) : null },
     materials: MATERIALS.map(q => ({ key: q.key, label: q.label, group: q.group, share: mat[q.key] / m })).filter(q => q.share > 1e-6),
     elements: share(el).sort((p, q) => q.share - p.share),
-    born: h.born[id]?.[0] ?? null, zones: known ? zones : null, bodies: family.size, swept, sweptMass, bounces: h.bounces[id] ?? 0,
+    born: h.born[id]?.[0] ?? null, clump: h.born[id]?.[2] ?? 0, zones: known ? zones : null, bodies: family.size, swept, sweptMass, bounces: h.bounces[id] ?? 0,
     growth: growth.map(([t, v]) => [t, E(v)]),
     impacts: own.map(q => ({ t: q[0], from: q[2], mass: E(q[4]), before: E(q[3]) })).sort((p, q) => q.mass - p.mass).slice(0, 8), mergers: own.length,
   };
