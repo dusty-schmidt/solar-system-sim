@@ -12,7 +12,6 @@ export class Camera {
   y(au) { return this.canvas.clientHeight / 2 - (au - this.cy) * this.scale; }
   zoom(factor) { this.scale = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, this.scale * factor)); }
   pan(dx, dy) { this.cx -= dx / this.scale; this.cy += dy / this.scale; } // by screen pixels
-  lookAt(x, y) { this.cx = x; this.cy = y; }
   // Id of the body nearest to a point on the canvas, or null if none is close.
   pick(frame, px, py) {
     let best = PICK_RADIUS ** 2, id = null;

@@ -24,7 +24,7 @@ const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if
 
 // Runs in the page before its own code. Remembers the newest picture (F) and details (D), and answers yes to every question.
 const SPY = `window.confirm = () => true; const parse = JSON.parse; JSON.parse = (...a) => {
-  const m = parse(...a); if (m?.type === 'frame') window.F = m; if (m?.type === 'detail') window.D = m.detail; return m; };`;
+  const m = parse(...a); if (m?.type === 'frame') { window.F = m; window.pictures = (window.pictures ?? 0) + 1; } if (m?.type === 'detail') window.D = m.detail; return m; };`;
 
 // One browser tab, controlled through Chrome's debugging connection.
 async function openTab(url, phone = false) {
@@ -76,6 +76,15 @@ try {
   await main.press('play');
   check(await main.until('F.playing && F.t >= 0.01', 20), 'a slow run still steps forward');
 
+  // The engine has time to spare at this speed, but must not send more pictures than the page can draw.
+  const perSecond = async () => { await main.js('window.pictures = 0'); await wait(2000); return (await main.js('window.pictures')) / 2; };
+  const calm = await perSecond();
+  check(calm > 10 && calm < 25, `about 20 pictures come in per second (${calm})`);
+  await main.js(`{ const q = document.getElementById('speed'); let k = 0; window.moving = setInterval(() => { for (let i = 0; i < 8; i++) { q.value = -3 + (k++ % 20) / 10; q.dispatchEvent(new Event('input', { bubbles: true })); } }, 4); }`);
+  const moving = await perSecond();
+  await main.js('clearInterval(moving)');
+  check(moving > 10 && moving < 25, `also while the speed slider moves (${moving})`);
+
   // Presets: pick one, change it, save it under a name, find it again after a restart of the engine, delete it.
   await main.choose('quick-giants');
   check((await main.value('n')) === '300' && (await main.value('diskMass')) === '400' && (await main.js('F.cfg.n')) === 2500, 'a preset fills in the settings and leaves the run alone');
@@ -105,6 +114,7 @@ try {
   const peek = `new Promise(done => { import('/js/engine.js').then(({ Engine }) => { const none = () => {};
     const link = new Engine({ hello: none, lost: none, detail: none, error: none, frame: f => { window.E = { bodies: f, pos: f.pos }; link.on.frame = none; link.socket.onclose = none; link.socket.close(); done(); } }); }); })`;
   for (const [tab, name] of [[main, 'the computer'], [phone, 'a phone']]) {
+    await tab.send('Page.bringToFront'); // a tab in the background does not draw
     await tab.js(peek);
     const big = JSON.parse(await tab.js(heaviest));
     await tab.click(big.x, big.y);
@@ -117,6 +127,7 @@ try {
     check(await tab.js("document.getElementById('detail').hidden"), 'the details can be closed');
   }
 
+  await main.send('Page.bringToFront');
   // Everything survives a restart of the engine, and the pages connect again by themselves.
   const before = await main.js('JSON.stringify([F.t, F.n, F.diag.mergers])');
   engine.kill('SIGTERM'); await new Promise(r => engine.on('exit', r));
@@ -137,7 +148,7 @@ try {
     const box = document.getElementById('import'); box.files = files.files; box.dispatchEvent(new Event('change')); })`);
   check((await main.until('F.cfg.particles === 300')) && (await main.js('JSON.stringify([F.t, F.n, F.diag.mergers])')) === before, 'and loaded again');
 
-  await main.send('Page.bringToFront'); await main.press('auto');
+  await main.press('auto');
   check(await main.until("document.getElementById('speed').disabled && F.playing && F.pace <= 0.1"), 'auto mode plays at its own pace');
   const button = JSON.parse(await main.js("{ const b = document.getElementById('screen'); b.scrollIntoView(); JSON.stringify(b.getBoundingClientRect()) }"));
   await main.click(button.x + button.width / 2, button.y + button.height / 2);

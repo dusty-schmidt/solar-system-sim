@@ -97,7 +97,8 @@ impl Server {
             for text in answers.try_iter() {
                 socket.send(text.into()).map_err(ended)?;
             }
-            loop {
+            // Listen until the viewer is silent or there is a newer picture. Someone who keeps moving a slider is never silent.
+            while self.screen.picture.lock().unwrap().number == seen {
                 match socket.read() {
                     Ok(tungstenite::Message::Text(text)) => match serde_json::from_str::<Request>(&text) {
                         Ok(request) if control || matches!(request, Request::Select { .. }) => {

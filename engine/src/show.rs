@@ -152,9 +152,14 @@ impl Show {
     /// Runs until it is told to stop.
     pub fn run(mut self) {
         let mut last = Instant::now();
-        self.make_picture();
+        // More pictures than this would only keep the browsers busy. Moving a slider sends hundreds of requests per second, for example.
+        let mut next_picture = last;
+        let mut outdated = true; // whether something has changed since the last picture
         loop {
             let mut wait = if self.memory.playing { Duration::from_millis(5) } else { DETAIL_EVERY };
+            if outdated {
+                wait = wait.min(next_picture.saturating_duration_since(Instant::now()));
+            }
             if self.owed >= self.sim.settings.dt {
                 wait = Duration::ZERO; // behind schedule
             }
@@ -172,8 +177,11 @@ impl Show {
             if self.memory.playing {
                 self.play(passed);
             }
-            if self.memory.playing || asked {
+            outdated |= self.memory.playing || asked;
+            if outdated && Instant::now() >= next_picture {
+                next_picture = Instant::now() + PICTURE_EVERY;
                 self.make_picture();
+                outdated = false;
             }
             if Instant::now() >= self.detail_next {
                 self.detail_next = Instant::now() + DETAIL_EVERY;
