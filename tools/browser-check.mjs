@@ -71,16 +71,16 @@ try {
   }
   const main = await openTab(HERE);
   check((await main.text('#version')) === `v${APP_VERSION}` && (await main.js('F.n')) === 2500, 'a new run is ready');
-  await main.type('speed', '-3');
-  check(await main.until("document.getElementById('speedv').innerText === '1 yr in 17 min'"), 'the slowest speed is one year in 17 minutes');
-  await main.press('play');
+  await main.type('speed', '0');
+  check(await main.until("document.getElementById('speedv').innerText === '6 hours' && document.getElementById('year').innerText === 'A year takes 24 minutes.'"), 'the slowest speed is 6 hours per second');
+  await main.type('speed', '1'); await main.press('play');
   check(await main.until('F.playing && F.t >= 0.01', 20), 'a slow run still steps forward');
 
   // The engine has time to spare at this speed, but must not send more pictures than the page can draw.
   const perSecond = async () => { await main.js('window.pictures = 0'); await wait(2000); return (await main.js('window.pictures')) / 2; };
   const calm = await perSecond();
   check(calm > 10 && calm < 25, `about 20 pictures come in per second (${calm})`);
-  await main.js(`{ const q = document.getElementById('speed'); let k = 0; window.moving = setInterval(() => { for (let i = 0; i < 8; i++) { q.value = -3 + (k++ % 20) / 10; q.dispatchEvent(new Event('input', { bubbles: true })); } }, 4); }`);
+  await main.js(`{ const q = document.getElementById('speed'); let k = 0; window.moving = setInterval(() => { for (let i = 0; i < 8; i++) { q.value = k++ % 5; q.dispatchEvent(new Event('input', { bubbles: true })); } }, 4); }`);
   const moving = await perSecond();
   await main.js('clearInterval(moving)');
   check(moving > 10 && moving < 25, `also while the speed slider moves (${moving})`);
@@ -92,8 +92,10 @@ try {
   check((await main.value('preset')) === 'custom', 'changed settings count as custom');
   await main.js("document.getElementById('presetName').value = 'My <b>test</b>'; document.getElementById('saveForm').requestSubmit()");
   check(await main.until("document.getElementById('preset').value === 'my:My <b>test</b>'"), 'settings can be saved as a preset');
-  await main.press('restart'); await main.type('speed', '3');
+  await main.press('restart'); await main.type('speed', '99');
   check(await main.until('F.cfg.n === 300 && F.diag.mergers > 20 && F.n < 300 && F.t > 20', 40), 'a run with 400 Earth masses plays, and bodies merge');
+  await main.js("document.getElementById('speed').blur()");
+  check(await main.until("document.getElementById('speedv').innerText.endsWith('(full speed)') && F.actual < 100 && Math.abs(F.actual / F.fastest - 1) < 0.5"), 'the page shows the speed that is really reached');
   check(await main.js('F.particles + F.diag.particlesHitBody + F.diag.particlesHitStar <= 300 && F.diag.particlesHitBody > 0'), 'light particles run along and are counted');
 
   // Another device sees the same run, but cannot change it.

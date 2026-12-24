@@ -45,16 +45,36 @@ function bringOldPresets() {
 }
 
 // ---- showing the run ----
-// Slow speeds read better as the time one Earth year takes.
-const speedText = v => v >= 1 ? `${v.toFixed(v < 10 ? 1 : 0)} yr/s max` : v > 1 / 90 ? `1 yr in ${Math.round(1 / v)} s` : `1 yr in ${Math.round(1 / v / 60)} min`;
+// Speeds are simulated years per second. The slider has these steps, in days, and one more at the end: as fast as the computer can.
+const DAYS = 365.25, STEPS = [0.25, 1, 3, 7, 14, DAYS / 12, DAYS / 4, DAYS / 2, ...[1, 2, 5, 10, 20, 50, 100].map(years => years * DAYS)].map(days => days / DAYS);
+const FULL_SPEED = 1000;
+let steps = STEPS.length; // how many of them this computer can keep up with
+const amount = (v, unit) => `${+v.toPrecision(2)} ${unit}${+v.toPrecision(2) === 1 ? '' : 's'}`;
+const span = years => { // 0.25 is '3 months'
+  const days = years * DAYS;
+  return days < 0.95 ? amount(24 * days, 'hour') : days < 28 ? amount(days, 'day') : years < 0.95 ? amount(12 * years, 'month') : amount(years, 'year');
+};
+const lasts = seconds => seconds < 90 ? amount(seconds, 'second') : amount(seconds / 60, 'minute');
+function showSpeed(f) {
+  const slider = $('speed');
+  if (document.activeElement !== slider) { // not while someone is moving it
+    while (steps > 1 && STEPS[steps - 1] > f.fastest) steps--;
+    while (steps < STEPS.length && STEPS[steps] < 0.8 * f.fastest) steps++; // with a margin, so that a step does not come and go
+    const nearest = STEPS.findLastIndex(v => v <= 1.2 * f.speed);
+    slider.max = steps; slider.value = Math.min(steps, Math.max(0, f.speed >= FULL_SPEED ? steps : nearest));
+  }
+  slider.disabled = f.pace !== null;
+  const full = f.pace === null && f.speed >= FULL_SPEED, speed = full && !f.playing ? f.fastest : f.actual;
+  $('speedv').textContent = span(speed) + (full ? ' (full speed)' : '');
+  $('year').textContent = [speed < 0.95 && `A year takes ${lasts(1 / speed)}.`, !full && speed < 0.9 * (f.pace ?? f.speed) && 'It cannot go faster now.'].filter(Boolean).join(' ');
+}
 function showRun() {
   const f = frame, d = f.diag, isAuto = f.pace !== null, solids = earths(f.cfg.diskMass), usual = earths(SETTINGS.diskMass.default);
   $('play').textContent = f.playing ? 'Pause' : 'Play';
-  $('auto').checked = isAuto; $('speed').disabled = isAuto;
-  if (document.activeElement !== $('speed')) $('speed').value = Math.log10(f.speed);
-  $('speedv').textContent = speedText(f.pace ?? f.speed);
+  $('auto').checked = isAuto;
+  showSpeed(f);
   $('caption').textContent = [isAuto && `cycle ${f.cycle}`, `year ${Math.floor(f.t).toLocaleString('en')}`, `${f.n} bodies`, f.particles && `${f.particles} light particles`,
-    `${+f.cfg.starMass.toPrecision(2)} x Sun`, `${solids} Earth masses of solids`, !f.playing ? 'paused' : isAuto && speedText(f.pace), `v${APP_VERSION}`].filter(Boolean).join('  \u00b7  ');
+    `${+f.cfg.starMass.toPrecision(2)} x Sun`, `${solids} Earth masses of solids`, !f.playing ? 'paused' : `${span(f.actual)} per second`, `v${APP_VERSION}`].filter(Boolean).join('  \u00b7  ');
   $('boost').hidden = solids <= 1.01 * usual;
   $('boost').textContent = `BOOSTED RUN: ${solids} Earth masses of solids (default ${usual})`;
   if (f.error) status(f.error);
@@ -150,7 +170,7 @@ $('restart').onclick = () => {
 
 // ---- controls of the run ----
 $('play').onclick = () => engine.send({ type: 'play', value: !frame.playing });
-$('speed').oninput = e => engine.send({ type: 'speed', value: 10 ** +e.target.value });
+$('speed').oninput = e => engine.send({ type: 'speed', value: +e.target.value === steps ? FULL_SPEED : STEPS[e.target.value] });
 $('speed').onchange = e => e.target.blur(); // so that it shows changes made elsewhere again
 $('auto').onchange = e => engine.send({ type: 'auto', value: e.target.checked });
 $('export').onclick = () => engine.send({ type: 'export' });

@@ -5,7 +5,7 @@ they collide, merge and grow, and the biggest can pull in gas and become giants.
 An engine written in Rust does the calculating, with gravity on the graphics card if there is one. You watch in a browser, on as many devices as you like.
 The code is meant to be learned from: [GUIDE.md](GUIDE.md) is the way in.
 
-![A rocky planet and its details window, with a gas giant (violet) farther out](docs/screenshot.png)
+![A gas giant and its details window, with other giants (violet) around the star](docs/screenshot.png)
 
 ## Run it
 
@@ -50,8 +50,8 @@ type a name and press **Save preset**. Your presets are listed first. Saving und
 - **Leave it on a screen.** Tick **auto mode**, then press **Full screen** (Esc leaves it). The pace follows the action: down to
   one Earth year every 17 minutes while bodies collide, up to one every 10 seconds when it is quiet. After two to three days,
   once the system has settled, a new one starts, with the solids and star varied around the settings you began with. It
-  goes on without a page open, and carries on where it was when you start the engine again. The slowest setting of the speed slider
-  is also one year in 17 minutes.
+  goes on without a page open, and carries on where it was when you start the engine again. The speed slider
+  goes even slower: 6 hours per second.
 - **Change the mix of sizes.** The heaviest starting body has 100 times the mass of the lightest. The Equal bodies preset makes them all the same; set it
   higher for a few big ones among rubble. Small bodies pull too, only more weakly.
 - **Add even smaller stuff.** Pick the Light particles preset. They are rubble that pulls on nothing, drawn as grey dots, and hold
