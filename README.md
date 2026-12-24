@@ -1,6 +1,6 @@
 # Solar system simulator
 
-Watch planets form. You start with a star and a disk of a few hundred small rocky and icy bodies. Gravity does the rest:
+Watch planets form. You start with a star and a disk of 2,500 rocky and icy bodies of all sizes. Gravity does the rest:
 they collide, merge and grow, and the biggest can pull in gas and become giants. It runs in your browser, with nothing to
 install except Python to serve the files.
 
@@ -43,7 +43,9 @@ Changes to the disk or star apply when you press **Restart from seed**.
   once the system has settled, a new one starts, with the solids and star varied around the settings you began with. It
   carries on after a reload; after a reboot, start `serve.py` and open the page again. The slowest setting of the speed slider
   is also one year in 17 minutes.
-- **Feed the planets.** Set light particles to 2000 and restart. They are the small rubble of the disk, drawn as grey dots, and hold
+- **Change the mix of sizes.** The heaviest starting body has 100 times the mass of the lightest. Set it to 1 for equal bodies, or
+  higher for a few big ones among rubble. Small bodies pull too, only more weakly.
+- **Add even smaller stuff.** Set light particles to 2000 and restart. They are rubble that pulls on nothing, drawn as grey dots, and hold
   half of the solids unless you change the percentage. Planets grow by sweeping them up; click one to see how much it has taken.
   They feel the planets but not each other, so thousands are cheap. Those that touch clump together, and
   clumps become bodies of their own, with their own gravity, as mergers make room for them. At 0% they weigh nothing
@@ -72,7 +74,10 @@ in our tests. The rest is simplified, so enjoy the patterns but do not trust the
   two tabs overwrite each other. **Export** and **Import** keep runs as files.
 - Browsers slow down or stop background tabs.
 - It uses up to 8 processor cores to go faster, when started with `serve.py` as above. The **Diagnostics** list shows how
-  many (`threads`). The results are exactly the same on any number of cores.
+  many (`gravity`). The results are exactly the same on any number of cores.
+- With thousands of bodies a graphics card is faster still, and is used by itself where the browser allows it. **Use Chromium or Chrome for
+  that**, at http://127.0.0.1:8765/ on the computer itself. Firefox on Linux has it switched off. Runs on the card are as
+  accurate, but not repeatable to the last digit; untick the box in the side panel if you need that.
 - To remove everything, delete the folder and your browser's site data for 127.0.0.1:8765.
 
 ## For developers

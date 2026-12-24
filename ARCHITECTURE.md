@@ -11,6 +11,7 @@
 | core/encounter.js | hybrid close-encounter integration |
 | core/sweep.js | shared helpers for the sorted pair searches |
 | core/solvers.js, gravity-pool.js, gravity-thread.js | gravity between bodies and on light particles, on one thread or several |
+| core/gravity-gpu.js | the same gravity on the graphics card (WebGPU), and the test for whether it is faster |
 | core/processes/ | physics processes run by the step loop |
 | core/materials.js | materials, elements, disk temperature |
 | core/biography.js | everything the detail window shows about a body |
@@ -34,6 +35,12 @@ body-body gravity (all pairs, grows with the square of the body count), then the
   The default is 1; the browser worker uses up to 8 and leaves two cores free. In a browser it needs the page to be
   cross-origin isolated, which serve.py arranges; otherwise the simulation runs on one thread. Call `sim.close()` to end the threads.
   tools/experiment.js runs one simulation per core instead, which is better for sweeps.
+- **Graphics card.** `await sim.stepOn(gpu)` is `step()` with gravity from gravity-gpu.js. The worker uses it when the browser offers a real
+  card and `gpuIsFaster` measured it to be faster, again whenever the number of bodies has changed by a fifth. A trip to the card takes 2 to 3 ms
+  however few bodies there are. Only the pull between bodies is worked out there, in 32 bits; orbits, close passes and the books stay on
+  the processor in 64. Such a run is not bit-identical to one on the processor, so tests and references never use the card.
+  If the card fails, the processor finishes the step. WebGPU needs https or localhost.
+- **Booking** a merger, a fall into the star or gas growth: give `account` the bodies it touches, or it adds up every pair, twice.
 - **Pair searches** keep their sorted order between steps and reuse their arrays (sweep.js). `sim.scratch` holds this working
   memory; it is never saved.
 - A change that is only meant to make things faster must leave `node tools/reference.js` at plain MATCH.
@@ -83,4 +90,5 @@ Bump VERSION in save.js, add `MIGRATIONS[old]`, and commit a real old save under
   references were recorded on Node 26, and other versions (seen with Node 22) round some Math functions differently.
   Use `--write` only for an intended physics change.
 - `node tools/browser-check.js`: plays the real page in headless Chrome or Chromium, at desktop and phone size.
+- `tools/gpu-check.html` in a browser: whole runs on the graphics card, to compare with the same ones from tools/experiment.js.
 - `node tools/bench.js`: speed.

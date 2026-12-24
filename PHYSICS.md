@@ -7,6 +7,14 @@ Democratic-heliocentric Wisdom-Holman: the star's pull is solved analytically (K
 near-circular orbits stay accurate at dt=0.01 yr; symplectic when drag and mergers are off.
 The star moves consistently (barycentric velocities, heliocentric positions).
 
+## Sizes of the starting bodies
+- All sizes at once: dN/dm ~ m^-1.6 (`sizeSlope`), the slope that simulations of planetesimals forming in clumps of pebbles give
+  (Simon et al. 2016, arXiv:1512.00009: 1.6 +- 0.1). So most bodies are small and most of the mass is in the big ones.
+- The heaviest is 100 times the lightest (`sizeRange`, an ASSUMPTION; a real disk spans far more). Size does not depend on distance.
+- Every body pulls on every other, whatever its size. So small bodies calm the orbits of big ones (dynamical friction): after 50 yr
+  in a crowded ring the heavy ones are clearly rounder (tests/sizes.test.js).
+- On the graphics card the pull between bodies is right to about 6 digits instead of 15. See results/NOTES.md for long runs.
+
 ## Approximations
 - Starts with planetesimals, not micron dust. The dust haze is cosmetic only.
 - Radii are inflated 50x (3000 kg/m^3) so growth is visible on short runs; this speeds up accretion unrealistically.
@@ -18,7 +26,7 @@ The star moves consistently (barycentric velocities, heliocentric positions).
   It is not derived from a gas model. The gas has no gravity.
 - Reported drift excludes bookkept drag, merger and star-accretion changes.
 
-## Light particles (js/core/particles.js)
+## Light particles (js/core/particles.js), off by default
 - Small solids, pulled by the star and by every body. Their own pull is left out: they do not feel each other, and bodies do not feel
   them until they touch. So the slowing and rounding of planet orbits by small bodies (dynamical friction) is missing.
 - Particles that touch each other merge (`clumping`). Size follows from mass as for bodies, inflated radius included. They always

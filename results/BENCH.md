@@ -36,3 +36,23 @@ Light particles (0.9.7), measured on a slower 4-core cloud machine, so do not co
 
 With hundreds of bodies most of the time goes to their pull on the particles, which the threads share. With few bodies it goes to
 moving the particles along their orbits, which runs on one thread.
+
+## Ways to do the gravity, compared (2026-12-24)
+
+One calculation of all pulls between bodies, in milliseconds, in headless Chromium 159 on the reference machine with an NVIDIA RTX 5070 Ti,
+bodies of all sizes. Second of two runs.
+
+| Bodies | Graphics card | JavaScript, 1 core | Compiled C (WebAssembly), 1 core | Same in 32 bits | Far groups as one (tree), 1 core |
+|---|---|---|---|---|---|
+| 500 | 2.7 | 0.5 | 0.7 | 0.4 | 0.3 |
+| 2,500 | 2.9 | 10.5 | 12.6 (6.4 in run 1) | 4.6 | 1.8 |
+| 5,000 | 2.8 | 35 | 26 | 18 | 4.1 |
+| 10,000 | 3.0 | - | 107 | 75 | 9.5 |
+| 20,000 | 5.7 | - | 430 | 303 | 22 |
+| 50,000 | 13.9 | - | - | 1875 | 64 |
+
+- Errors against 64 bits, relative to the total pull on a body: graphics card 6e-7 in the median at 2,500 bodies, 1.8e-6 at 20,000. The tree
+  (compiled, opening angle 0.4) is off by 1e-2, because the pulls from all around a disk nearly cancel; at 0.2 it is 2e-3 and three times slower.
+- So: the card, and the processor below the point where the trip to the card takes longer. Compiled code gains at most 2x and would need a
+  build step. The tree is fast but far less exact; it is an option for tens of thousands of bodies without a graphics card.
+- Firefox 162 on Linux has WebGPU off. Switched on by hand, each calculation took 100 ms, whatever the number of bodies.

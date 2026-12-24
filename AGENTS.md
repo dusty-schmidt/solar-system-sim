@@ -12,5 +12,6 @@ Planet formation simulator: plain JavaScript modules, no build, no dependencies.
 - Label every invented number as an assumption, and give sources for the rest.
 - Remove unused code, placeholders and outdated files as you find them, without asking first (owner, 2026-12-23). Say what went.
 - Check UI changes in a real browser at desktop and phone width (`node tools/browser-check.js` covers the basics).
+- The graphics card (js/core/gravity-gpu.js) rounds differently, so check it with tools/gpu-check.html, not with the reference cases.
 - Speed work: `node tools/bench.js` before and after, run alone, and a row in results/BENCH.md. It must not change results
   (plain MATCH from the reference check).
