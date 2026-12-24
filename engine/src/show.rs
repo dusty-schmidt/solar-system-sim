@@ -311,8 +311,10 @@ impl Show {
                 return;
             }
             self.owed -= self.sim.settings.dt;
-            // An average that forgets slowly, because no two steps take equally long.
-            self.fastest += 0.02 * (self.sim.settings.dt / clock.elapsed().as_secs_f64() - self.fastest);
+            // The average over about the last second. A slow step counts for more, because it fills more of that second. Without
+            // that, a busy computer, where some steps have to wait, would seem much faster than it is.
+            let seconds = clock.elapsed().as_secs_f64();
+            self.fastest += (1.0 - (-seconds).exp()) * (self.sim.settings.dt / seconds - self.fastest);
         }
         // Forget about what cannot be caught up with, but always let a whole step build up.
         let most = (self.pace() * 0.1).max(2.0 * self.sim.settings.dt);
