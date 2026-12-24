@@ -1,10 +1,10 @@
 # Roadmap (in order)
 1. Version 1.0: mechanics and speed, before any new feature.
-   - Done: gravity on several cores, faster pair searches, settings rules in the core, benchmark and browser check.
+   - Done: gravity on several cores, faster pair searches, settings rules in the core, benchmark, browser check,
+     automatic tests on GitHub for every push.
    - Larger steps for outer bodies only. A larger step for everything is ruled out: the inner orbits and passes close to
      the star need the small one (results/convergence/NOTES.md, last section).
    - Light "test particles" that feel planets but not each other. The belts need this.
-   - Automatic tests on GitHub (the workflow file is written; pushing it needs a token with the `workflow` scope).
 2. Kuiper belt: test particles beyond the outer planets.
 3. Moons. Planets catch bodies now, but the longest hold in three 600 yr heavy runs was 0.5 yr. Needs realistic
    radii near planets (at 50x inflation the Moon's orbit would lie inside the Earth), and a source: a moon-forming disk or
