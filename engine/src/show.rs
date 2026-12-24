@@ -116,7 +116,7 @@ pub struct Show {
 
     owed: f64, // simulated years that should have passed by now, but have not been worked out yet
     settled_since: Option<Instant>,
-    fastest: f64, // simulated years per second that this computer could do now
+    year_takes: f64, // seconds that this computer now needs for a simulated year
     progress: Progress,
     card: Option<Card>, // while it is not in use, because the processor is faster
     compared_at: usize, // number of bodies when the two were last compared
@@ -157,7 +157,7 @@ impl Show {
             random: Random::new(clock.as_millis() as u32 as f64),
             owed: 0.0,
             settled_since: None,
-            fastest: 5.0, // a guess, until the first steps
+            year_takes: 0.2, // a guess, until the first steps
             progress: Progress { since: now, year: 0.0, late: false, speed: None },
             card,
             compared_at: 0,
@@ -311,8 +311,9 @@ impl Show {
                 return;
             }
             self.owed -= self.sim.settings.dt;
-            // An average that forgets slowly, because no two steps take equally long.
-            self.fastest += 0.02 * (self.sim.settings.dt / clock.elapsed().as_secs_f64() - self.fastest);
+            // An average that forgets slowly, because no two steps take equally long. It is about time and not about speed:
+            // the average speed would hardly notice a step that takes ten times as long, and promise too much.
+            self.year_takes += 0.02 * (clock.elapsed().as_secs_f64() / self.sim.settings.dt - self.year_takes);
         }
         // Forget about what cannot be caught up with, but always let a whole step build up.
         let most = (self.pace() * 0.1).max(2.0 * self.sim.settings.dt);
@@ -409,7 +410,7 @@ impl Show {
             "type": "frame", "t": sim.time, "n": sim.count(), "particles": sim.particles.count(), "cfg": sim.settings,
             "planet": sim.settings.planet_mass(), "diag": self.diagnostics, "events": events, "error": self.error,
             "playing": self.memory.playing, "speed": self.memory.speed, "pace": self.memory.auto.as_ref().map(|_| self.pace()),
-            "fastest": self.fastest, "actual": self.progress.speed.unwrap_or(self.pace()).min(self.pace()),
+            "fastest": 1.0 / self.year_takes, "actual": self.progress.speed.unwrap_or(self.pace()).min(self.pace()),
             "cycle": self.memory.auto.as_ref().map(|a| a.cycle), "presets": self.memory.presets,
         });
         self.pictures += 1;
