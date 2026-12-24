@@ -1,13 +1,18 @@
 #!/bin/sh
-# Raises the last number of the version shown in the page, so a reload shows whether it is the newest code.
+# Raises the version shown in the page by one small step (1.0.0 -> 1.0.1) per update, however many commits the update takes.
+# An update is everything since origin/main, so run `git fetch origin main` before starting one.
+# For a new feature (1.1.0) or a big overhaul (2.0.0), change page/version.js by hand and this leaves it alone.
 # Turn on once in each clone:  git config core.hooksPath .githooks
 set -e
-file="$(git rev-parse --show-toplevel)/page/version.js"
-old=$(sed -n "s/^export const APP_VERSION = '\([0-9]*\.[0-9]*\.[0-9]*\)';$/\1/p" "$file")
-[ -n "$old" ] || { echo "pre-commit: no APP_VERSION line in $file" >&2; exit 1; }
-# A version that was changed by hand, for a new major or minor one, stays as it is.
-git diff --quiet HEAD -- "$file" || { git add "$file"; echo "version $old"; exit 0; }
-new="${old%.*}.$((${old##*.} + 1))"
-sed -i.bak "s/^export const APP_VERSION = '$old';$/export const APP_VERSION = '$new';/" "$file" && rm "$file.bak"
+file=page/version.js
+cd "$(git rev-parse --show-toplevel)"
+number() { sed -n "s/^export const APP_VERSION = '\([0-9]*\.[0-9]*\.[0-9]*\)';$/\1/p"; }
+released=$(git show "origin/main:$file" | number)
+now=$(number < "$file")
+[ -n "$released" ] && [ -n "$now" ] || { echo "pre-commit: no APP_VERSION line in $file, here or on origin/main" >&2; exit 1; }
+if [ "$now" = "$released" ]; then
+  now="${released%.*}.$((${released##*.} + 1))"
+  sed -i.bak "s/^export const APP_VERSION = '$released';$/export const APP_VERSION = '$now';/" "$file" && rm "$file.bak"
+fi
 git add "$file"
-echo "version $old -> $new"
+echo "version $now (released: $released)"

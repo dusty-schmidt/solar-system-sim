@@ -5,8 +5,10 @@ Planet formation simulator: an engine in Rust (engine/) and a page that shows it
 - Read GUIDE.md before changing code, PHYSICS.md before changing physics. ROADMAP.md is in priority order.
 - This is an educational codebase (owner, 2026-12-24): someone who once knew a little Python should be able to learn from it hands-on.
   Plain names, one subject per file, comments that say why, no dead code or clutter.
-- The page shows a version (page/version.js). The pre-commit hook raises it on every commit: never bump it by hand, and in a
-  fresh clone run `git config core.hooksPath .githooks` first. After pushing, tell the owner the number they should see.
+- The page shows a version (page/version.js). It goes up one step per update the owner gets, not per commit (owner, 2026-12-24):
+  1.0.x for small tweaks and fixes, 1.x.0 for new features, x.0.0 for big overhauls. The pre-commit hook takes the small step
+  by itself; for the other two, set the number by hand. In a fresh clone run `git config core.hooksPath .githooks` first, and
+  `git fetch origin main` before starting an update. Tell the owner the number they should see.
 - Before every commit: `cargo test --release` in engine/, and for anything the page or the server touches also `node tools/browser-check.mjs`.
 - Lost energy cannot show missed collisions. Judge accuracy changes on merger counts over several seeds too, and on full
   30,000 yr runs: short ones hid a problem before (results/NOTES.md).
