@@ -17,7 +17,7 @@ if (!chrome) { console.error('No Chrome or Chromium found. Set CHROME=/path/to/b
 const port = 20000 + Math.floor(Math.random() * 20000), profile = mkdtempSync(join(tmpdir(), 'solar-sim-check-'));
 const server = spawn('python3', [join(root, 'serve.py'), String(port)], { stdio: 'ignore' });
 const flags = ['--headless=new', `--remote-debugging-port=${port + 1}`, `--user-data-dir=${profile}`, '--window-size=1300,900',
-  '--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-webgpu-adapter=swiftshader']; // a software stand-in for a graphics card, used only for gpu-check.html
+  '--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']; // a software stand-in for a graphics card, used only for gpu-check.html
 if (process.env.CI) flags.push('--no-sandbox');
 const browser = spawn(chrome, [...flags, 'about:blank'], { stdio: 'ignore' });
 const failures = [], errors = [];
@@ -48,7 +48,7 @@ try {
   ws.onmessage = e => {
     const m = JSON.parse(e.data);
     if (m.id) pending.get(m.id)(m);
-    else if (m.params?.entry?.text === 'No available adapters.') return; // no graphics card here: the page uses the processor
+    else if (/^(No available adapters|Failed to create WebGPU Context Provider)/.test(m.params?.entry?.text)) return; // no graphics card here: the page uses the processor
     else if (m.method === 'Runtime.exceptionThrown' || m.method === 'Log.entryAdded' || m.params?.type === 'error') errors.push(JSON.stringify(m.params).slice(0, 300));
   };
   const cmd = (method, params = {}) => new Promise(r => { pending.set(++seq, r); ws.send(JSON.stringify({ id: seq, method, params })); });
