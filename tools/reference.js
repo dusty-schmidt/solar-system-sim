@@ -19,14 +19,18 @@ export const CASES = {
   bounce: [{ ...narrow, n: 300, seed: 5, radiusInflation: 300, hitRunSpeed: 1.001 }, 5000],
   star: [{ ...narrow, n: 100, seed: 6, rIn: 0.11, stopTime0: 5 }, 5000],
   wide: [{ n: 150, seed: 7, ...PRESETS['heavy-disk'].config, critCore: 3 * EARTH, radiusInflation: 300 }, 20000],
+  light: [{ n: 100, seed: 8, ...PRESETS['heavy-disk'].config, radiusInflation: 100, particles: 500, particleShare: 0 }, 3000],
+  fed: [{ n: 100, seed: 8, ...PRESETS['heavy-disk'].config, radiusInflation: 100, particles: 500 }, 3000],
 };
 export function run([cfg, steps, bodies]) {
   const s = new Sim(cfg, bodies && structuredClone(bodies));
   for (let i = 0; i < steps; i++) s.step();
   const h = createHash('sha256');
   for (const k of ['x', 'y', 'z', 'vx', 'vy', 'vz', 'm', 'id', 'ice', 'gas']) h.update(Buffer.from(Float64Array.from(s[k]).buffer));
+  for (const k of s.particles.n ? ['x', 'y', 'z', 'vx', 'vy', 'vz'] : []) h.update(Buffer.from(Float64Array.from(s.particles[k]).buffer));
   const d = s.diagnostics();
-  return { hash: h.digest('hex'), n: d.n, mergers: d.mergers, hitRuns: d.hitRuns, accreted: d.accreted, gasTaken: d.gasTaken, dE: d.dE, dL: d.dL };
+  return { hash: h.digest('hex'), n: d.n, mergers: d.mergers, hitRuns: d.hitRuns, accreted: d.accreted, gasTaken: d.gasTaken, dE: d.dE, dL: d.dL,
+    ...(cfg.particles && { particles: d.particles, particlesHitBody: d.particlesHitBody, particlesHitStar: d.particlesHitStar }) };
 }
 const TOL = 1e-10, FLOATS = ['gasTaken', 'dE', 'dL'];
 export function compare(want, got) {

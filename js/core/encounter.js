@@ -7,6 +7,8 @@ import { Scratch, SortedOrder } from './sweep.js';
 
 const rcrit = (s, i, j) => 3 * Math.cbrt((s.m[i] + s.m[j]) / (3 * s.M)) *
   (Math.hypot(s.x[i], s.y[i], s.z[i]) + Math.hypot(s.x[j], s.y[j], s.z[j])) / 2;
+// The same for a pair of a body of mass m and a massless particle: rcrit = factor (r1 + r2).
+export const rcritFactor = (m, M) => 1.5 * Math.cbrt(m / (3 * M));
 export function changeover(r, rc) {
   const y = (r - 0.1 * rc) / (0.9 * rc);
   return y <= 0 ? 0 : y >= 1 ? 1 : y * y / (2 * y * y - 2 * y + 1);
@@ -63,11 +65,13 @@ export function splitForces(s) {
 }
 // Fehlberg coefficients.
 const A = [[], [1 / 4], [3 / 32, 9 / 32], [1932 / 2197, -7200 / 2197, 7296 / 2197], [439 / 216, -8, 3680 / 513, -845 / 4104], [-8 / 27, 2, -3544 / 2565, 1859 / 4104, -11 / 40]];
+const NODES = [0, 1 / 4, 3 / 8, 12 / 13, 1, 1 / 2];
 const B5 = [16 / 135, 0, 6656 / 12825, 28561 / 56430, -9 / 50, 2 / 55];
 const B4 = [25 / 216, 0, 1408 / 2565, 2197 / 4104, -1 / 5, 0];
 
 const buffers = new Map(); // working arrays of integrate(), by size
-function integrate(y, deriv, h) {
+// Moves y over a time h, in place. deriv(y, d, t) fills d with the rates at time t.
+export function integrate(y, deriv, h) {
   const n = y.length;
   if (!buffers.has(n)) buffers.set(n, { k: A.map(() => new Float64Array(n)), tmp: new Float64Array(n), next: new Float64Array(n) });
   const { k, tmp, next } = buffers.get(n);
@@ -75,11 +79,11 @@ function integrate(y, deriv, h) {
   for (let it = 0; t < h * (1 - 1e-12); it++) {
     if (it > 20000) throw new Error('Close-encounter integrator did not converge');
     dt = Math.min(dt, h - t);
-    deriv(y, k[0]);
+    deriv(y, k[0], t);
     for (let a = 1; a < 6; a++) {
       const row = A[a];
       for (let q = 0; q < n; q++) { let v = 0; for (let c = 0; c < a; c++) v += row[c] * k[c][q]; tmp[q] = y[q] + dt * v; }
-      deriv(tmp, k[a]);
+      deriv(tmp, k[a], t + NODES[a] * dt);
     }
     let err = 0;
     for (let q = 0; q < n; q++) {

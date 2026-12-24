@@ -24,11 +24,11 @@ test('a system is settled only when old and quiet, or very old', () => {
 });
 
 test('the next system varies around the base settings and is always valid', () => {
-  const base = { n: 300, diskMass: makeConfig().diskMass, starMass: 1 };
+  const base = { n: 300, particles: 1000, particleShare: 0.3, diskMass: makeConfig().diskMass, starMass: 1 };
   for (const r of [0, 0.5, 0.999999]) {
     const c = nextConfig(base, () => r);
     makeConfig(c);
-    assert.equal(c.n, 300);
+    assert.deepEqual([c.n, c.particles, c.particleShare], [300, 1000, 0.3]);
     assert.ok(c.diskMass >= base.diskMass / 2 && c.diskMass <= base.diskMass * 2);
     assert.ok(c.starMass >= 0.8 && c.starMass <= 1.25);
   }

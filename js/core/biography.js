@@ -26,11 +26,16 @@ export function biography(s, id) {
   const own = h.merges.filter(q => q[1] === id), family = ancestors(h, id);
   // Starting distances, by mass. Bodies from before the history began have no record.
   const width = (c.rOut - c.rIn) / BINS, zones = Array.from({ length: BINS }, (_, k) => ({ from: c.rIn + k * width, to: c.rIn + (k + 1) * width, mass: 0 }));
-  let known = 0;
+  let known = 0, swept = 0, sweptMass = 0;
+  const zone = r => zones[Math.min(BINS - 1, Math.max(0, Math.floor((r - c.rIn) / width)))];
   for (const q of family) {
-    const b = h.born[q];
+    const b = h.born[q], w = h.swept[q];
+    if (w) {
+      swept += w.count; sweptMass += E(w.mass);
+      for (const [r, v] of Object.entries(w.from)) zone((+r + 0.5) / 4).mass += E(v);
+    }
     if (!b) continue;
-    zones[Math.min(BINS - 1, Math.max(0, Math.floor((b[0] - c.rIn) / width)))].mass += E(b[1]); known++;
+    zone(b[0]).mass += E(b[1]); known++;
   }
   const first = h.born[id]?.[1] ?? own[0]?.[3] ?? h.growth[id]?.[0][1] ?? m;
   const growth = [[h.since, first], ...own.map(q => [q[0], q[3] + q[4]]), ...(h.growth[id] ?? []), [s.t, m]].sort((p, q) => p[0] - q[0]);
@@ -39,7 +44,7 @@ export function biography(s, id) {
     orbit: { a, e, inc, years: a > 0 ? Math.sqrt(a ** 3 / s.M) : null, r: Math.hypot(s.x[i], s.y[i], s.z[i]), temperature: a > 0 ? diskTemperature(a, c.iceLine) : null },
     materials: MATERIALS.map(q => ({ key: q.key, label: q.label, group: q.group, share: mat[q.key] / m })).filter(q => q.share > 1e-6),
     elements: share(el).sort((p, q) => q.share - p.share),
-    born: h.born[id]?.[0] ?? null, zones: known ? zones : null, bodies: family.size, bounces: h.bounces[id] ?? 0,
+    born: h.born[id]?.[0] ?? null, zones: known ? zones : null, bodies: family.size, swept, sweptMass, bounces: h.bounces[id] ?? 0,
     growth: growth.map(([t, v]) => [t, E(v)]),
     impacts: own.map(q => ({ t: q[0], from: q[2], mass: E(q[4]), before: E(q[3]) })).sort((p, q) => q.mass - p.mass).slice(0, 8), mergers: own.length,
   };

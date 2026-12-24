@@ -19,7 +19,13 @@ function post(force) {
     pos[3 * i + 1] = sim.y[i] + ahead * (sim.vy[i] + py / sim.M);
     pos[3 * i + 2] = sim.z[i] + ahead * (sim.vz[i] + pz / sim.M);
   }
-  postMessage({ type: 'frame', t: sim.t, pos, m, id, diag: { ...diag, t: sim.t, n, threads: sim.pool ? threads : 1 }, ice, gas, cfg: sim.cfg, events: sim.events.slice(-12), playing, pace: auto ? rate : null }, [pos.buffer, m.buffer, id.buffer, ice.buffer, gas.buffer]);
+  const p = sim.particles, dots = new Float32Array(3 * p.n);
+  for (let i = 0; i < p.n; i++) {
+    dots[3 * i] = p.x[i] + ahead * (p.vx[i] + px / sim.M);
+    dots[3 * i + 1] = p.y[i] + ahead * (p.vy[i] + py / sim.M);
+    dots[3 * i + 2] = p.z[i] + ahead * (p.vz[i] + pz / sim.M);
+  }
+  postMessage({ type: 'frame', t: sim.t, pos, dots, m, id, diag: { ...diag, t: sim.t, n, particles: p.n, threads: sim.pool ? threads : 1 }, ice, gas, cfg: sim.cfg, events: sim.events.slice(-12), playing, pace: auto ? rate : null }, [pos.buffer, m.buffer, id.buffer, ice.buffer, gas.buffer, dots.buffer]);
   if (follow !== null && (force || now - lastDetail > 1000)) { lastDetail = now; postMessage({ type: 'detail', detail: biography(sim, follow) }); }
 }
 function fail(e) { playing = false; postMessage({ type: 'error', message: e.message }); }

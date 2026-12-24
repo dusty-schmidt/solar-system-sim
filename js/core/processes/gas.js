@@ -34,6 +34,7 @@ function accrete(s, h) {
     }
     for (let i = 0; i < s.n; i++) Mt += s.m[i];
     for (let i = 0; i < s.n; i++) { s.vx[i] -= dpx / Mt; s.vy[i] -= dpy / Mt; s.vz[i] -= dpz / Mt; }
+    s.particles.boost(-dpx / Mt, -dpy / Mt, -dpz / Mt);
   });
   s.forces();
 }

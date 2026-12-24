@@ -70,3 +70,16 @@ not as measurements.
 12 runs of 40,000 yr, 4 of them without gas drag. Asked because long runs end with a few giants near the star. Most giants keep the
 orbit they formed on to within about 15%; the exceptions are giants that hit or scattered each other, mostly without
 drag. So they form close in and do not migrate. Drag is not the cause.
+
+## Light particles that feed the planets (0.9.8, 2026-12-24)
+240 Earth masses of solids, n=150, radiusInflation 100, no gas accretion, seeds 1-3. Heaviest body in Earth masses, seed by seed:
+
+| Solids | 250 yr | 750 yr | 1500 yr |
+|---|---|---|---|
+| all 240 in the bodies | 12.8, 9.6, 8.0 | 14.4, 19.2, 11.2 | 17.6, 19.2, 12.8 |
+| 120 in the bodies, 120 in 500 light particles | 5.0, 4.1, 3.6 | 9.8, 6.5, 5.9 | 13.0, 8.2, 7.8 |
+| 120 in the bodies, no particles | 5.6, 4.8, 2.4 | 8.0, 6.4, 5.6 | 10.4, 10.4, 6.4 |
+
+- By 1500 yr the bodies had swept up 25-27% of the particles, about 30 Earth masses, or a fifth of the mass in bodies.
+- For the same total, planets come out smaller: the bodies start half as heavy, and the particles cannot clump. Three seeds are too few to
+  say how much the food adds to the single heaviest body.

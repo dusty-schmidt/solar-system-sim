@@ -78,5 +78,31 @@
   "gasTaken": 0.012276425377823589,
   "dE": -0.00002692228792005813,
   "dL": 9.35988100163811e-13
+ },
+ "light": {
+  "hash": "3cdd27bd8a443584a7d7678f652365a5516bade6620ec05f3f8df46e81bf9042",
+  "n": 94,
+  "mergers": 6,
+  "hitRuns": 0,
+  "accreted": 0,
+  "gasTaken": 0,
+  "dE": -2.9626810601912823e-7,
+  "dL": 1.0488275817848186e-12,
+  "particles": 472,
+  "particlesHitBody": 28,
+  "particlesHitStar": 0
+ },
+ "fed": {
+  "hash": "6f0eb1c5c136c8e5a2245e6d9519f8500fd08d8ce7116f98e4854109ca519166",
+  "n": 98,
+  "mergers": 2,
+  "hitRuns": 0,
+  "accreted": 0,
+  "gasTaken": 0,
+  "dE": 5.671548832176818e-9,
+  "dL": 9.87038852927342e-13,
+  "particles": 484,
+  "particlesHitBody": 16,
+  "particlesHitStar": 0
  }
 }
