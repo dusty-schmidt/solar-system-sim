@@ -16,6 +16,8 @@ use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 const PICTURE_EVERY: Duration = Duration::from_millis(50);
+/// Slowest and fastest speed to ask for, in simulated years per second. No computer reaches the fastest, so it means: as fast as possible.
+const SPEEDS: (f64, f64) = (1e-4, 1e3);
 const DETAIL_EVERY: Duration = Duration::from_secs(1);
 const SAVE_EVERY: Duration = Duration::from_secs(300);
 
@@ -85,6 +87,24 @@ struct Memory {
     presets: Map<String, Value>,
 }
 
+/// How fast the run really goes, looked at once a second.
+struct Progress {
+    since: Instant,
+    year: f64,
+    late: bool,         // whether it fell behind the chosen speed
+    speed: Option<f64>, // simulated years per second; None if it keeps up
+}
+
+impl Progress {
+    fn update(&mut self, year: f64) {
+        let seconds = self.since.elapsed().as_secs_f64();
+        if seconds >= 1.0 {
+            let speed = self.late.then_some((year - self.year) / seconds);
+            *self = Progress { since: Instant::now(), year, late: false, speed };
+        }
+    }
+}
+
 pub struct Show {
     sim: Sim,
     memory: Memory,
@@ -96,6 +116,8 @@ pub struct Show {
 
     owed: f64, // simulated years that should have passed by now, but have not been worked out yet
     settled_since: Option<Instant>,
+    fastest: f64, // simulated years per second that this computer could do now
+    progress: Progress,
     card: Option<Card>, // while it is not in use, because the processor is faster
     compared_at: usize, // number of bodies when the two were last compared
 
@@ -115,7 +137,7 @@ impl Show {
     pub fn new(folder: PathBuf, card: Option<Card>, inbox: Receiver<Message>, screen: Arc<Screen>) -> Show {
         let read = |name: &str| std::fs::read_to_string(folder.join(name)).ok();
         let memory = read("memory.json").and_then(|text| serde_json::from_str(&text).ok());
-        let memory = memory.unwrap_or(Memory { playing: false, speed: 5.0, auto: None, presets: Map::new() });
+        let memory = memory.unwrap_or(Memory { playing: false, speed: 1.0, auto: None, presets: Map::new() });
         let mut error = None;
         let saved =
             read("run.json").and_then(|text| Sim::load(&text, None).map_err(|e| error = Some(format!("Saved run not loaded: {e}"))).ok());
@@ -135,6 +157,8 @@ impl Show {
             random: Random::new(clock.as_millis() as u32 as f64),
             owed: 0.0,
             settled_since: None,
+            fastest: 5.0, // a guess, until the first steps
+            progress: Progress { since: now, year: 0.0, late: false, speed: None },
             card,
             compared_at: 0,
             diagnostics: Value::Null,
@@ -207,7 +231,7 @@ impl Show {
                 Ok(())
             }
             Request::Speed { value } => {
-                self.memory.speed = value.clamp(1e-3, 1e3);
+                self.memory.speed = value.clamp(SPEEDS.0, SPEEDS.1);
                 Ok(())
             }
             Request::Auto { value } => {
@@ -260,6 +284,7 @@ impl Show {
         self.card = self.sim.card.take().or(self.card.take());
         self.sim = sim;
         self.owed = 0.0;
+        self.progress = Progress { since: Instant::now(), year: self.sim.time, late: false, speed: None };
         self.settled_since = None;
         self.compared_at = 0;
         self.error = None;
@@ -275,6 +300,7 @@ impl Show {
         while self.owed >= self.sim.settings.dt && Instant::now() < end {
             self.choose_gravity();
             // If the maths breaks down, for example in a very extreme system, stop this run and not the whole program.
+            let clock = Instant::now();
             let step = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.sim.step()));
             if step.is_err() {
                 self.error = Some(format!("The run stopped in year {:.0}: a step could not be worked out", self.sim.time));
@@ -285,9 +311,14 @@ impl Show {
                 return;
             }
             self.owed -= self.sim.settings.dt;
+            // An average that forgets slowly, because no two steps take equally long.
+            self.fastest += 0.02 * (self.sim.settings.dt / clock.elapsed().as_secs_f64() - self.fastest);
         }
         // Forget about what cannot be caught up with, but always let a whole step build up.
-        self.owed = self.owed.min((self.pace() * 0.1).max(2.0 * self.sim.settings.dt));
+        let most = (self.pace() * 0.1).max(2.0 * self.sim.settings.dt);
+        self.progress.late |= self.owed > most;
+        self.owed = self.owed.min(most);
+        self.progress.update(self.sim.time);
 
         if self.memory.auto.is_some() && settled(self.sim.time, &self.sim.history.merges) {
             let since = *self.settled_since.get_or_insert_with(Instant::now);
@@ -378,6 +409,7 @@ impl Show {
             "type": "frame", "t": sim.time, "n": sim.count(), "particles": sim.particles.count(), "cfg": sim.settings,
             "planet": sim.settings.planet_mass(), "diag": self.diagnostics, "events": events, "error": self.error,
             "playing": self.memory.playing, "speed": self.memory.speed, "pace": self.memory.auto.as_ref().map(|_| self.pace()),
+            "fastest": self.fastest, "actual": self.progress.speed.unwrap_or(self.pace()).min(self.pace()),
             "cycle": self.memory.auto.as_ref().map(|a| a.cycle), "presets": self.memory.presets,
         });
         self.pictures += 1;
