@@ -67,12 +67,12 @@ can only watch.
 Open the **Menu**, pick a preset under **New run** and press **Start this run**, then **Play**. To make your own, open **Change settings**, set what you want,
 type a name and press **Save preset**. Your presets are listed first. Saving under the same name replaces one.
 
-- **Make gas giants.** Pick the Quick giants preset (400 Earth masses, 300 bodies) and turn the speed all the way up. The first
+- **Make gas giants.** Pick the Quick giants preset (400 Earth masses, 300 bodies) and tap the speed at the bottom, and turn it all the way up. The first
   giants usually appear after a few hundred simulated years. The Heavy disk preset (240) makes fewer, and takes 2,000 to 3,000.
 - **Play with gravity.** Under Change settings, **Gravity and size** holds how wide bodies and giants are, how strongly the gas calms orbits, and which bodies pull on each
   other. Giants near their real size swallow about half as much as wide ones, and stir up the rest. **All numbers** in the menu counts what is flung out for good.
 - **Catch moons.** Giants that pull in gas have a disk of it around them. It slows down bodies that fly through, so a giant can keep some as moons. Start Quick giants, and watch
-  for "is now a moon of" in the news at the bottom left. Click the giant to see its moons on their orbits. With more **gas around giants** (Gravity and size) they catch more, but moons also sink faster.
+  for "is now a moon of" in the news at the bottom left, where a click shows the earlier ones. Click the giant to see its moons on their orbits. With more **gas around giants** (Gravity and size) they catch more, but moons also sink faster.
 - **Break things.** A hit that is fast enough breaks bodies, and the pieces go on as bodies of their own. It takes giants that stir up the others. **All numbers** in the menu counts the bodies that broke, and the details of a
   piece say where it came from. **Pieces per hit** (Gravity and size) set to 0 turns it off.
 - **Grow Earths.** The default disk has 30 Earth masses of solids, about what the young solar system had out to 12 AU. It
@@ -83,7 +83,7 @@ type a name and press **Save preset**. Your presets are listed first. Saving und
   Slower growth presets make them 10 times too wide instead, and the gas lasts 17 times longer to match. Give them an hour or more at full speed.
 - **Change the star.** Try the Small star and Big star presets. Around 0.5 Suns the ice line, and the giants, sit much closer in. Around 2 Suns only the outer edge is icy.
 - **Click any body** to see what it is made of, how it grew, where its material came from and what hit it.
-- **Leave it on a screen.** Tick **auto**, then press **Full screen** (Esc leaves it). The pace follows the action: down to
+- **Leave it on a screen.** Tap the speed at the bottom and tick **auto**, then press the full screen button at the top right (Esc leaves it). The pace follows the action: down to
   one Earth year every 17 minutes while bodies collide, up to one every 10 seconds when it is quiet. After two to three days,
   once the system has settled, a new one starts, with the solids and star varied around the settings you began with. It
   goes on without a page open, and carries on where it was when you start the engine again. The speed slider
@@ -99,9 +99,9 @@ type a name and press **Save preset**. Your presets are listed first. Saving und
 Colours show where a body's material formed: red and orange close to the star, where it is all rock, through pale around the ice line, to blue
 far out, where half of it is ice. Bodies that merge get a colour in between, so an odd one out has travelled. Violet is gas. Small differences
 between neighbours are only there to look natural. Planets shine a little.
-Press **Planets** to put a name and mass on each (Me = Earth masses) and dim everything else.
+Press the planet at the top right to put a name and mass on each (Me = Earth masses) and dim everything else.
 
-**Where the mass is**, at the bottom right, sorts all bodies by weight and shows which share of the total mass each group holds. At the start
+**Where the mass is**, at the bottom right, unfolds into a table that sorts all bodies by weight and shows which share of the total mass each group holds. At the start
 nearly everything is in small bodies. As they merge, the bars move down to the heavy groups.
 
 ## How realistic is it?

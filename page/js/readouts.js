@@ -28,19 +28,18 @@ export function showReadouts(f, drawn) {
 
 function showSpeed(f) {
   const full = f.pace === null && f.speed >= FULL_SPEED, speed = full && !f.playing ? f.fastest : f.actual;
-  $('speedv').textContent = span(speed) + (full ? ' (full speed)' : '');
-  $('yearTakes').textContent = [speed < 0.95 && `A year takes ${lasts(1 / speed)}.`, !full && speed < 0.9 * (f.pace ?? f.speed) && 'It cannot go faster now.'].filter(Boolean).join(' ');
+  $('speedv').textContent = span(speed);
+  $('autoOn').hidden = f.pace === null;
+  $('yearTakes').textContent = [full && 'As fast as it can.', speed < 0.95 && `A year takes ${lasts(1 / speed)}.`, !full && speed < 0.9 * (f.pace ?? f.speed) && 'It cannot go faster now.'].filter(Boolean).join(' ');
 }
 
 function showNow(f) {
-  const { giants, moons, largestEarth } = f.diag, solids = earths(f.cfg.diskMass), usual = earths(SETTINGS.diskMass.default);
+  const { giants, moons } = f.diag;
   $('year').textContent = `Year ${Math.floor(f.t).toLocaleString('en')}`;
-  $('counts').textContent = [count(f.n, 'body', 'bodies'), planets > 0 && count(planets, 'planet') + (giants > 0 ? ` (${count(giants, 'giant')})` : ''), moons > 0 && count(moons, 'moon'),
-    `heaviest ${+largestEarth.toPrecision(2)} x Earth`].filter(Boolean).map(part => part.replaceAll(' ', '\u00a0')).join('\u00a0\u00b7 '); // lines break only between the parts
-  $('boost').hidden = solids <= 1.01 * usual;
-  $('boost').textContent = `Boosted: ${solids} Earth masses of solids (usual ${usual})`;
-  // Takes the place of the speed bar where that is hidden: in full screen, and on devices that only watch.
-  $('caption').textContent = [f.pace !== null && `cycle ${f.cycle}`, `${+f.cfg.starMass.toPrecision(2)} x Sun`, `${solids} Earth masses of solids`,
+  $('counts').textContent = [count(f.n, 'body', 'bodies'), planets > 0 && count(planets, 'planet') + (giants > 0 ? ` (${count(giants, 'giant')})` : ''), moons > 0 && count(moons, 'moon')]
+    .filter(Boolean).map(part => part.replaceAll(' ', '\u00a0')).join('\u00a0\u00b7 '); // lines break only between the parts
+  // Takes the place of the speed where that is hidden: in full screen, and on devices that only watch.
+  $('caption').textContent = [f.pace !== null && `cycle ${f.cycle}`, `${+f.cfg.starMass.toPrecision(2)} x Sun`, `${earths(f.cfg.diskMass)} Earth masses of solids`,
     !f.playing ? 'paused' : `${span(f.actual)} per second`, `v${APP_VERSION}`].filter(Boolean).join('  \u00b7  ');
 }
 
@@ -79,7 +78,7 @@ function showNumbers(f, drawn) {
   const d = f.diag, earth = mass => `${(+(mass / EARTH).toPrecision(3)).toLocaleString('en')} Earths`;
   const groups = {
     'What became of them': [['merged', d.mergers], ['bounced off', d.hitRuns], ['broke', d.broken], ['fell into the star', d.accreted], ['flung out', d.flung]],
-    'Mass': [['star', `${d.starMass.toFixed(6)} Suns`], ['all bodies', earth(d.diskMass)], ['ice in them', `${(100 * d.iceMass / d.diskMass).toFixed(1)}%`], ['gas in them', earth(d.gasMass)],
+    'Mass': [['star', `${d.starMass.toFixed(6)} Suns`], ['solids at the start', `${earth(f.cfg.diskMass)} (usual ${earths(SETTINGS.diskMass.default)})`], ['all bodies', earth(d.diskMass)], ['heaviest body', earth(d.largestEarth * EARTH)], ['ice in them', `${(100 * d.iceMass / d.diskMass).toFixed(1)}%`], ['gas in them', earth(d.gasMass)],
       ['gas around the star', earth(d.gasLeft)], ['it fades in about', `${(+f.cfg.gasTau.toPrecision(2)).toLocaleString('en')} years`]],
     'The computing': [['energy error', d.dE.toExponential(1)], ['spin error', d.dL.toExponential(1)], ['gravity by', d.gravity], ...(drawn ? [['drawn', drawn]] : [])],
   };

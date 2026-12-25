@@ -2,30 +2,35 @@
 <html lang="en">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Solar system formation</title>
 <link rel="icon" href="data:,"><link rel="stylesheet" href="style.css">
-<!-- The sky fills the window. Everything else floats on top of it: numbers at the top left, buttons at the top right, news, speed and sizes at
-     the bottom. What is needed less often is in the menu. Only devices that may control the run show what has the class "control". -->
+<!-- The sky fills the window. A few numbers and icons float on top of it, and what is needed less often unfolds: the news, the speed slider,
+     the table of masses and the menu. Only devices that may control the run show what has the class "control". -->
 <div id="sky"><canvas id="view"></canvas><canvas id="names"></canvas></div>
 
-<div id="now">
-  <div id="year"></div>
-  <div id="counts"></div>
-  <div id="boost" hidden></div>
-  <div id="status" role="status"></div>
-</div>
-
-<div id="buttons">
-  <button id="planetsView" aria-pressed="false" title="Puts a name and mass on every planet, and dims everything else. Only on this device.">Planets</button>
-  <button id="screen" title="Only the system and a few numbers. Esc leaves it.">Full screen</button>
-  <button id="menuButton" aria-expanded="false" aria-controls="menu">Menu</button>
+<div id="top">
+  <div id="now">
+    <div id="year"></div>
+    <div id="counts"></div>
+    <div id="status" role="status"></div>
+  </div>
+  <button id="planetsView" class="icon" aria-pressed="false" aria-label="Planets view" title="Planets view: puts a name and mass on every planet, and dims everything else. Only on this device.">
+    <svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="4.5"/><ellipse cx="10" cy="10" rx="9" ry="3" transform="rotate(-20 10 10)"/></svg></button>
+  <button id="screen" class="icon" aria-label="Full screen" title="Full screen: only the system and a few numbers. Esc leaves it.">
+    <svg viewBox="0 0 20 20"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/></svg></button>
+  <button id="menuButton" class="icon" aria-expanded="false" aria-controls="menu" aria-label="Menu" title="Menu">
+    <svg viewBox="0 0 20 20"><path d="M3 5h14M3 10h14M3 15h14"/></svg></button>
 </div>
 
 <div id="bottom">
   <details id="events"><summary></summary><div id="log"></div></details>
-  <div id="speedBar" class="control">
-    <button id="play">Play</button>
-    <input id="speed" type="range" min="0" step="1" aria-label="Speed">
-    <label title="Leave it running: slow while bodies collide, faster when it is quiet, and a new system once this one has settled."><input id="auto" type="checkbox">auto</label>
-    <div>1 second = <strong id="speedv"></strong> <span id="yearTakes"></span></div>
+  <div id="pace" class="control">
+    <button id="play" class="icon" aria-label="Play"><svg viewBox="0 0 20 20"><path class="go" d="M6 4l10 6-10 6z"/><path class="stop" d="M7 4v12M13 4v12"/></svg></button>
+    <details id="speedBox"><summary title="Change the speed"><span id="speedv"></span> per second<span id="autoOn"> &middot; auto</span></summary>
+      <div class="popup">
+        <input id="speed" type="range" min="0" step="1" aria-label="Speed">
+        <label title="Leave it running: slow while bodies collide, faster when it is quiet, and a new system once this one has settled."><input id="auto" type="checkbox">auto</label>
+        <div id="yearTakes"></div>
+      </div>
+    </details>
   </div>
   <div id="caption"></div>
   <details id="sizes"><summary>Where the mass is</summary>
@@ -69,6 +74,7 @@
     <div class="ends"><span>near: rock</span><span>far: with ice</span></div>
     <p><span class="gas">&#9679; gas</span> (size = mass, planets shine)</p>
     <p>Click any body for its details. Scroll or pinch to zoom, drag to move.</p>
+    <p>At the top right: names on the planets, full screen, and this menu. At the bottom, tap the speed to change it.</p>
     <p class="note">Planetesimals, not dust. Bodies are wider than real ones, so that planets grow in thousands of years instead of millions. Ice line, gas and collision settings are assumptions; see README.</p>
   </details>
   <details name="menu" id="deviceSection"><summary>Files and this device</summary>

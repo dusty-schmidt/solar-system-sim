@@ -75,7 +75,7 @@ function showSlider(f) {
   slider.disabled = f.pace !== null;
 }
 function showRun() {
-  $('play').textContent = frame.playing ? 'Pause' : 'Play';
+  $('play').ariaLabel = $('play').title = frame.playing ? 'Pause' : 'Play';
   $('auto').checked = frame.pace !== null;
   showSlider(frame);
   if (frame.error) status(frame.error);
@@ -193,11 +193,11 @@ function openMenu(open) {
 $('numbersSection').ontoggle = () => { if (frame) showRun(); };
 $('menuButton').onclick = () => openMenu($('menu').hidden);
 $('menu').querySelector('.close').onclick = () => openMenu(false);
-// Two of the readouts fold up. Each browser remembers how; at first they are open where there is room.
+// Two of the readouts unfold. Each browser remembers which are open.
 for (const id of ['events', 'sizes']) {
-  const key = `solar-sim-${id}`;
-  $(id).open = (localStorage.getItem(key) ?? (innerWidth > 700 ? 'open' : 'folded')) === 'open';
-  $(id).ontoggle = () => localStorage.setItem(key, $(id).open ? 'open' : 'folded');
+  const key = `solar-sim-${id}-open`;
+  $(id).open = localStorage.getItem(key) === 'yes';
+  $(id).ontoggle = () => localStorage.setItem(key, $(id).open ? 'yes' : 'no');
 }
 // Full screen, with only the system and a few numbers. Esc leaves it. The computer is asked not to blank the screen meanwhile.
 let wakeLock = null;
@@ -219,6 +219,7 @@ let drag = null, pinch = 0;
 const touches = new Map();
 const spread = () => { const [p, q] = [...touches.values()]; return Math.hypot(p.x - q.x, p.y - q.y); };
 canvas.onpointerdown = e => {
+  $('speedBox').open = false; // a tap next to the slider puts it away
   touches.set(e.pointerId, { x: e.clientX, y: e.clientY }); canvas.setPointerCapture(e.pointerId);
   if (touches.size === 2) { pinch = spread(); drag = null; }
   else drag = { x: e.clientX, y: e.clientY, moved: false };
