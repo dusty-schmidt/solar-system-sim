@@ -128,6 +128,12 @@ fn measure(mut options: Options, card: Option<Card>) {
     print!("collisions {:.3}, orbits {:.3}, ", per_step(s.collisions), per_step(s.orbits));
     println!("gas {:.3}", per_step(s.gas));
     println!("  year {:.2}: {} bodies left", sim.time, sim.count());
-    println!("  {} mergers, {} bounces, {} fell into the star", sim.mergers, sim.bounces, sim.fallen);
+    println!(
+        "  {} mergers, {} bounces, {} fell into the star, {} flung out",
+        sim.mergers,
+        sim.bounces,
+        sim.fallen,
+        sim.history.flung.len()
+    );
     println!("  lost energy {energy:.2e} and spin {spin:.2e}");
 }

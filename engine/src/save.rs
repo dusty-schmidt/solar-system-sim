@@ -192,6 +192,10 @@ impl Sim {
         if ![Some(TWO_KINDS as u64), Some(VERSION as u64)].contains(&version) {
             return Err("This file is not a saved run, or it is from another version".to_string());
         }
+        // Before version 1.6 giants were as wide as the rest. Such a run goes on that way.
+        if file["cfg"]["giantWidth"].is_null() {
+            file["cfg"]["giantWidth"] = file["cfg"]["radiusInflation"].clone();
+        }
         let mut save: Save = serde_json::from_value(file).map_err(|e| format!("Damaged file: {e}"))?;
         let n = save.bodies.m.len();
         if !save.bodies.complete() || save.id.len() != n {

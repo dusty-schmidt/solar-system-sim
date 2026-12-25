@@ -44,6 +44,17 @@ How long until some of the bodies have merged, without gas (same ring, average o
 
 Early growth slows down a little less than the gas does, so with narrow bodies the gas lasts somewhat too long. Later growth, in the 25x runs, slows a little more.
 
+## Giants near their real size
+300 bodies, 400 Earth masses, 6,000 years, three seeds, everything else at the defaults of version 1.6:
+
+| giants too wide by | giants left | mergers | fell into the star | flung out for good | largest energy error |
+|---|---|---|---|---|---|
+| 50x, as before | 3 to 5 | 162 to 179 | 0 to 2 | 5 to 12 | 2.2e-3 |
+| 1.3x (real) | 8 to 9 | 71 to 79 | 6 to 12 | 2 to 11 | 3.5e-3 |
+
+Narrow giants swallow less than half as much, so more of them and of the small bodies stay. Many small bodies end up on long orbits, and more fall into the star. Not
+more are flung out for good within this time. The largest energy errors come from planets that pass the star at about 0.15 AU or less, as under Step size.
+
 ## Step size
 Steps of 0.01 years. Twice as long is fine for disks up to 60 Earth masses, but in two of six heavy runs of 30,000 years the energy error reached 0.2% and 0.7%.
 Short runs did not show this. The cause: a giant had thrown a planet onto a long orbit that passes the star at 0.14 AU, where it moves three times that distance in one step.

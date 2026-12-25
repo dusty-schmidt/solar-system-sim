@@ -141,7 +141,7 @@ fn wrong_settings_are_refused_and_others_follow() {
 fn slower_growth_slows_the_gas_as_well() {
     let (usual, slower, real) =
         (settings(json!({})), settings(json!({ "radiusInflation": 10 })), settings(json!({ "radiusInflation": 1 })));
-    assert_eq!((usual.gas_tau, usual.stop_time0, usual.gas_kh, usual.softening), (3000.0, 2000.0, 500.0, 1e-4));
+    assert_eq!((usual.gas_tau, usual.stop_time0, usual.gas_kh, usual.softening), (3000.0, 2000.0, 500.0, 2e-5));
     assert!((real.gas_tau / 3e6 - 1.0).abs() < 1e-9, "around a real star the gas lasts millions of years");
     let factor = slower.slowdown();
     assert!(factor > 17.0 && factor < 18.0);
@@ -167,6 +167,28 @@ fn hits_in_the_middle_of_a_step_are_seen() {
     let touching = 2.0 * meet(1.0).radius(EARTH);
     assert_eq!(meet(3.0 * touching).mergers, 1);
     assert_eq!(meet(10.0 * touching).mergers, 0);
+}
+
+#[test]
+fn giants_are_near_their_real_size() {
+    let sim = Sim::empty(settings(json!({})), None);
+    let jupiter = sim.radius(317.8 * EARTH) * 149_597_870.7; // km
+    assert!((jupiter / 69_911.0 - 1.0).abs() < 0.03, "{jupiter}");
+    let real = Sim::empty(settings(json!({ "radiusInflation": 1 })), None);
+    assert!((sim.radius(EARTH) / real.radius(EARTH) - 50.0).abs() < 1e-9 && real.radius(EARTH) * 149_597_870.7 < 8000.0);
+}
+
+#[test]
+fn a_body_that_is_too_fast_leaves_for_good() {
+    let mut sim = Sim::empty(settings(json!({ "drag": false })), None);
+    sim.add_body([5.0, 0.0, 0.0], [0.0, (G / 5.0).sqrt(), 0.0], 300.0 * EARTH, Matter::default(), 1);
+    sim.add_body([0.0, 239.0, 0.0], [0.0, 2.0, 0.0], EARTH, Matter::default(), 2); // too fast for the star to hold
+    sim.add_body([0.0, -239.0, 0.0], [0.0, -0.5, 0.0], EARTH, Matter::default(), 3); // slow enough to come back
+    sim.books.start = sim.energy_and_spin();
+    let sim = run(sim, 400);
+    assert!(sim.id == [1, 3] && sim.history.flung[0].1 == 2, "{:?}", sim.id);
+    let (energy, spin) = sim.unexplained();
+    assert!(energy.abs() < 1e-9 && spin.abs() < 1e-9, "energy {energy}, spin {spin}");
 }
 
 #[test]

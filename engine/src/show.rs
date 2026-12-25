@@ -438,7 +438,7 @@ impl Sim {
         let (energy, spin) = self.unexplained();
         let giants = self.matter.iter().zip(&self.mass).filter(|(matter, mass)| matter.gas >= 0.5 * **mass).count();
         json!({
-            "mergers": self.mergers, "hitRuns": self.bounces, "accreted": self.fallen, "starMass": self.star_mass,
+            "mergers": self.mergers, "hitRuns": self.bounces, "accreted": self.fallen, "flung": self.history.flung.len(), "starMass": self.star_mass,
             "diskMass": self.mass.iter().sum::<f64>(), "iceMass": self.matter.iter().map(|m| m.ice).sum::<f64>(),
             "gasMass": self.matter.iter().map(|m| m.gas).sum::<f64>(), "gasLeft": self.gas.left, "giants": giants,
             "largestEarth": self.mass.iter().copied().fold(0.0, f64::max) / EARTH, "dE": energy, "dL": spin,

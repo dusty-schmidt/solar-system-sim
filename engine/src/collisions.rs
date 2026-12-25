@@ -15,10 +15,18 @@ enum Outcome {
 }
 
 impl Sim {
-    /// Radius in AU of a ball of rock (3000 kg per cubic metre), made wider by the setting radiusInflation.
+    /// Radius in AU, made wider than real (`width`).
     pub fn radius(&self, mass: f64) -> f64 {
-        let suns_per_cubic_au = 3000.0 * 1.495978707e11f64.powi(3) / 1.98892e30;
-        self.settings.radius_inflation * (3.0 * mass / (4.0 * PI * suns_per_cubic_au)).cbrt()
+        self.width(mass) * rock_radius(mass)
+    }
+
+    /// How many times wider than a ball of rock a body is. Small ones are far too wide, so that they meet often enough to grow. A giant that
+    /// wide would swallow everything that comes near. Close to its real size, it flings most of it away. The change
+    /// is gradual, from the mass at which planets start to pull in gas to ten times that.
+    fn width(&self, mass: f64) -> f64 {
+        let s = &self.settings;
+        let grown = (mass / s.crit_core).log10().clamp(0.0, 1.0);
+        s.radius_inflation * (s.giant_width.min(s.radius_inflation) / s.radius_inflation).powf(grown)
     }
 
     pub fn collide(&mut self) {
@@ -99,7 +107,8 @@ impl Sim {
         let (speed, now) = (subtract(self.velocity[j], self.velocity[i]), subtract(self.position[j], self.position[i]));
         let distance = length(now);
         let from_afar = (dot(speed, speed) - 2.0 * G * mass / distance).max(0.0);
-        let escape = 2.0 * G * mass * self.settings.radius_inflation / touching; // with their real radius; both are speeds squared
+        let real = radius_i / self.width(self.mass[i]) + radius_j / self.width(self.mass[j]);
+        let escape = 2.0 * G * mass / real; // both are speeds squared
         let fast = (1.0 + from_afar / escape).sqrt() > self.settings.hit_run_speed;
 
         if !(grazing && fast) {
@@ -143,7 +152,7 @@ impl Sim {
     }
 
     /// Heavy enough to be worth a message.
-    fn has_grown(&self, i: usize) -> bool {
+    pub fn has_grown(&self, i: usize) -> bool {
         self.mass[i] >= self.grown_mass
     }
 
@@ -171,6 +180,12 @@ impl Sim {
             self.books.explain(before, after);
         }
     }
+}
+
+/// In AU, for 3000 kg per cubic metre.
+fn rock_radius(mass: f64) -> f64 {
+    let suns_per_cubic_au = 3000.0 * 1.495978707e11f64.powi(3) / 1.98892e30;
+    (3.0 * mass / (4.0 * PI * suns_per_cubic_au)).cbrt()
 }
 
 /// Two digits are enough for a message: 0.31, 5.2 or 320.

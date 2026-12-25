@@ -32,8 +32,13 @@ This is a common trick, though research uses about 6 (Wallace & Quinn 2019, arXi
   (Mamajek 2009, arXiv:0906.5011). Theory gives at most width^2 (Kokubo & Ida 1996). Measured without gas: results/NOTES.md.
 - The other two then end up near real values too: a core of 10 Earth masses takes about 300,000 yr to pull in gas (Ikoma et al. 2000, ApJ 537, 1013,
   with 1 cm^2/g of grain opacity), and drag alone stops the average starting body in 5 to 20 million (own estimate from Adachi et al. 1976), so drag is still too strong.
-- The pull is softened (`softening`) over a distance that shrinks with the bodies, always less than their size.
-- What it cannot undo: wide bodies touch where real ones would swing past and throw each other onto other orbits. Only narrower bodies help.
+- The pull is softened (`softening`) over 0.00002 AU, and less for bodies under 10 times too wide: always less than their size.
+- What it cannot undo: wide bodies touch where real ones would swing past and throw each other onto other orbits. So giants are not that wide (`giantWidth`): from
+  the mass at which planets start to pull in gas (10 Earths) to ten times that, they shrink gradually to 1.3 times the width of rock, which is
+  Jupiter's real size. How gradually is an ASSUMPTION. Smaller planets stay wide, so they still fling less than real ones.
+
+## Flung out (engine/src/escapes.rs)
+A body too fast for the star to hold, and 20 times farther out than the edge of the disk, is taken off the lists. Its energy and spin are booked.
 
 ## Approximations
 - Starts with planetesimals, not micron dust.
@@ -42,7 +47,7 @@ This is a common trick, though research uses about 6 (Wallace & Quinn 2019, arXi
   where each body was to where it is. Bodies inside 0.1 AU are absorbed by the star.
 - Collisions either merge or hit-and-run (see engine/src/collisions.rs for the rule, its sources and the assumed threshold).
   No fragmentation or spin. A bounce is an impulse along the line of centres with restitution 0.5 (assumed).
-- Drag is a parametrised stopping time toward (1-eta) v_K, ~r^1.5 (radial density profile) and growing as the gas fades, exp(t/gasTau).
+- Drag (times `dragStrength`) is a parametrised stopping time toward (1-eta) v_K, ~r^1.5 (radial density profile) and growing as the gas fades, exp(t/gasTau).
   It is not derived from a gas model. The gas has no gravity.
 - Reported drift excludes bookkept drag, merger and star-accretion changes.
 
