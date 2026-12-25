@@ -16,6 +16,33 @@ Runs are chaotic: single planets differ after the smallest change, so only avera
 - Giants keep the orbit they formed on to within about 15%, unless they hit or scatter each other (12 runs of 40,000 years).
 - Radii are inflated and the gas rules are simple, so read these as trends and not as measurements.
 
+## Packed towards the star
+Does a disk with more material close in (`diskSlope` 1.5 instead of 1) grow more rocky planets? Version 1.12.0. "Rocky" means less than a quarter ice and less than half gas.
+
+The default disk, 500 bodies, four seeds each, year 20,000 (nearly the same as at year 1,000):
+
+| `diskSlope` | rocky bodies above 0.1 Earth masses inside 1.5 AU, per run | on average | their mass together | the largest |
+|---|---|---|---|---|
+| 1 | 2, 1, 3, 3 | 2.3 | 0.5 | 0.43 |
+| 1.5 | 3, 9, 3, 6 | 5.3 | 1.4 | 0.67 |
+
+So yes: more of them, and heavier. The mass follows what is there at the start (0.9 and 2.1 Earth masses).
+
+A heavy disk with many giants: 500 Earth masses, 1.3 Suns, 1,000 bodies, year 3,000. Averages per run of rocky planets above 0.5 Earth masses:
+
+| `diskSlope` | gas accretion | runs | inside 2 AU | their mass | inside the snow line (4.56 AU) | their mass |
+|---|---|---|---|---|---|---|
+| 1 | on | 6 | 8.0 | 21 | 12.5 | 31 |
+| 1.5 | on | 6 | 4.3 | 15 (1.6 to 50) | 8.5 | 27 |
+| 1 | off | 4 | 11.5 | 34 | 19.0 | 75 |
+| 1.5 | off | 4 | 12.8 | 74 | 23.0 | 127 |
+
+- Here giants decide. Without gas accretion the rocky mass inside the snow line stays level from year 300 to 3,000; with it, it falls in every run. Some planets become giants
+  themselves, and some are swallowed or thrown elsewhere. How much each does was not counted.
+- More material close in makes giants there, at 0.5 to 2 AU. So 1.5 does not help such a disk. That it is worse is not shown: single runs differ too much.
+- One pair of runs with 5,000 bodies had 12 (slope 1) and 13 (1.5) rocky planets inside 2 AU, with 14 and 48 Earth masses.
+- 1,000 to 3,000 years were enough to answer this. Try that before anything longer.
+
 ## Close passes
 All pairs that come close are moved in small steps. With this only for pairs above 3 Earth masses, as at first, the energy error of heavy disks was a thousand times larger
 (2.6e-4 instead of 1.6e-7, 150 Earth masses, 150 years, eight seeds). The number of mergers was the same.

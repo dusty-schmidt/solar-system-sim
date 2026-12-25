@@ -208,6 +208,10 @@ impl Sim {
         if file["cfg"]["gasPull"].is_null() {
             file["cfg"]["gasPull"] = json!(0);
         }
+        // And before version 1.13 the disk was less packed towards the star, unless the file says how much.
+        if file["cfg"]["diskSlope"].is_null() {
+            file["cfg"]["diskSlope"] = json!(1);
+        }
         let mut save: Save = serde_json::from_value(file).map_err(|e| format!("Damaged file: {e}"))?;
         let n = save.bodies.m.len();
         if !save.bodies.complete() || save.id.len() != n {

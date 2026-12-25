@@ -77,8 +77,8 @@ type a name and press **Save preset**. Your presets are listed first. Saving und
   piece say where it came from. **Pieces per hit** (Gravity and size) set to 0 turns it off.
 - **Grow Earths.** The default disk has 30 Earth masses of solids, about what the young solar system had out to 12 AU. It
   makes rocky and icy worlds up to about Earth's mass, no giants.
-- **Move material towards the star.** Under Change settings, raise **packed towards the star** from 1 to 1.5, the usual estimate for our own solar system. More than twice as much
-  then starts inside 1.5 AU, where rocky planets grow.
+- **Move material towards the star.** Under Change settings, change **packed towards the star**. The usual 1.5 is the estimate for our own solar system. With 1, less than half as much
+  starts inside 1.5 AU, where rocky planets grow. In a heavy disk, more material there mostly makes giants.
 - **Grow planets more slowly.** Bodies are 50 times too wide, which makes planets grow about 1,000 times faster than in reality. The two
   Slower growth presets make them 10 times too wide instead, and the gas lasts 17 times longer to match. Give them an hour or more at full speed.
 - **Change the star.** Try the Small star and Big star presets. Around 0.5 Suns the ice line, and the giants, sit much closer in. Around 2 Suns only the outer edge is icy.
