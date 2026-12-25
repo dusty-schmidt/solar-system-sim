@@ -94,7 +94,8 @@ type a name and press **Save preset**. Your presets are listed first. Saving und
 
 Colours show where a body's material formed: red and orange close to the star, where it is all rock, through pale around the ice line, to blue
 far out, where half of it is ice. Bodies that merge get a colour in between, so an odd one out has travelled. Violet is gas. Small differences
-between neighbours are only there to look natural. Labels show mass in Earth masses (Me).
+between neighbours are only there to look natural. Planets shine a little.
+Tick **planets view** to put a name and mass on each (Me = Earth masses) and dim everything else.
 
 ## How realistic is it?
 

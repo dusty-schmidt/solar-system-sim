@@ -12,7 +12,7 @@ import { BOXES, EARTH, PRESETS, SETTINGS, complete, sameConfig } from './setting
 
 const $ = id => document.getElementById(id);
 const canvas = $('view'), camera = new Camera(canvas);
-const view = { camera, selected: null };
+const view = { camera, selected: null, planets: localStorage.getItem('solar-sim-planets-view') === 'yes' }; // planets: names on them, the rest dimmer
 let frame = null, arrived = null; // the picture on screen, and the newest one
 let motion = null; // only on other devices, which get fewer pictures
 let edited = false; // whether someone here is preparing a new run
@@ -226,6 +226,8 @@ let wakeLock = null;
 async function keepAwake() {
   try { if (document.fullscreenElement && !document.hidden) wakeLock = await navigator.wakeLock.request('screen'); else await wakeLock?.release(); } catch { /* browsers may refuse */ }
 }
+$('planetsView').checked = view.planets;
+$('planetsView').onchange = e => { view.planets = e.target.checked; localStorage.setItem('solar-sim-planets-view', view.planets ? 'yes' : 'no'); render(); };
 $('screen').onclick = () => document.documentElement.requestFullscreen().catch(e => status(`Full screen failed: ${e.message}`));
 document.addEventListener('fullscreenchange', () => { document.body.classList.toggle('screen', !!document.fullscreenElement); if (frame) camera.fit(frame.cfg); render(); keepAwake(); });
 document.addEventListener('visibilitychange', keepAwake);
