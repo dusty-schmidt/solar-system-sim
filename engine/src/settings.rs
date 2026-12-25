@@ -51,6 +51,7 @@ pub struct Settings {
     pub gas_power: f64,
     pub gas_tau: f64,
     pub moon_gas: f64,
+    pub gas_pull: f64,
     pub blur: f64,
     pub ice_line: f64,
     pub ice_boost: f64,

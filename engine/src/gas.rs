@@ -26,7 +26,10 @@ pub fn most_gas(distance: f64, left: f64, star_mass: f64, extent: f64) -> f64 {
 
 impl Sim {
     pub fn gas(&mut self, years: f64) {
-        self.gas.left *= (-years / self.settings.gas_tau).exp();
+        // With less gas to pull on the bodies, they are held less tightly. The books must know.
+        let fades = (-years / self.settings.gas_tau).exp_m1();
+        self.books.explained[0] += fades * self.gas_energy();
+        self.gas.left *= 1.0 + fades;
         let steps = self.steps_per_year();
         if self.settings.gas_accretion && self.steps % steps == 0 {
             self.grow_giants(steps as f64 * years);
@@ -78,7 +81,7 @@ impl Sim {
 
     /// Of the gas that goes round the star.
     pub fn gas_velocity(&self, position: Vector, star_velocity: Vector) -> Vector {
-        along(star_velocity, 1.0, self.gas_around(position, self.star_mass))
+        along(star_velocity, 1.0, self.gas_around(position, self.mass_inside(length(position))))
     }
 
     /// The gas goes round slightly slower than a body would, because its own pressure carries part of its weight.

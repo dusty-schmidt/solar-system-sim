@@ -25,7 +25,7 @@ fn crowd(pulls_from: f64) -> Settings {
 
 #[test]
 fn a_planet_stays_on_its_orbit() {
-    let mut sim = Sim::empty(settings(json!({ "drag": false })), None);
+    let mut sim = Sim::empty(settings(json!({ "drag": false, "gasPull": 0 })), None);
     sim.add_body([1.0, 0.0, 0.0], [0.0, G.sqrt(), 0.0], EARTH, Matter::default(), 1);
     let sim = run(sim, 100_000); // a thousand years
     assert!((length(sim.position[0]) - 1.0).abs() < 1e-4, "{:?}", sim.position[0]);
@@ -285,4 +285,51 @@ fn hard_hits_break_bodies_and_nothing_gets_lost() {
 fn a_seed_always_gives_the_same_disk() {
     let disk = |seed: u32| Sim::new(settings(json!({ "seed": seed, "n": 200 })), None).save();
     assert!(disk(7) == disk(7) && disk(7) != disk(8));
+}
+
+/// One planet of `earths` Earth masses at 5 AU, with gas that lasts.
+fn planet_in_gas(earths: f64, stretch: f64, given: serde_json::Value) -> Sim {
+    let mut all = json!({ "gasAccretion": false, "gasTau": 1e12, "dragStrength": 0 });
+    all.as_object_mut().unwrap().extend(given.as_object().unwrap().clone());
+    let mut sim = Sim::empty(settings(all), None);
+    let mass = 1.0 + earths * EARTH;
+    let nearest = 5.0 * (1.0 - stretch);
+    sim.add_body(
+        [nearest, 0.0, 0.0],
+        [0.0, (G * mass * (1.0 + stretch) / nearest).sqrt() / mass, 0.0],
+        earths * EARTH,
+        Matter::default(),
+        1,
+    );
+    sim.find_pulls();
+    sim.books.start = sim.energy_and_spin();
+    sim
+}
+
+#[test]
+fn the_pull_of_the_gas_slowly_turns_long_orbits() {
+    let start = planet_in_gas(0.001, 0.05, json!({ "drag": false }));
+    let inside = start.mass_inside(5.0) - 1.0;
+    let sim = run(start, 200_000);
+    // For a pull of G m / r^2 with m growing evenly outwards from the edge at 0.5 AU, the theory of small wobbles gives this many turns.
+    let growing = inside * 5.0 / 4.5;
+    let turns = -growing / 2.0 * sim.time / 5f64.powf(1.5);
+    let turned = sim.orbit(0).nearest / (2.0 * std::f64::consts::PI);
+    assert!((turned / turns - 1.0).abs() < 0.05, "{turned} turns instead of {turns}");
+    assert!(sim.unexplained().0.abs() < 1e-7);
+}
+
+#[test]
+fn waves_in_the_gas_make_orbits_rounder_and_flatter_and_carry_planets_inwards() {
+    let mut start = planet_in_gas(10.0, 0.02, json!({}));
+    let speed = start.velocity[0][1];
+    start.velocity[0] = [0.0, speed * 0.01f64.cos(), speed * 0.01f64.sin()];
+    let sim = run(start, 100_000); // 1,000 years
+    let orbit = sim.orbit(0);
+    // From Tanaka & Ward 2004, worked out by hand: 1,620 years for the waves, with 10 Earths at 5 AU, 425 g/cm^2 at 1 AU and a small gap.
+    let left = |rate: f64| (-1000.0 * rate / 1620.0).exp();
+    assert!((orbit.stretch / 0.02 - left(0.780)).abs() < 0.08, "{}", orbit.stretch);
+    assert!((orbit.tilt / 0.01 - left(0.544)).abs() < 0.03, "{}", orbit.tilt);
+    assert!((0.02..0.035).contains(&(5.0 - orbit.size)), "{}", orbit.size);
+    assert!(sim.unexplained().0.abs() < 1e-8);
 }

@@ -204,6 +204,10 @@ impl Sim {
         if file["cfg"]["pieces"].is_null() {
             file["cfg"]["pieces"] = json!(0);
         }
+        // And before version 1.11 the gas had no pull.
+        if file["cfg"]["gasPull"].is_null() {
+            file["cfg"]["gasPull"] = json!(0);
+        }
         let mut save: Save = serde_json::from_value(file).map_err(|e| format!("Damaged file: {e}"))?;
         let n = save.bodies.m.len();
         if !save.bodies.complete() || save.id.len() != n {
