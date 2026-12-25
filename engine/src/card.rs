@@ -2,7 +2,9 @@
 //! It uses wgpu, a library that works with cards of any make, through Vulkan or, on a Mac, Metal.
 use crate::gravity::Ranks;
 use crate::settings::*;
+use crate::sim::BATCH;
 use crate::vectors::*;
+use rayon::prelude::*;
 use wgpu::BufferUsages as Use;
 
 /// Must match gravity.wgsl: cells per AU, bodies worked out as one group, and parts of each sum.
@@ -106,7 +108,8 @@ impl Card {
     /// Lets the card work out the pull of all other bodies on each one, without the close share that close_passes.rs handles.
     /// The processor is free until it needs the answer.
     pub fn start(&mut self, position: &[Vector], mass: &[f64], star_mass: f64, softening: f64, ranks: &Ranks) {
-        let bodies: Vec<Body> = ranks.order.iter().map(|&i| pack(position[i], mass[i], star_mass)).collect();
+        let one = |&i: &usize| pack(position[i], mass[i], star_mass);
+        let bodies: Vec<Body> = ranks.order.par_iter().with_min_len(BATCH).map(one).collect();
         let count = bodies.len() as u32;
         if bodies.len() > self.most {
             *self = Card::with_room_for(2 * bodies.len(), self.name.clone(), self.device.clone(), self.queue.clone());
