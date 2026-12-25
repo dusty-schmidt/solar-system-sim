@@ -35,7 +35,6 @@ Everything is in `engine/src/`. Start with `settings.rs` and `sim.rs`; the other
 | `drag.rs`, `gas.rs` | the headwind from the gas; heavy bodies pulling gas in |
 | `pairs.rs` | finding bodies near each other without looking at every pair |
 | `close_passes.rs` | bodies that pass so close that one step is too long |
-| `particles.rs` | light particles, which feel gravity but have none |
 | `energy.rs` | the books: is anything lost? |
 | `materials.rs`, `history.rs`, `biography.rs` | what bodies are made of, what happened to them, and both for one body as shown on the page |
 | `save.rs` | saving a run and loading it |

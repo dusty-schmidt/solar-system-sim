@@ -1,7 +1,6 @@
 //! The engine was translated from a version in JavaScript that ran in the browser. These files hold runs of that version:
 //! where each started, and where it was some years later. The engine must get to the same place.
 //! It cannot be identical to the last digit, because the two languages round sines and roots differently.
-use solar_engine::history::Birth;
 use solar_engine::sim::Sim;
 use solar_engine::vectors::*;
 
@@ -31,13 +30,6 @@ fn compare(name: &str) -> Sim {
     }
     close(sim.star_mass, end.star_mass, 1.0, "star");
     close(sim.gas.taken, end.gas.taken, 1e-3, "gas taken");
-    let (a, b) = (&sim.particles, &end.particles);
-    assert_eq!((a.count(), a.new_bodies), (b.count(), b.new_bodies), "{name}: particles");
-    assert_eq!((a.hit_body, a.hit_star, a.promoted), (b.hit_body, b.hit_star, b.promoted), "{name}: particles");
-    for i in 0..b.count() {
-        close(length(subtract(a.position[i], b.position[i])), 0.0, 1.0, "position of a particle");
-        close(a.born[i], b.born[i], 1.0, "starting distance of a particle");
-    }
     let (a, b) = (&sim.history, &end.history);
     assert_eq!((a.merges.len(), a.star.len(), a.growth.len()), (b.merges.len(), b.star.len(), b.growth.len()), "{name}: history");
     assert_eq!(a.bounces, b.bounces);
@@ -63,12 +55,11 @@ fn bodies_fall_into_the_star() {
     assert!(compare("star").fallen > 0);
 }
 #[test]
-fn light_particles_clump_and_feed_bodies() {
-    let sim = compare("particles");
-    assert!(sim.particles.hit_body > 0.0);
-    assert!(sim.history.born.values().any(|b| matches!(b, Birth::Clump(..))) == (sim.particles.new_bodies > 0));
-}
-#[test]
-fn light_particles_without_mass_only_show_where_gravity_pushes() {
-    compare("massless");
+fn light_particles_from_old_files_become_bodies() {
+    let sim = load("light_particles");
+    let (lost, _) = sim.unexplained();
+    assert!(sim.count() == 60 + 250 && sim.history.born.len() == sim.count() && lost == 0.0);
+    let mass: f64 = sim.mass.iter().sum();
+    close(mass, sim.settings.disk_mass, mass, "mass");
+    assert!(Sim::load(&sim.save(), None).unwrap().save() == sim.save());
 }

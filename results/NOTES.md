@@ -16,10 +16,6 @@ Runs are chaotic: single planets differ after the smallest change, so only avera
 - Giants keep the orbit they formed on to within about 15%, unless they hit or scatter each other (12 runs of 40,000 years).
 - Radii are inflated and the gas rules are simple, so read these as trends and not as measurements.
 
-## Light particles
-240 Earth masses, half of them in 1,000 particles, 150 bodies, 1,500 years, three seeds: the bodies sweep up about a third of the particles, 50 to 60 new bodies form from
-clumps, and about half of the particles are still in orbit. The planets come out smaller than when all solids start in bodies, because those start twice as heavy.
-
 ## Close passes
 All pairs that come close are moved in small steps. With this only for pairs above 3 Earth masses, as at first, the energy error of heavy disks was a thousand times larger
 (2.6e-4 instead of 1.6e-7, 150 Earth masses, 150 years, eight seeds). The number of mergers was the same.

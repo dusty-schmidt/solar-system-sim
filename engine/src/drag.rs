@@ -23,12 +23,7 @@ impl Sim {
         };
         let bodies = (0..self.count()).into_par_iter().with_min_len(BATCH);
         let velocity: Vec<Vector> = bodies.map(|i| slowed(&self.position[i], &self.velocity[i], self.mass[i])).collect();
-        let p = &self.particles;
-        let particles = (0..p.count()).into_par_iter().with_min_len(BATCH);
-        let with_mass = |i: usize| if p.mass[i] > 0.0 { slowed(&p.position[i], &p.velocity[i], p.mass[i]) } else { p.velocity[i] };
-        let particle_velocity: Vec<Vector> = particles.map(with_mass).collect();
         self.velocity = velocity;
-        self.particles.velocity = particle_velocity;
 
         // The gas has taken some momentum.
         let mut taken = [0.0; 3];

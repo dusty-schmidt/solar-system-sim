@@ -15,7 +15,6 @@ pub mod materials;
 pub mod orbits;
 pub mod page;
 pub mod pairs;
-pub mod particles;
 pub mod save;
 pub mod server;
 pub mod settings;

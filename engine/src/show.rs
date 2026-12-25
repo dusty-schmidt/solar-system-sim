@@ -404,9 +404,8 @@ impl Show {
             let origin = |(id, position): (&u32, &[f64; 3])| origins.get(id).copied().unwrap_or(length(*position));
             let numbers =
                 sim.mass.iter().copied().chain(sim.matter.iter().map(|m| m.gas)).chain(sim.id.iter().zip(&sim.position).map(origin));
-            let sizes = sim.particles.pieces.iter().map(|p| p.cbrt()); // drawn that much larger
-            let header = json!({ "type": "bodies", "n": sim.count(), "particles": sim.particles.count() });
-            self.bodies = Arc::new(pack(&header, ids.chain(bytes(numbers.chain(sizes)))));
+            let header = json!({ "type": "bodies", "n": sim.count() });
+            self.bodies = Arc::new(pack(&header, ids.chain(bytes(numbers))));
         }
 
         // At a slow pace a step comes only every few seconds, so in between every body is drawn a little farther along its way.
@@ -414,10 +413,9 @@ impl Show {
         let star = sim.star_velocity();
         let drawn = |(position, velocity): (&[f64; 3], &[f64; 3])| along(along(*position, ahead, *velocity), -ahead, star);
         let bodies = sim.position.iter().zip(&sim.velocity).map(drawn);
-        let particles = sim.particles.position.iter().zip(&sim.particles.velocity).map(drawn);
         let events: Vec<Value> = sim.events.iter().rev().take(12).rev().map(|(t, text)| json!({ "t": t, "text": text })).collect();
         let header = json!({
-            "type": "frame", "t": sim.time, "n": sim.count(), "particles": sim.particles.count(), "cfg": sim.settings,
+            "type": "frame", "t": sim.time, "n": sim.count(), "cfg": sim.settings,
             "planet": sim.settings.planet_mass(), "diag": self.diagnostics, "events": events, "error": self.error,
             "playing": self.memory.playing, "speed": self.memory.speed, "pace": self.memory.auto.as_ref().map(|_| self.pace()),
             "fastest": 1.0 / self.year_takes, "actual": self.progress.speed.unwrap_or(self.pace()).min(self.pace()),
@@ -426,7 +424,7 @@ impl Show {
         self.pictures += 1;
         let picture = Picture {
             number: self.pictures,
-            frame: pack(&header, bytes(bodies.chain(particles).flat_map(|[x, y, _]| [x, y]))), // seen from above
+            frame: pack(&header, bytes(bodies.flat_map(|[x, y, _]| [x, y]))), // seen from above
             bodies: self.bodies.clone(),
             bodies_number: self.bodies_number,
         };
@@ -438,14 +436,12 @@ impl Show {
 impl Sim {
     fn diagnostics(&self) -> Value {
         let (energy, spin) = self.unexplained();
-        let p = &self.particles;
         let giants = self.matter.iter().zip(&self.mass).filter(|(matter, mass)| matter.gas >= 0.5 * **mass).count();
         json!({
             "mergers": self.mergers, "hitRuns": self.bounces, "accreted": self.fallen, "starMass": self.star_mass,
             "diskMass": self.mass.iter().sum::<f64>(), "iceMass": self.matter.iter().map(|m| m.ice).sum::<f64>(),
             "gasMass": self.matter.iter().map(|m| m.gas).sum::<f64>(), "gasLeft": self.gas.left, "giants": giants,
             "largestEarth": self.mass.iter().copied().fold(0.0, f64::max) / EARTH, "dE": energy, "dL": spin,
-            "particleMass": p.mass.iter().sum::<f64>(), "particlesHitBody": p.hit_body, "particlesHitStar": p.hit_star, "newBodies": p.new_bodies,
             "gravity": self.card.as_ref().map_or(format!("{} processor threads", rayon::current_num_threads()), |c| c.name.clone()),
         })
     }

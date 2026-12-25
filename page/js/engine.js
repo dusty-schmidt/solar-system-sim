@@ -20,10 +20,10 @@ export class Engine {
     const length = new DataView(data).getUint32(0, true), header = JSON.parse(new TextDecoder().decode(new Uint8Array(data, 4, length)));
     let at = 4 + length;
     const take = (count, List = Float32Array) => { const list = new List(data, at, count); at += 4 * count; return list; };
-    const { n, particles } = header;
-    if (header.type === 'bodies') this.bodies = { id: take(n, Uint32Array), m: take(n), gas: take(n), origin: take(n), dotSize: take(particles) };
+    const { n } = header;
+    if (header.type === 'bodies') this.bodies = { id: take(n, Uint32Array), m: take(n), gas: take(n), origin: take(n) };
     else {
-      this.on.frame({ ...header, ...this.bodies, pos: take(2 * n), dots: take(2 * particles) });
+      this.on.frame({ ...header, ...this.bodies, pos: take(2 * n) });
       this.send({ type: 'arrived' }); // the engine waits for this, so that on a slow connection no old pictures pile up
     }
   }

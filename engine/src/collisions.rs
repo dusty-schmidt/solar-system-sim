@@ -1,8 +1,7 @@
 //! What happens when bodies touch each other, or fall into the star.
 use crate::close_passes::Touch;
 use crate::history::Merger;
-use crate::pairs::{Box2, find_pairs};
-use crate::particles::touched;
+use crate::pairs::{Box2, find_pairs, touched};
 use crate::settings::*;
 use crate::sim::Sim;
 use crate::vectors::*;

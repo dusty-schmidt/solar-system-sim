@@ -11,7 +11,10 @@ star, velocities from the centre of mass of everything. In the literature: a dem
 - All sizes at once: dN/dm ~ m^-1.6 (`sizeSlope`), the slope that simulations of planetesimals forming in clumps of pebbles give
   (Simon et al. 2016, arXiv:1512.00009: 1.6 +- 0.1). So most bodies are small and most of the mass is in the big ones.
 - The heaviest is 100 times the lightest (`sizeRange`, an ASSUMPTION; a real disk spans far more). Size does not depend on distance.
-- Every body pulls on every other, whatever its size. So small bodies calm the orbits of big ones (dynamical friction): after 50 yr
+- One kind of body, whatever its size: the same rules for gravity, collisions, gas and drag. The mass alone decides how hard it pulls. The one exception is
+  a setting that saves work, `pullsFrom` (off by default): two bodies that are both lighter than that do not pull on each other. A light and a heavy one
+  always do, both ways, so nothing gets a push without giving one back.
+- Every body pulls on every other. So small bodies calm the orbits of big ones (dynamical friction): after 50 yr
   in a crowded ring the heavy ones were clearly rounder.
 - On the graphics card the pull between bodies is right to about 6 digits instead of 15. See results/NOTES.md for long runs.
 
@@ -42,22 +45,6 @@ This is a common trick, though research uses about 6 (Wallace & Quinn 2019, arXi
 - Drag is a parametrised stopping time toward (1-eta) v_K, ~r^1.5 (radial density profile) and growing as the gas fades, exp(t/gasTau).
   It is not derived from a gas model. The gas has no gravity.
 - Reported drift excludes bookkept drag, merger and star-accretion changes.
-
-## Light particles (engine/src/particles.rs), off by default
-- Small solids, pulled by the star and by every body. Their own pull is left out: they do not feel each other, and bodies do not feel
-  them until they touch. So the slowing and rounding of planet orbits by small bodies (dynamical friction) is missing.
-- Particles that touch each other merge (`clumping`). Size follows from mass as for bodies, inflated radius included. They always
-  merge and never bounce or break. Without their own gravity they do not draw each other in, so they meet less often than real ones would.
-- A clump of two or more becomes a full body, with its own gravity, as soon as there are fewer than n bodies (heaviest clump first).
-  Until then it stays a light particle. The limit is about speed, not physics: a run never has more bodies than it started with.
-- `particleShare` of the solids (default half, an ASSUMPTION) starts in them, split evenly; the starting bodies hold the rest. With
-  a share of 0 they are massless test particles and change nothing.
-- A body that touches one (inflated radii, always a merger) takes in its mass, momentum, and the rock and ice of the distance where it
-  started. So does the star, within 0.1 AU. The change in energy and angular momentum is booked as `sweep`.
-- Close passes are integrated with the same split as between bodies. The body's path during the step is a polynomial of degree 5
-  through its start and end. Against the body-body integrator, with a body of 1e-25 Suns in the particle's place, positions agree within
-  1e-7 AU over 3 years, including a pass at 0.17 Hill radii.
-- Gas drag is the same as for a body of a particle's mass.
 
 ## Snow line and gas accretion (ASSUMPTIONS, all in engine/settings.json)
 - The disk spans 0.5-12 AU. iceLine 2.7 AU; solid density x3 far beyond it; bodies there are 50% ice.

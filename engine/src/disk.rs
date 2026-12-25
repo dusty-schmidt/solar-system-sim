@@ -58,7 +58,7 @@ fn ring_mass(s: &Settings, from: f64, to: f64, distance: f64) -> f64 {
     edges * (1.0 + (s.ice_boost - 1.0) * iciness(s, distance))
 }
 
-/// One body or particle on a nearly round orbit, somewhere between two distances.
+/// One body on a nearly round orbit, somewhere between two distances.
 pub fn place(s: &Settings, from: f64, to: f64, random: &mut Random) -> Start {
     // Try distances until one is accepted. Rings with more mass accept more often, so they end up with more bodies.
     let (end, most) = (outer_end(s, from, to), s.ice_boost.max(1.0));

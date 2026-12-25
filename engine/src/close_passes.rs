@@ -1,8 +1,7 @@
 //! Bodies that pass close to each other. Their pull changes too fast for one push per step, so they are moved together in as
 //! many small steps as it takes, feeling the star and each other at the same time (Chambers 1999, MNRAS 304, 793).
 use crate::gravity::close_share;
-use crate::pairs::{Box2, closest_approach, find_pairs};
-use crate::particles::touched;
+use crate::pairs::{Box2, closest_approach, find_pairs, touched};
 use crate::settings::*;
 use crate::sim::{BATCH, Sim};
 use crate::vectors::*;
@@ -59,6 +58,9 @@ impl Sim {
         let mut order = std::mem::take(&mut self.orders.close);
         let boxes = self.reach_boxes(1.2, years);
         let passes = find_pairs(&boxes, &mut order, |i, j| {
+            if !self.pull_on_each_other(i, j) {
+                return None;
+            }
             let apart = subtract(self.position[j], self.position[i]);
             let speed = subtract(self.velocity[j], self.velocity[i]);
             let near = self.close_distance(i, j);
@@ -132,7 +134,7 @@ impl Sim {
         let star = G * self.star_mass;
         let softening = self.settings.softening;
         // How fast each number is changing: a position by the velocity, and a velocity by the pulls.
-        let find_change = |now: &[f64], _: f64, change: &mut [f64]| {
+        let find_change = |now: &[f64], change: &mut [f64]| {
             for (now, change) in now.chunks_exact(NUMBERS).zip(change.chunks_exact_mut(NUMBERS)) {
                 let squared = now[0] * now[0] + now[1] * now[1] + now[2] * now[2];
                 let strength = -star / (squared * squared.sqrt());
@@ -156,7 +158,7 @@ impl Sim {
             }
         };
         let mut touches = vec![None; group.pairs.len()];
-        let end = small_steps(start, years, find_change, |before, after, _, _| {
+        let end = small_steps(start, years, find_change, |before, after| {
             for (touch, pair) in touches.iter_mut().zip(&group.pairs) {
                 let (from, to) = (apart(before, pair.first, pair.second), apart(after, pair.first, pair.second));
                 let closing_in = dot(from, subtract(to, from)) < 0.0;
@@ -184,34 +186,27 @@ const TRIES: [[f64; 5]; 6] = [
     [439.0 / 216.0, -8.0, 3680.0 / 513.0, -845.0 / 4104.0, 0.0],
     [-8.0 / 27.0, 2.0, -3544.0 / 2565.0, 1859.0 / 4104.0, -11.0 / 40.0],
 ];
-/// When each of the tries is, as a part of the small step.
-const MOMENTS: [f64; 6] = [0.0, 1.0 / 4.0, 3.0 / 8.0, 12.0 / 13.0, 1.0, 1.0 / 2.0];
 const BEST: [f64; 6] = [16.0 / 135.0, 0.0, 6656.0 / 12825.0, 28561.0 / 56430.0, -9.0 / 50.0, 2.0 / 55.0];
 const ROUGH: [f64; 6] = [25.0 / 216.0, 0.0, 1408.0 / 2565.0, 2197.0 / 4104.0, -1.0 / 5.0, 0.0];
 
-/// Follows `now` over the given time in small steps. `find_change(numbers, time, change)` says how fast each number is changing.
+/// Follows `now` over the given time in small steps. `find_change(numbers, change)` says how fast each number is changing.
 /// Two mixtures, one better than the other, show how large the error is.
 /// If it is too large the step is done again with a shorter one; if it is small, the next step is longer.
-/// `look(before, after, from, to)` gets to see the numbers and the times at both ends of every small step.
-pub fn small_steps(
-    mut now: Vec<f64>,
-    years: f64,
-    find_change: impl Fn(&[f64], f64, &mut [f64]),
-    mut look: impl FnMut(&[f64], &[f64], f64, f64),
-) -> Vec<f64> {
+/// `look(before, after)` gets to see the numbers at both ends of every small step.
+fn small_steps(mut now: Vec<f64>, years: f64, find_change: impl Fn(&[f64], &mut [f64]), mut look: impl FnMut(&[f64], &[f64])) -> Vec<f64> {
     let size = now.len();
     let mut change = vec![vec![0.0; size]; 6];
     let mut trial = vec![0.0; size];
     let (mut done, mut step) = (0.0, years / 4.0);
     while done < years * (1.0 - 1e-12) {
         step = f64::min(step, years - done);
-        find_change(&now, done, &mut change[0]);
+        find_change(&now, &mut change[0]);
         for t in 1..6 {
             for q in 0..size {
                 let mix: f64 = (0..t).map(|k| TRIES[t][k] * change[k][q]).sum();
                 trial[q] = now[q] + step * mix;
             }
-            find_change(&trial, done + MOMENTS[t] * step, &mut change[t]);
+            find_change(&trial, &mut change[t]);
         }
         let mut error: f64 = 0.0;
         for q in 0..size {
@@ -222,7 +217,7 @@ pub fn small_steps(
         }
         let shortest = step < years * 1e-6; // go on anyway, or it would never end
         if error <= TOLERANCE || shortest {
-            look(&now, &trial, done, done + step);
+            look(&now, &trial);
             done += step;
             now.copy_from_slice(&trial);
         }

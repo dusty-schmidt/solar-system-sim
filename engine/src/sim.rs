@@ -13,7 +13,6 @@ use crate::disk::make_disk;
 use crate::gas::Gas;
 use crate::history::History;
 use crate::materials::Matter;
-use crate::particles::{Particles, Sources};
 use crate::settings::*;
 use crate::vectors::*;
 use std::time::Instant;
@@ -35,7 +34,6 @@ pub struct Sim {
     pub pull: Vec<Vector>,     // of all other bodies together: change of velocity per year
     pub previous: Vec<Vector>, // position at the start of this step
 
-    pub particles: Particles,
     pub star_mass: f64,
     pub gas: Gas,
     pub time: f64,
@@ -80,7 +78,6 @@ pub struct Seconds {
     pub collisions: f64,
     pub gravity: f64,
     pub gas: f64,
-    pub particles: f64,
 }
 
 impl Sim {
@@ -91,7 +88,6 @@ impl Sim {
             sim.add_body(position, velocity, mass, matter, k as u32 + 1);
         }
         sim.record_births();
-        sim.add_particles();
         sim.find_pulls();
         sim.books.start = sim.energy_and_spin();
         sim
@@ -107,7 +103,6 @@ impl Sim {
             id: Vec::new(),
             pull: Vec::new(),
             previous: Vec::new(),
-            particles: Particles::default(),
             star_mass: settings.star_mass,
             gas: Gas { left: settings.gas_disk_mass, ..Gas::default() },
             time: 0.0,
@@ -141,11 +136,8 @@ impl Sim {
     pub fn step(&mut self) {
         let step = self.settings.dt;
         self.previous.clone_from(&self.position);
-        self.particles.previous.clone_from(&self.particles.position);
         self.push(step / 2.0);
         self.follow_star(step / 2.0);
-        let has_particles = self.particles.count() > 0;
-        let before = has_particles.then(|| Sources { position: self.position.clone(), velocity: self.velocity.clone() });
 
         let clock = Instant::now();
         let passing = self.move_close_passes(step);
@@ -155,17 +147,9 @@ impl Sim {
         self.move_along_orbits(step, &passing);
         self.seconds.orbits += clock.elapsed().as_secs_f64();
 
-        let clock = Instant::now();
-        if let Some(before) = before {
-            self.move_particles(&before, step);
-        }
         self.follow_star(step / 2.0);
         self.time += step;
         self.steps += 1;
-        if has_particles {
-            self.particle_contacts();
-        }
-        self.seconds.particles += clock.elapsed().as_secs_f64();
 
         let clock = Instant::now();
         self.collide();
@@ -186,9 +170,7 @@ impl Sim {
 
     /// Changes the velocities by what the pulls do in `years`.
     fn push(&mut self, years: f64) {
-        let p = &mut self.particles;
-        let bodies = self.velocity.iter_mut().zip(&self.pull);
-        for (velocity, pull) in bodies.chain(p.velocity.iter_mut().zip(&p.pull)) {
+        for (velocity, pull) in self.velocity.iter_mut().zip(&self.pull) {
             *velocity = along(*velocity, years, *pull);
         }
     }
@@ -200,7 +182,7 @@ impl Sim {
     }
 
     pub fn shift(&mut self, by: Vector) {
-        for position in self.position.iter_mut().chain(&mut self.particles.position) {
+        for position in &mut self.position {
             *position = along(*position, 1.0, by);
         }
     }
@@ -221,7 +203,7 @@ impl Sim {
     /// After momentum came in from outside, for example with gas: measure all velocities from the new centre of mass.
     pub fn recentre(&mut self, gained: Vector) {
         let total = self.star_mass + self.mass.iter().sum::<f64>();
-        for velocity in self.velocity.iter_mut().chain(&mut self.particles.velocity) {
+        for velocity in &mut self.velocity {
             *velocity = along(*velocity, -1.0 / total, gained);
         }
     }
@@ -234,14 +216,6 @@ impl Sim {
         self.id.push(id);
         self.pull.push([0.0; 3]);
         self.previous.push(position);
-    }
-
-    /// A number that no body has or had.
-    pub fn next_id(&self) -> u32 {
-        let ever_born = self.history.born.keys().last().copied().unwrap_or(0);
-        let ever_merged = self.history.merges.iter().map(|m| m.kept().max(m.lost())).max().unwrap_or(0);
-        let present = self.id.iter().copied().max().unwrap_or(0);
-        ever_born.max(ever_merged).max(present) + 1
     }
 
     /// Takes the bodies marked in `gone` off every list.
@@ -263,7 +237,7 @@ impl Sim {
     }
 }
 
-pub fn keep_rest<T>(list: &mut Vec<T>, gone: &[bool]) {
+fn keep_rest<T>(list: &mut Vec<T>, gone: &[bool]) {
     let mut marks = gone.iter();
     list.retain(|_| !marks.next().unwrap());
 }

@@ -29,7 +29,7 @@ pub struct Auto {
 
 impl Auto {
     pub fn around(s: &Settings) -> Auto {
-        let base = json!({ "n": s.n, "sizeRange": s.size_range, "particles": s.particles, "particleShare": s.particle_share,
+        let base = json!({ "n": s.n, "sizeRange": s.size_range, "pullsFrom": s.pulls_from,
             "diskMass": s.disk_mass, "starMass": s.star_mass, "radiusInflation": s.radius_inflation });
         let Value::Object(base) = base else { unreachable!() };
         Auto { base, cycle: 1 }
@@ -38,6 +38,7 @@ impl Auto {
     /// The next system: a new random disk, with up to twice the solids and 1.25 times the star of the base, or that much less.
     pub fn next(&mut self, random: &mut Random) -> Map<String, Value> {
         self.cycle += 1;
+        self.base.retain(|name, _| !name.starts_with("particle")); // before version 1.5 there were light particles as well
         let mut next = self.base.clone();
         let mut vary = |name: &str, factor: f64, least: f64, most: f64| {
             let value = self.base[name].as_f64().unwrap() * factor.powf(2.0 * random.next() - 1.0);
