@@ -12,8 +12,10 @@ Measured with `solar-engine measure --steps=1000 --n=...`. Add a row for every c
 | Complete engine (0.9.21) | 0.44 | 2.05 | - | 19.1 |
 | One kind of particle, narrow giants (1.6.0) | 0.56 | 2.13 | 5.5 | 18.0 |
 | Moons, planets view (1.8.1) | 0.44 | 2.23 | - | - |
+| Planets near the star in small steps (1.10.1) | 0.50 | 2.27 | - | - |
 | 1.6.0 with `pullsFrom` = 1e-8 | - | - | 4.5 | 11.6 |
 
+- For 1.10.1 the version before was timed in the same hour: 0.57 at 2,500 bodies and 2.13 at 10,000. So it is about 6% slower at 10,000, all of it in the close passes.
 - The two trials were pinned to the 8 fast cores (`taskset -c 0-7`), and the last row was not, with more other programs running. So the last step up is not a like-for-like comparison.
 - With `pullsFrom` there were fewer mergers in the 10 years measured: 29 instead of 34, and 57 instead of 76. One short run each cannot show whether that is more than chance.
 - Of the 2.05 ms at 10,000 bodies, close passes take 0.72, gravity 0.61, collisions 0.37, gas 0.15 and orbits 0.13.
