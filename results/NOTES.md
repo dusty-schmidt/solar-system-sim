@@ -75,6 +75,23 @@ A lone planet that comes no closer than 0.3 AU did better before: crossing the l
 
 So the rare large errors are gone. What is left comes from the giants passing each other, not from the star.
 
+## Does a giant keep the belt next to it from becoming a planet?
+In our solar system Jupiter is thought to have done that to the asteroid belt. Here 200 bodies with 2 Earth masses in all start between 2 and 3.5 AU, with or without a giant of
+318 Earth masses (Jupiter) that is there from the start. Version 1.10.1, average of four seeds. Belt means: orbits between 1 and 5 AU.
+
+| | years | orbits stretched by | mergers | broken | largest body (Earths) | mass left in the belt |
+|---|---|---|---|---|---|---|
+| no giant | 20,000 | 0.026 | 97 | 0 | 0.32 | 100% |
+| giant at 5.2 AU, like Jupiter | 20,000 | 0.081 | 99 | 8 | 0.35 | 100% |
+| giant at 4.2 AU | 15,000 to 20,000 | 0.12 | 139 | 38 | 0.28 | 74 to 84% |
+
+- At Jupiter's distance the giant stirs the belt (orbits three times more stretched), but the bodies merge just as much. So here it does not keep a planet from growing.
+- Closer in it does more: a sixth to a quarter of the belt is gone within 20,000 years, and many bodies break. But the largest ones are not clearly smaller.
+- With no giant the belt is not one planet after 20,000 years either, but still some hundred bodies. So this does not show how the two would end.
+- Bodies 10 instead of 50 times too wide (two seeds, up to 20,000 years): 22 and 16 mergers without the giant, 21 and 6 with it. Too few to tell.
+- Untested, but likely: bodies 50 times too wide meet so often that the stirring cannot stop them from merging, and the real belt had millions of years to be emptied. The gas here
+  has no gravity either. In reality the places where a giant stirs most move through the belt while the gas disappears.
+
 ## Moons
 300 bodies, 400 Earth masses. Counted: how often a body stayed bound to a planet for more than 100 years. This is the experiment behind the default of `moonGas`:
 
