@@ -71,6 +71,8 @@ type a name and press **Save preset**. Your presets are listed first. Saving und
   giants usually appear after a few hundred simulated years. The Heavy disk preset (240) makes fewer, and takes 2,000 to 3,000.
 - **Play with gravity.** Under Change settings, **Gravity and size** holds how wide bodies and giants are, how strongly the gas calms orbits, and which bodies pull on each
   other. Giants near their real size swallow about half as much as wide ones, and stir up the rest. The diagnostics count what is flung out for good.
+- **Catch moons.** Giants that pull in gas have a disk of it around them. It slows down bodies that fly through, so a giant can keep some as moons. Start Quick giants, and watch
+  for "is now a moon of" under What happened. Click the giant to see its moons on their orbits. With more **gas around giants** (Gravity and size) they catch more, but moons also sink faster.
 - **Grow Earths.** The default disk has 30 Earth masses of solids, about what the young solar system had out to 12 AU. It
   makes rocky and icy worlds up to about Earth's mass, no giants.
 - **Grow planets more slowly.** Bodies are 50 times too wide, which makes planets grow about 1,000 times faster than in reality. The two

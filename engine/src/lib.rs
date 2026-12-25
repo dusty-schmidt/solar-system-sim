@@ -13,6 +13,7 @@ pub mod gravity;
 pub mod history;
 pub mod launch;
 pub mod materials;
+pub mod moons;
 pub mod orbits;
 pub mod page;
 pub mod pairs;

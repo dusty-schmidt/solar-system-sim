@@ -188,6 +188,11 @@ try {
     check(await tab.until(`document.querySelector('#detail b').innerText.startsWith('#${big.id} ')`), `clicking a body on ${name} opens its details`);
     check(await tab.js('Math.abs(D.materials.reduce((a, m) => a + m.share, 0) - 1) < 1e-9 && D.mergers > 0'), 'materials add up and mergers are listed');
     check(await tab.js("document.getElementById('detail').scrollWidth <= innerWidth && document.querySelectorAll('#detail svg path').length === 1"), 'the growth chart is drawn and everything fits');
+    // It takes long to catch a moon, so this one is made up.
+    check(await tab.js(`import('/js/detail.js').then(({ DetailWindow }) => {
+      const box = document.createElement('div'), moon = { id: 7, mass: 0.02, a: 0.01, e: 0.2, nearest: 1, days: 9, x: 0.008, y: 0, backwards: true, since: 40 };
+      new DetailWindow(box, { onClose() {}, onSelect() {} }).show({ ...D, moons: [moon], moonOf: moon });
+      return box.querySelectorAll('[data-s=moons] ellipse').length === 1 && /9, backwards/.test(box.textContent) && /Moon of #7/.test(box.textContent) && !/NaN|undefined/.test(box.innerHTML); })`), 'moons are drawn and listed');
     await tab.js("document.querySelector('[data-s=impacts] [data-body]').click()");
     check(await tab.until(`document.querySelector('[data-s=summary]').innerText.startsWith('Merged into #${big.id}')`), 'a merged body links back to the survivor');
     await tab.js("document.querySelector('#detail .close').click()");

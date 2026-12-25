@@ -7,6 +7,7 @@ use crate::sim::Sim;
 use crate::vectors::*;
 use serde_json::{Value, json};
 use std::collections::HashSet;
+use std::f64::consts::PI;
 
 /// The chart of where the material came from has this many bars.
 const ZONES: usize = 8;
@@ -14,27 +15,40 @@ const ZONES: usize = 8;
 const TRACE: f64 = 1e-6;
 
 /// Size and shape of an orbit: `size` is half its longest side, in AU (negative if the body flies away for good); `stretch`
-/// is 0 for a circle and nearly 1 for a long ellipse; `tilt` is in radians.
+/// is 0 for a circle and nearly 1 for a long ellipse; angles are in radians, and a `tilt` of more than half pi means backwards.
 pub struct Orbit {
     pub size: f64,
     pub stretch: f64,
     pub tilt: f64,
+    pub nearest: f64, // the direction, seen from above, of the point nearest to the middle
 }
 
-impl Sim {
-    pub fn orbit(&self, i: usize) -> Orbit {
-        let position = self.position[i];
-        let velocity = subtract(self.velocity[i], self.star_velocity());
-        let strength = G * (self.star_mass + self.mass[i]);
+impl Orbit {
+    /// `position` and `velocity` are as seen from the body in the middle, and `mass` is that of the two together.
+    pub fn new(position: Vector, velocity: Vector, mass: f64) -> Orbit {
+        let strength = G * mass;
         let (distance, speed_squared) = (length(position), dot(velocity, velocity));
-        let towards_longest =
+        let towards_nearest =
             [0, 1, 2].map(|k| ((speed_squared - strength / distance) * position[k] - dot(position, velocity) * velocity[k]) / strength);
         let axis = cross(position, velocity);
         Orbit {
             size: 1.0 / (2.0 / distance - speed_squared / strength),
-            stretch: length(towards_longest),
+            stretch: length(towards_nearest),
             tilt: axis[0].hypot(axis[1]).atan2(axis[2]),
+            nearest: towards_nearest[1].atan2(towards_nearest[0]),
         }
+    }
+
+    /// The time for one round, in years.
+    pub fn years(&self, mass: f64) -> f64 {
+        (self.size.powi(3) / mass).sqrt()
+    }
+}
+
+impl Sim {
+    /// Around the star.
+    pub fn orbit(&self, i: usize) -> Orbit {
+        Orbit::new(self.position[i], subtract(self.velocity[i], self.star_velocity()), self.star_mass + self.mass[i])
     }
 
     pub fn biography(&self, id: u32) -> Value {
@@ -102,16 +116,32 @@ impl Sim {
         let impact = |m: &&crate::history::Merger| json!({ "t": m.year(), "from": m.lost(), "mass": m.mass_lost() / EARTH, "before": m.mass_kept() / EARTH });
         let impacts: Vec<Value> = own.iter().take(8).map(impact).collect();
 
-        let orbit = self.orbit(i);
+        // A moon goes round the star together with its planet, so what it does there is what the planet does.
+        let planet = self.planet_of(i);
+        let around_star = planet.map_or(i, |(planet, _)| planet);
+        let moon_of = planet.map(|(planet, since)| {
+            let mut orbit = self.moon_orbit(planet, i);
+            orbit["id"] = json!(self.id[planet]);
+            orbit["since"] = json!(since);
+            orbit
+        });
+        let mut moons: Vec<Value> = (0..self.count())
+            .filter(|&moon| self.planet_of(moon).is_some_and(|(planet, _)| planet == i))
+            .map(|moon| self.moon_orbit(i, moon))
+            .collect();
+        moons.sort_by(|a, b| a["a"].as_f64().partial_cmp(&b["a"].as_f64()).unwrap());
+
+        let orbit = self.orbit(around_star);
         let bound = orbit.size > 0.0;
         let (materials, elements) = shares(mass, &self.matter[i]);
         json!({
             "id": id, "kind": self.kind(i), "mass": mass / EARTH, "t": self.time, "since": h.since, "estimated": h.estimated,
             "orbit": {
-                "a": orbit.size, "e": orbit.stretch, "inc": orbit.tilt, "r": length(self.position[i]),
-                "years": bound.then(|| (orbit.size.powi(3) / self.star_mass).sqrt()),
+                "a": orbit.size, "e": orbit.stretch, "inc": orbit.tilt, "r": length(self.position[around_star]),
+                "years": bound.then(|| orbit.years(self.star_mass)),
                 "temperature": bound.then(|| disk_temperature(orbit.size, s.ice_line)),
             },
+            "moonOf": moon_of, "moons": moons,
             "materials": materials, "elements": elements,
             "born": born, "zones": known.then(|| (0..ZONES).map(zone_list).collect::<Vec<_>>()),
             "bodies": family.len(), "bounces": h.bounces.get(&id).unwrap_or(&0),
@@ -119,9 +149,21 @@ impl Sim {
         })
     }
 
+    /// One moon as the page draws it: its orbit around the planet, and where it is on it now.
+    fn moon_orbit(&self, planet: usize, moon: usize) -> Value {
+        let orbit = self.orbit_around(planet, moon);
+        let [x, y, _] = subtract(self.position[moon], self.position[planet]);
+        json!({
+            "id": self.id[moon], "mass": self.mass[moon] / EARTH, "a": orbit.size, "e": orbit.stretch, "nearest": orbit.nearest,
+            "backwards": orbit.tilt > PI / 2.0, "days": 365.25 * orbit.years(self.mass[planet] + self.mass[moon]), "x": x, "y": y,
+        })
+    }
+
     fn kind(&self, i: usize) -> &'static str {
         let (mass, m) = (self.mass[i], &self.matter[i]);
-        if mass < self.settings.planet_mass() {
+        if self.planet_of(i).is_some() {
+            "Moon"
+        } else if mass < self.settings.planet_mass() {
             "Small body"
         } else if m.gas >= 0.5 * mass {
             "Gas giant"

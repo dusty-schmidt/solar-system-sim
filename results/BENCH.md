@@ -10,8 +10,11 @@ Measured with `solar-engine measure --steps=1000 --n=...`. Add a row for every c
 | Rust, first trial | 0.88 | 3.9 | 8.0 | 21.6 |
 | Rust, each sum on the card split into 16 parts | 0.38 | 1.75 | 5.1 | 16.9 |
 | Complete engine (0.9.21) | 0.44 | 2.05 | - | 19.1 |
+| One kind of particle, narrow giants (1.6.0) | 0.56 | 2.13 | 5.5 | 18.0 |
+| The same with `pullsFrom` = 1e-8 | - | - | 4.5 | 11.6 |
 
 - The two trials were pinned to the 8 fast cores (`taskset -c 0-7`), and the last row was not, with more other programs running. So the last step up is not a like-for-like comparison.
+- With `pullsFrom` there were fewer mergers in the 10 years measured: 29 instead of 34, and 57 instead of 76. One short run each cannot show whether that is more than chance.
 - Of the 2.05 ms at 10,000 bodies, close passes take 0.72, gravity 0.61, collisions 0.37, gas 0.15 and orbits 0.13.
 - The whole page at 10,000 bodies and the highest speed: 4.5 simulated years per second, against 0.77 before. It gets 19 pictures per second.
 

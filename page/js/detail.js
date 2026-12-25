@@ -14,7 +14,7 @@ export class DetailWindow {
   constructor(el, { onClose, onSelect }) {
     this.el = el; this.onClose = onClose; this.cache = {};
     el.innerHTML = `<header><b></b><button class="close" aria-label="Close details">&times;</button></header>
-      ${['summary', 'materials', 'elements', 'growth', 'origin', 'impacts'].map(k => `<section data-s="${k}"></section>`).join('')}<div class="tip" hidden></div>`;
+      ${['summary', 'moons', 'materials', 'elements', 'growth', 'origin', 'impacts'].map(k => `<section data-s="${k}"></section>`).join('')}<div class="tip" hidden></div>`;
     this.title = el.querySelector('b'); this.tip = el.querySelector('.tip');
     el.querySelector('.close').onclick = onClose;
     el.addEventListener('click', e => { const b = e.target.closest('[data-body]'); if (b) onSelect(+b.dataset.body); });
@@ -29,7 +29,7 @@ export class DetailWindow {
     this.title.textContent = `#${d.id} ${d.gone ? '' : d.kind}`;
     const { gone } = d;
     this.set('summary', gone ? fate(d) : summary(d));
-    for (const [k, f] of Object.entries({ materials, elements, growth, origin, impacts })) this.set(k, gone ? '' : f(d));
+    for (const [k, f] of Object.entries({ moons, materials, elements, growth, origin, impacts })) this.set(k, gone ? '' : f(d));
   }
   set(k, html) {
     const s = this.el.querySelector(`[data-s=${k}]`);
@@ -63,14 +63,27 @@ export class DetailWindow {
     handle.onpointerup = handle.onpointercancel = () => { from = null; };
   }
 }
+const AU = 149.6; // million km
 const link = id => `<button class="link" data-body="${id}">#${id}</button>`;
 const fate = ({ gone: g }) => `<p>${g.into ? `Merged into ${link(g.into)} in year ${year(g.t)}, with ${num(g.mass)} Earth masses.` : g.flung ? `Flung out of the system in year ${year(g.t)}, too fast to come back.` : g.t !== undefined ? `Fell into the star in year ${year(g.t)}.` : 'This body no longer exists.'}</p>`;
 function summary(d) {
-  const o = d.orbit, bound = o.a > 0 && o.e < 1;
+  const o = d.orbit, bound = o.a > 0 && o.e < 1, m = d.moonOf;
+  const moon = m ? `<p>Moon of ${link(m.id)}, caught in year ${year(m.since)}. It is ${num(m.a * AU)} million km away from it and goes round it ${m.backwards ? 'backwards ' : ''}once in ${num(m.days)} days. Distance and year are those of the planet's way round the star.</p>` : '';
   const tiles = [['Mass', `${num(d.mass)} <small>Earths</small>`], ['Distance', `${num(bound ? o.a : o.r)} <small>AU</small>`],
     ['Year', bound ? `${num(o.years)} <small>Earth years</small>` : 'escaping'], ['Temperature', bound ? `${Math.round(o.temperature - 273.15)} <small>&deg;C</small>` : '-']];
-  return `<div class="tiles">${tiles.map(([k, v]) => `<div><span>${k}</span><strong>${v}</strong></div>`).join('')}</div>
+  return `<div class="tiles">${tiles.map(([k, v]) => `<div><span>${k}</span><strong>${v}</strong></div>`).join('')}</div>${moon}
     <p class="note">${bound ? `Moves between ${num(o.a * (1 - o.e))} and ${num(o.a * (1 + o.e))} AU, tilted ${(o.inc * 180 / Math.PI).toFixed(1)}&deg;. ` : ''}Temperature is the young disk's at this distance, not a surface temperature.</p>`;
+}
+// The planet in the middle, and its moons on their orbits, seen from above.
+function moons(d) {
+  if (!d.moons.length) return '';
+  const R = 150, scale = R / Math.max(...d.moons.map(m => m.a * (1 + m.e)));
+  const orbit = m => `<ellipse class="orbit" transform="rotate(${-m.nearest * 180 / Math.PI})" cx="${-m.a * m.e * scale}" rx="${m.a * scale}" ry="${m.a * Math.sqrt(1 - m.e * m.e) * scale}"/>`;
+  const dot = m => `<circle data-body="${m.id}" data-tip="#${m.id}" cx="${m.x * scale}" cy="${-m.y * scale}" r="5"/>`;
+  return `<h4>Moons</h4><svg viewBox="-181 -160 362 320" role="img" aria-label="Orbits of its ${d.moons.length} moons">${d.moons.map(orbit).join('')}<circle class="planet" r="7"/>${d.moons.map(dot).join('')}</svg>
+    <table><tr><th>Moon</th><th>Its mass</th><th>Million km away</th><th>Days per round</th></tr>
+    ${d.moons.map(m => `<tr><td>${link(m.id)}</td><td>${num(m.mass)}</td><td>${num(m.a * AU)}</td><td>${num(m.days)}${m.backwards ? ', backwards' : ''}</td></tr>`).join('')}</table>
+    <p class="note">Masses in Earths. The planet and the moons are drawn far larger than they are.</p>`;
 }
 function materials(d) {
   const parts = Object.keys(COLORS).map(g => ({ g, share: d.materials.filter(m => m.group === g).reduce((a, m) => a + m.share, 0) })).filter(p => p.share > 0);

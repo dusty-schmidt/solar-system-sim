@@ -1,4 +1,5 @@
 //! The gas around a young star. It goes round slightly slower than the bodies, so they have a constant headwind.
+//! A planet that pulls in gas has a small disk of its own, in which the gas goes round the planet (moons.rs).
 //! PHYSICS.md says what is assumed.
 use crate::sim::{BATCH, Sim};
 use crate::vectors::*;
@@ -13,17 +14,20 @@ impl Sim {
         let momentum = self.momentum();
         let before = self.velocity.clone();
         let star_velocity = self.star_velocity();
-        let slowed = |position: &Vector, velocity: &Vector, mass: f64| {
+        let moon_disks = self.moon_disks();
+        let slowed = |i: usize| {
             // Heavy bodies are slowed down less, and there is less gas far from the star.
             let s = &self.settings;
-            let stopping_time =
-                s.stop_time0 / s.drag_strength * (mass / self.average_mass).cbrt() * length(*position).powf(s.gas_power) / gas_left;
+            let (thinner, gas_velocity) = match moon_disks.iter().find(|disk| disk.holds(self, i)) {
+                Some(disk) => (disk.thinner(self, i), disk.gas_velocity(self, i)),
+                None => (length(self.position[i]).powf(s.gas_power), self.gas_velocity(self.position[i], star_velocity)),
+            };
+            let stopping_time = s.stop_time0 / s.drag_strength * (self.mass[i] / self.average_mass).cbrt() * thinner / gas_left;
             // Share of the difference that disappears in this step: 1 - exp(-years / stopping_time), without rounding.
             let share = -(-years / stopping_time).exp_m1();
-            along(*velocity, share, subtract(self.gas_velocity(*position, star_velocity), *velocity))
+            along(self.velocity[i], share, subtract(gas_velocity, self.velocity[i]))
         };
-        let bodies = (0..self.count()).into_par_iter().with_min_len(BATCH);
-        let velocity: Vec<Vector> = bodies.map(|i| slowed(&self.position[i], &self.velocity[i], self.mass[i])).collect();
+        let velocity: Vec<Vector> = (0..self.count()).into_par_iter().with_min_len(BATCH).map(slowed).collect();
         self.velocity = velocity;
 
         // The gas has taken some momentum.
