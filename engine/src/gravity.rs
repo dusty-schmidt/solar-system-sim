@@ -1,6 +1,5 @@
 //! Gravity between the bodies. Every body pulls on every other one, so 10,000 bodies make 100 million pulls per step.
 //! The graphics card (card.rs) does that much faster; this file does the same on the processor.
-use crate::pairs::find_pairs;
 use crate::settings::*;
 use crate::sim::Sim;
 use crate::vectors::*;
@@ -10,14 +9,17 @@ use rayon::prelude::*;
 const LANES: usize = 8;
 
 impl Sim {
-    /// Works out `pull` for all bodies.
+    /// Works out `pull` for all bodies, and which of them are near each other.
     pub fn find_pulls(&mut self) {
         let ranks = Ranks::new(&self.mass, self.settings.pulls_from);
         let softening = self.settings.softening;
         if let Some(card) = &mut self.card {
-            card.find_pulls(&self.position, &self.mass, self.star_mass, softening, &ranks, &mut self.pull);
+            card.start(&self.position, &self.mass, self.star_mass, softening, &ranks);
+            self.find_nearby(); // while the card is busy
+            self.card.as_mut().unwrap().finish(&ranks, &mut self.pull);
         } else {
             all_pulls(&self.position, &self.mass, softening, &ranks, &mut self.pull);
+            self.find_nearby();
             self.take_out_close_pulls();
         }
     }
@@ -31,17 +33,17 @@ impl Sim {
     /// The strong pull between two bodies close together would be too rough as one push per step. close_passes.rs
     /// applies it in small steps instead, so its share is taken out here.
     fn take_out_close_pulls(&mut self) {
-        let boxes = self.reach_boxes(1.0, 0.0);
         let softening = self.settings.softening;
-        let close = find_pairs(&boxes, |i, j| {
+        let close_pull = |&(i, j): &(usize, usize)| {
             let apart = subtract(self.position[j], self.position[i]);
             let (distance, near) = (length(apart), self.close_distance(i, j));
-            if distance >= near || !self.pull_on_each_other(i, j) {
+            if distance >= near {
                 return None;
             }
             let strength = close_share(distance, near) * G / (distance * distance + softening * softening).powf(1.5);
-            Some(along([0.0; 3], strength, apart))
-        });
+            Some((i, j, along([0.0; 3], strength, apart)))
+        };
+        let close: Vec<(usize, usize, Vector)> = self.nearby.iter().filter_map(close_pull).collect();
         for (i, j, pull) in close {
             self.pull[i] = along(self.pull[i], -self.mass[j], pull);
             self.pull[j] = along(self.pull[j], self.mass[i], pull);

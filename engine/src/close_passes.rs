@@ -9,6 +9,9 @@ use rayon::prelude::*;
 
 /// Largest error allowed in one small step.
 const TOLERANCE: f64 = 1e-10;
+/// How close two bodies must get to count as passing, in close distances, and the same for the list made in advance (`find_nearby`).
+const MARGIN: f64 = 1.2;
+const LOOK_AHEAD: f64 = 1.3;
 /// Position and velocity of one body.
 type Numbers = [f64; 6];
 
@@ -57,20 +60,27 @@ impl Sim {
         (0..self.count()).into_par_iter().with_min_len(BATCH).map(one).collect()
     }
 
+    /// Whether two bodies may get within `scale` times their close distance during the next `years`.
+    fn may_come_near(&self, i: usize, j: usize, scale: f64, years: f64) -> bool {
+        let apart = subtract(self.position[j], self.position[i]);
+        let speed = subtract(self.velocity[j], self.velocity[i]);
+        length(closest_approach(apart, speed, years)) < scale * self.close_distance(i, j)
+    }
+
+    /// Lists the pairs that may pass close to each other in the next step. Until then, the pulls and the gas still change the
+    /// velocities and masses a little, so this looks somewhat wider than `find_groups`, which then picks from this list.
+    pub fn find_nearby(&mut self) {
+        let years = self.settings.dt;
+        let boxes = self.reach_boxes(LOOK_AHEAD, years);
+        let near = |i, j| self.pull_on_each_other(i, j) && self.may_come_near(i, j, LOOK_AHEAD, years);
+        self.nearby = find_pairs(&boxes, |i, j| near(i, j).then_some(())).into_iter().map(|(i, j, _)| (i, j)).collect();
+    }
+
     /// Finds all bodies that a step along an orbit is not good enough for. At most one group is near the star: all heavy planets
     /// there are in it, because each of them moves the star, and so the others.
-    pub fn find_groups(&mut self, years: f64) -> Vec<Group> {
-        let boxes = self.reach_boxes(1.2, years);
-        let passes = find_pairs(&boxes, |i, j| {
-            if !self.pull_on_each_other(i, j) {
-                return None;
-            }
-            let apart = subtract(self.position[j], self.position[i]);
-            let speed = subtract(self.velocity[j], self.velocity[i]);
-            let near = self.close_distance(i, j);
-            let touching = || self.radius(self.mass[i]) + self.radius(self.mass[j]);
-            (length(closest_approach(apart, speed, years)) < 1.2 * near).then(|| (near, touching()))
-        });
+    pub fn find_groups(&self, years: f64) -> Vec<Group> {
+        let passes: Vec<(usize, usize)> =
+            self.nearby.par_iter().with_min_len(BATCH).copied().filter(|&(i, j)| self.may_come_near(i, j, MARGIN, years)).collect();
 
         let heavy = HEAVY * self.star_mass;
         let near_star = (0..self.count()).filter(|&i| self.mass[i] > heavy && length(self.position[i]) < NEAR_STAR).collect();
@@ -95,7 +105,7 @@ impl Sim {
     }
 
     /// If A passes B and B passes C, then A, B and C are one group.
-    fn make_groups(&self, passes: &[(usize, usize, (f64, f64))], near_star: Vec<usize>) -> Vec<Group> {
+    fn make_groups(&self, passes: &[(usize, usize)], near_star: Vec<usize>) -> Vec<Group> {
         // Every body points at another one of its group, and the last one in the chain, the leader, points at itself.
         fn leader(points_at: &mut [usize], mut i: usize) -> usize {
             while points_at[i] != i {
@@ -107,7 +117,7 @@ impl Sim {
         let mut points_at: Vec<usize> = (0..self.count()).collect();
         let mut grouped = vec![false; self.count()];
         near_star.iter().for_each(|&i| grouped[i] = true);
-        for (i, j) in passes.iter().map(|&(i, j, _)| (i, j)).chain(near_star.windows(2).map(|two| (two[0], two[1]))) {
+        for (i, j) in passes.iter().copied().chain(near_star.windows(2).map(|two| (two[0], two[1]))) {
             let (a, b) = (leader(&mut points_at, i), leader(&mut points_at, j));
             points_at[a] = b;
             (grouped[i], grouped[j]) = (true, true);
@@ -124,8 +134,10 @@ impl Sim {
             place[i] = groups[number].bodies.len();
             groups[number].bodies.push(i);
         }
-        for &(i, j, (near, touching)) in passes {
+        for &(i, j) in passes {
             let number = group_of_leader[leader(&mut points_at, i)].unwrap();
+            let near = self.close_distance(i, j);
+            let touching = self.radius(self.mass[i]) + self.radius(self.mass[j]);
             let pair = Pair { first: place[i], second: place[j], first_mass: self.mass[i], second_mass: self.mass[j], near, touching };
             groups[number].pairs.push(pair);
         }
