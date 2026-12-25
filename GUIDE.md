@@ -92,4 +92,4 @@ Everyone can watch, but only a browser on the computer itself can change anythin
   orbits, energy, the card against the processor, and that the number of threads makes no difference (`engine/tests/physics.rs`).
   A change to the physics that you want will make some of the recorded runs fail. Then record new ones, and say so.
 - `node tools/browser-check.mjs` plays the real page in headless Chrome or Chromium, as a computer and as a phone.
-- GitHub does both on Linux, Windows and Mac for every change (`.github/workflows/build.yml`).
+- GitHub does both on Linux and Windows for every change, and on a Mac once it is in `main` (`.github/workflows/build.yml`).
