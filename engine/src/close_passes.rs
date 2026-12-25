@@ -9,8 +9,8 @@ use rayon::prelude::*;
 
 /// Largest error allowed in one small step.
 const TOLERANCE: f64 = 1e-10;
-/// Numbers per body in the lists of `Group`: position and velocity.
-const NUMBERS: usize = 6;
+/// Position and velocity of one body.
+type Numbers = [f64; 6];
 
 /// A planet heavier than this many star masses (one Earth) and within this many AU of the star is moved in small steps too, together
 /// with the star's own motion. PHYSICS.md explains why ("Close to the star").
@@ -25,7 +25,7 @@ pub struct Group {
     pairs: Vec<Pair>,
 }
 struct Pair {
-    first: usize, // where the numbers of each body start in the list of the group
+    first: usize, // place of each body in the list of the group
     second: usize,
     first_mass: f64,
     second_mass: f64,
@@ -60,18 +60,17 @@ impl Sim {
     /// Finds all bodies that a step along an orbit is not good enough for. At most one group is near the star: all heavy planets
     /// there are in it, because each of them moves the star, and so the others.
     pub fn find_groups(&mut self, years: f64) -> Vec<Group> {
-        let mut order = std::mem::take(&mut self.orders.close);
         let boxes = self.reach_boxes(1.2, years);
-        let passes = find_pairs(&boxes, &mut order, |i, j| {
+        let passes = find_pairs(&boxes, |i, j| {
             if !self.pull_on_each_other(i, j) {
                 return None;
             }
             let apart = subtract(self.position[j], self.position[i]);
             let speed = subtract(self.velocity[j], self.velocity[i]);
             let near = self.close_distance(i, j);
-            (length(closest_approach(apart, speed, years)) < 1.2 * near).then_some(near)
+            let touching = || self.radius(self.mass[i]) + self.radius(self.mass[j]);
+            (length(closest_approach(apart, speed, years)) < 1.2 * near).then(|| (near, touching()))
         });
-        self.orders.close = order;
 
         let heavy = HEAVY * self.star_mass;
         let near_star = (0..self.count()).filter(|&i| self.mass[i] > heavy && length(self.position[i]) < NEAR_STAR).collect();
@@ -83,12 +82,12 @@ impl Sim {
     /// one where there was none. `others` is the momentum of the bodies outside the group, where that counts in small steps too.
     pub fn move_groups(&mut self, groups: &[Group], years: f64, others: Vector) {
         // Each group is independent of the others, so the processor threads can share them out.
-        let moved: Vec<(Vec<f64>, Vec<Option<Touch>>)> =
+        let moved: Vec<(Vec<Numbers>, Vec<Option<Touch>>)> =
             groups.par_iter().with_max_len(8).map(|group| self.move_group(group, years, others)).collect();
         for (group, (numbers, touches)) in groups.iter().zip(moved) {
-            let body = |place: usize| group.bodies[place / NUMBERS];
-            self.passes.extend(group.pairs.iter().zip(touches).map(|(pair, touch)| (body(pair.first), body(pair.second), touch)));
-            for (&i, n) in group.bodies.iter().zip(numbers.chunks_exact(NUMBERS)) {
+            let bodies = &group.bodies;
+            self.passes.extend(group.pairs.iter().zip(touches).map(|(pair, touch)| (bodies[pair.first], bodies[pair.second], touch)));
+            for (&i, n) in bodies.iter().zip(numbers) {
                 self.position[i] = [n[0], n[1], n[2]];
                 self.velocity[i] = [n[3], n[4], n[5]];
             }
@@ -96,7 +95,7 @@ impl Sim {
     }
 
     /// If A passes B and B passes C, then A, B and C are one group.
-    fn make_groups(&self, passes: &[(usize, usize, f64)], near_star: Vec<usize>) -> Vec<Group> {
+    fn make_groups(&self, passes: &[(usize, usize, (f64, f64))], near_star: Vec<usize>) -> Vec<Group> {
         // Every body points at another one of its group, and the last one in the chain, the leader, points at itself.
         fn leader(points_at: &mut [usize], mut i: usize) -> usize {
             while points_at[i] != i {
@@ -116,18 +115,17 @@ impl Sim {
 
         let mut groups: Vec<Group> = Vec::new();
         let mut group_of_leader = vec![None; self.count()];
-        let mut place = vec![0; self.count()]; // where the numbers of a body start in the list of its group
+        let mut place = vec![0; self.count()]; // of a body in the list of its group
         for i in (0..self.count()).filter(|&i| grouped[i]) {
             let number = *group_of_leader[leader(&mut points_at, i)].get_or_insert_with(|| {
                 groups.push(Group::default());
                 groups.len() - 1
             });
-            place[i] = NUMBERS * groups[number].bodies.len();
+            place[i] = groups[number].bodies.len();
             groups[number].bodies.push(i);
         }
-        for &(i, j, near) in passes {
+        for &(i, j, (near, touching)) in passes {
             let number = group_of_leader[leader(&mut points_at, i)].unwrap();
-            let touching = self.radius(self.mass[i]) + self.radius(self.mass[j]);
             let pair = Pair { first: place[i], second: place[j], first_mass: self.mass[i], second_mass: self.mass[j], near, touching };
             groups[number].pairs.push(pair);
         }
@@ -138,21 +136,26 @@ impl Sim {
         groups
     }
 
-    /// Returns the new position and velocity of each body, and for each pair whether it touched.
-    fn move_group(&self, group: &Group, years: f64, others: Vector) -> (Vec<f64>, Vec<Option<Touch>>) {
-        let start = group.bodies.iter().flat_map(|&i| self.position[i].into_iter().chain(self.velocity[i])).collect();
+    /// Returns where each body ends up, and for each pair whether it touched.
+    fn move_group(&self, group: &Group, years: f64, others: Vector) -> (Vec<Numbers>, Vec<Option<Touch>>) {
+        let together = |&i: &usize| {
+            let (p, v) = (self.position[i], self.velocity[i]);
+            [p[0], p[1], p[2], v[0], v[1], v[2]]
+        };
+        let start = group.bodies.iter().map(together).collect();
         let star = G * self.star_mass;
         let softening = self.settings.softening;
         let masses: Vec<f64> = group.bodies.iter().map(|&i| self.mass[i]).collect();
         // How fast each number is changing: a position by the velocity, and a velocity by the pulls.
-        let find_change = |now: &[f64], change: &mut [f64]| {
+        let find_change = |now: &[Numbers], change: &mut [Numbers]| {
             // Positions are measured from the star. When that moves one way, everything seems to move the other way.
-            let momentum = now.chunks_exact(NUMBERS).zip(&masses).fold(others, |sum, (n, &mass)| along(sum, mass, [n[3], n[4], n[5]]));
-            for (now, change) in now.chunks_exact(NUMBERS).zip(change.chunks_exact_mut(NUMBERS)) {
+            let momentum = now.iter().zip(&masses).fold(others, |sum, (n, &mass)| along(sum, mass, [n[3], n[4], n[5]]));
+            let drift = momentum.map(|p| p / self.star_mass);
+            for (now, change) in now.iter().zip(change.iter_mut()) {
                 let squared = now[0] * now[0] + now[1] * now[1] + now[2] * now[2];
                 let strength = -star / (squared * squared.sqrt());
                 for k in 0..3 {
-                    change[k] = now[3 + k] + momentum[k] / self.star_mass;
+                    change[k] = now[3 + k] + drift[k];
                     change[3 + k] = strength * now[k];
                 }
             }
@@ -165,8 +168,8 @@ impl Sim {
                 let squared = distance * distance + softening * softening;
                 let strength = close_share(distance, near) * G / (squared * squared.sqrt());
                 for k in 0..3 {
-                    change[first + 3 + k] += strength * second_mass * apart[k];
-                    change[second + 3 + k] -= strength * first_mass * apart[k];
+                    change[first][3 + k] += strength * second_mass * apart[k];
+                    change[second][3 + k] -= strength * first_mass * apart[k];
                 }
             }
         };
@@ -184,9 +187,10 @@ impl Sim {
     }
 }
 
-/// From one body to another, in the list of a group.
-fn apart(now: &[f64], first: usize, second: usize) -> Vector {
-    [now[second] - now[first], now[second + 1] - now[first + 1], now[second + 2] - now[first + 2]]
+/// From one body of a group to another.
+fn apart(now: &[Numbers], first: usize, second: usize) -> Vector {
+    let (a, b) = (&now[first], &now[second]);
+    [b[0] - a[0], b[1] - a[1], b[2] - a[2]]
 }
 
 // Runge-Kutta-Fehlberg: each small step tries out the changes at 6 moments and mixes them, by the weights in these tables.
@@ -206,27 +210,33 @@ const ROUGH: [f64; 6] = [25.0 / 216.0, 0.0, 1408.0 / 2565.0, 2197.0 / 4104.0, -1
 /// Two mixtures, one better than the other, show how large the error is.
 /// If it is too large the step is done again with a shorter one; if it is small, the next step is longer.
 /// `look(before, after)` gets to see the numbers at both ends of every small step.
-fn small_steps(mut now: Vec<f64>, years: f64, find_change: impl Fn(&[f64], &mut [f64]), mut look: impl FnMut(&[f64], &[f64])) -> Vec<f64> {
-    let size = now.len();
-    let mut change = vec![vec![0.0; size]; 6];
-    let mut trial = vec![0.0; size];
-    let (mut done, mut step) = (0.0, years / 4.0);
+fn small_steps(
+    mut now: Vec<Numbers>,
+    years: f64,
+    find_change: impl Fn(&[Numbers], &mut [Numbers]),
+    mut look: impl FnMut(&[Numbers], &[Numbers]),
+) -> Vec<Numbers> {
+    let bodies = now.len();
+    let mut change: [Vec<Numbers>; 6] = std::array::from_fn(|_| vec![[0.0; 6]; bodies]);
+    let mut trial = now.clone();
+    let (mut done, mut step) = (0.0, years); // most passes are gentle enough to be done in one go
     while done < years * (1.0 - 1e-12) {
         step = f64::min(step, years - done);
         find_change(&now, &mut change[0]);
-        for t in 1..6 {
-            for q in 0..size {
-                let mix: f64 = (0..t).map(|k| TRIES[t][k] * change[k][q]).sum();
-                trial[q] = now[q] + step * mix;
+        for (t, weights) in TRIES.iter().enumerate().skip(1) {
+            for i in 0..bodies {
+                let mix = mixture(&change[..t], i, weights);
+                trial[i] = std::array::from_fn(|k| now[i][k] + step * mix[k]);
             }
             find_change(&trial, &mut change[t]);
         }
         let mut error: f64 = 0.0;
-        for q in 0..size {
-            let best: f64 = (0..6).map(|k| BEST[k] * change[k][q]).sum();
-            let rough: f64 = (0..6).map(|k| ROUGH[k] * change[k][q]).sum();
-            trial[q] = now[q] + step * best;
-            error = error.max((step * (best - rough)).abs() / (1.0 + trial[q].abs()));
+        for i in 0..bodies {
+            let (best, rough) = (mixture(&change, i, &BEST), mixture(&change, i, &ROUGH));
+            for k in 0..6 {
+                trial[i][k] = now[i][k] + step * best[k];
+                error = error.max((step * (best[k] - rough[k])).abs() / (1.0 + trial[i][k].abs()));
+            }
         }
         let shortest = step < years * 1e-6; // go on anyway, or it would never end
         if error <= TOLERANCE || shortest {
@@ -237,4 +247,15 @@ fn small_steps(mut now: Vec<f64>, years: f64, find_change: impl Fn(&[f64], &mut 
         step *= (0.9 * (TOLERANCE / error.max(1e-30)).powf(0.2)).clamp(0.1, 4.0);
     }
     now
+}
+
+/// The changes of one body, mixed by these weights.
+fn mixture(change: &[Vec<Numbers>], body: usize, weights: &[f64]) -> Numbers {
+    let mut mix = [0.0; 6];
+    for (change, weight) in change.iter().zip(weights) {
+        for k in 0..6 {
+            mix[k] += weight * change[body][k];
+        }
+    }
+    mix
 }

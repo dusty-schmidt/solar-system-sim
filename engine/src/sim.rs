@@ -52,7 +52,6 @@ pub struct Sim {
     pub books: Books,
     pub card: Option<Card>,                         // the graphics card, if it does the gravity
     pub passes: Vec<(usize, usize, Option<Touch>)>, // close passes in this step, sorted, and whether the two touched
-    pub orders: Orders,
     pub seconds: Seconds,
 }
 
@@ -61,14 +60,6 @@ pub struct Sim {
 pub struct Books {
     pub start: [f64; 4],     // energy, then spin around x, y and z
     pub explained: [f64; 4], // changes since the start that have a reason
-}
-
-/// Bodies from left to right, as last sorted by each of the searches in pairs.rs.
-#[derive(Default)]
-pub struct Orders {
-    pub close: Vec<u32>,
-    pub split: Vec<u32>,
-    pub touching: Vec<u32>,
 }
 
 /// Time spent on each part, in seconds.
@@ -120,7 +111,6 @@ impl Sim {
             books: Books::default(),
             card,
             passes: Vec::new(),
-            orders: Orders::default(),
             seconds: Seconds::default(),
             settings,
         }

@@ -127,14 +127,18 @@ fn only_the_pull_between_two_light_bodies_can_be_left_out() {
 #[test]
 fn the_search_for_pairs_misses_none() {
     let mut random = solar_engine::disk::Random::new(3.0);
-    let mut order = Vec::new();
-    for _ in 0..5 {
-        let mut one = || Box2::around([random.next(), random.next()], [random.next(), random.next()], 0.0);
-        let boxes: Vec<Box2> = (0..150).map(|_| one()).collect();
+    // From boxes as large as the disk to small ones, with one far outside and one that covers everything.
+    for size in [1.0, 0.3, 0.1, 0.03, 0.01] {
+        let mut one = || {
+            let (x, y) = (4.0 * random.next() - 2.0, 4.0 * random.next() - 2.0);
+            Box2::around([x, y], [x + size * random.next(), y - size * random.next()], 0.0)
+        };
+        let mut boxes: Vec<Box2> = (0..148).map(|_| one()).collect();
+        boxes.extend([Box2::around([500.0, 1.0], [500.0, 1.0], 499.0), Box2::around([0.0; 2], [0.0; 2], 1e300)]);
         let overlap = |a: &Box2, b: &Box2| a.left <= b.right && b.left <= a.right && a.bottom <= b.top && b.bottom <= a.top;
         let all = (0..150).flat_map(|i| (i + 1..150).map(move |j| (i, j)));
         let wanted: Vec<_> = all.filter(|&(i, j)| overlap(&boxes[i], &boxes[j])).collect();
-        let found: Vec<_> = find_pairs(&boxes, &mut order, |_, _| Some(())).into_iter().map(|(i, j, _)| (i, j)).collect();
+        let found: Vec<_> = find_pairs(&boxes, |_, _| Some(())).into_iter().map(|(i, j, _)| (i, j)).collect();
         assert_eq!(found, wanted);
     }
 }
