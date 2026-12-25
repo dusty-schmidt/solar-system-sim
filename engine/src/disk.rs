@@ -128,7 +128,8 @@ mod tests {
     #[test]
     fn the_disk_has_no_sudden_steps() {
         let settings = |given: serde_json::Value| Settings::new(given.as_object().unwrap()).unwrap();
-        let (soft, sharp) = (settings(json!({})), settings(json!({ "blur": 1 })));
+        // With a slope of 1 only the ice and the edges are left to see.
+        let (soft, sharp) = (settings(json!({ "diskSlope": 1 })), settings(json!({ "diskSlope": 1, "blur": 1 })));
         let step = |s: &Settings, at: f64| crowding(s, at, at + 0.3) / crowding(s, at - 0.3, at);
         assert!(step(&sharp, 2.7) > 2.4, "three times as many solids from the snow line on");
         assert!(step(&soft, 2.7) < 1.6, "{}", step(&soft, 2.7));
