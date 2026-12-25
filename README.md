@@ -69,6 +69,8 @@ type a name and press **Save preset**. Your presets are listed first. Saving und
 
 - **Make gas giants.** Pick the Quick giants preset (400 Earth masses, 300 bodies) and turn the speed all the way up. The first
   giants usually appear after a few hundred simulated years. The Heavy disk preset (240) makes fewer, and takes 2,000 to 3,000.
+- **Play with gravity.** Under Change settings, **Gravity and size** holds how wide bodies and giants are, how strongly the gas calms orbits, and which bodies pull on each
+  other. Giants near their real size swallow about half as much as wide ones, and stir up the rest. The diagnostics count what is flung out for good.
 - **Grow Earths.** The default disk has 30 Earth masses of solids, about what the young solar system had out to 12 AU. It
   makes rocky and icy worlds up to about Earth's mass, no giants.
 - **Grow planets more slowly.** Bodies are 50 times too wide, which makes planets grow about 1,000 times faster than in reality. The two

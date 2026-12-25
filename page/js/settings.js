@@ -9,6 +9,8 @@ export const BOXES = {
   starMass: { min: 0.1, max: 3 },
   sizeRange: { max: 10000 },
   radiusInflation: { max: 50 },
+  giantWidth: { max: 50 },
+  dragStrength: { max: 100 },
   pullsFrom: { scale: EARTH },
   seed: { whole: true },
 };

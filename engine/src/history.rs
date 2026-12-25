@@ -13,6 +13,7 @@ pub struct History {
     pub merges: Vec<Merger>,                    // oldest first
     pub growth: BTreeMap<u32, Vec<(f64, f64)>>, // year and mass, for growth from gas
     pub star: Vec<(f64, u32)>,                  // year and body, for those that fell into the star
+    pub flung: Vec<(f64, u32)>,                 // the same for those that left for good
     pub bounces: BTreeMap<u32, u32>,
 }
 

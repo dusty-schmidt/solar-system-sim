@@ -64,7 +64,7 @@ export class DetailWindow {
   }
 }
 const link = id => `<button class="link" data-body="${id}">#${id}</button>`;
-const fate = ({ gone: g }) => `<p>${g.into ? `Merged into ${link(g.into)} in year ${year(g.t)}, with ${num(g.mass)} Earth masses.` : g.t !== undefined ? `Fell into the star in year ${year(g.t)}.` : 'This body no longer exists.'}</p>`;
+const fate = ({ gone: g }) => `<p>${g.into ? `Merged into ${link(g.into)} in year ${year(g.t)}, with ${num(g.mass)} Earth masses.` : g.flung ? `Flung out of the system in year ${year(g.t)}, too fast to come back.` : g.t !== undefined ? `Fell into the star in year ${year(g.t)}.` : 'This body no longer exists.'}</p>`;
 function summary(d) {
   const o = d.orbit, bound = o.a > 0 && o.e < 1;
   const tiles = [['Mass', `${num(d.mass)} <small>Earths</small>`], ['Distance', `${num(bound ? o.a : o.r)} <small>AU</small>`],

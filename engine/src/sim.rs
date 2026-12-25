@@ -154,6 +154,7 @@ impl Sim {
         let clock = Instant::now();
         self.collide();
         self.fall_into_star();
+        self.let_go();
         self.seconds.collisions += clock.elapsed().as_secs_f64();
 
         let clock = Instant::now();

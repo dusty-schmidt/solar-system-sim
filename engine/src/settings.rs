@@ -41,11 +41,13 @@ pub struct Settings {
     pub r_out: f64,
     pub dt: f64,
     pub radius_inflation: f64,
+    pub giant_width: f64,
     pub softening: f64,
     pub accrete_radius: f64,
     pub drag: bool,
     pub eta: f64,
     pub stop_time0: f64,
+    pub drag_strength: f64,
     pub gas_power: f64,
     pub gas_tau: f64,
     pub blur: f64,
@@ -110,8 +112,8 @@ impl Settings {
             ("gasTau", within_limits("gasTau", number("gasTau") * slower)),
             ("stopTime0", within_limits("stopTime0", number("stopTime0") * slower)),
             ("gasKH", within_limits("gasKH", number("gasKH") * slower)),
-            // Narrower bodies come closer before they touch, and must feel their full pull until then.
-            ("softening", within_limits("softening", number("softening") * inflation / USUAL_INFLATION)),
+            // Narrow bodies come closer before they touch, and must feel their full pull until then.
+            ("softening", within_limits("softening", number("softening") * (inflation / 10.0).min(1.0))),
         ];
         for (name, value) in follow {
             if !given.contains_key(name) {

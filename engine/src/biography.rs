@@ -50,6 +50,8 @@ impl Sim {
             json!({ "into": m.kept(), "t": m.year(), "mass": m.mass_lost() / EARTH })
         } else if let Some((year, _)) = h.star.iter().find(|fall| fall.1 == id) {
             json!({ "t": year })
+        } else if let Some((year, _)) = h.flung.iter().find(|left| left.1 == id) {
+            json!({ "flung": true, "t": year })
         } else {
             json!({})
         }

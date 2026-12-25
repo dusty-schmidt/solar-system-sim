@@ -7,7 +7,7 @@ use rayon::prelude::*;
 impl Sim {
     pub fn drag(&mut self, years: f64) {
         let gas_left = (-self.time / self.settings.gas_tau).exp();
-        if !self.settings.drag || gas_left < 1e-8 {
+        if !self.settings.drag || self.settings.drag_strength == 0.0 || gas_left < 1e-8 {
             return;
         }
         let momentum = self.momentum();
@@ -16,7 +16,8 @@ impl Sim {
         let slowed = |position: &Vector, velocity: &Vector, mass: f64| {
             // Heavy bodies are slowed down less, and there is less gas far from the star.
             let s = &self.settings;
-            let stopping_time = s.stop_time0 * (mass / self.average_mass).cbrt() * length(*position).powf(s.gas_power) / gas_left;
+            let stopping_time =
+                s.stop_time0 / s.drag_strength * (mass / self.average_mass).cbrt() * length(*position).powf(s.gas_power) / gas_left;
             // Share of the difference that disappears in this step: 1 - exp(-years / stopping_time), without rounding.
             let share = -(-years / stopping_time).exp_m1();
             along(*velocity, share, subtract(self.gas_velocity(*position, star_velocity), *velocity))
