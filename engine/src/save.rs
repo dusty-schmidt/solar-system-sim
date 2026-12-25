@@ -196,6 +196,10 @@ impl Sim {
         if file["cfg"]["giantWidth"].is_null() {
             file["cfg"]["giantWidth"] = file["cfg"]["radiusInflation"].clone();
         }
+        // And before version 1.7 they had no gas around them.
+        if file["cfg"]["moonGas"].is_null() {
+            file["cfg"]["moonGas"] = json!(0);
+        }
         let mut save: Save = serde_json::from_value(file).map_err(|e| format!("Damaged file: {e}"))?;
         let n = save.bodies.m.len();
         if !save.bodies.complete() || save.id.len() != n {

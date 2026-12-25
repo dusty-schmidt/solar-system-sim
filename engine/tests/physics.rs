@@ -191,6 +191,32 @@ fn a_body_that_is_too_fast_leaves_for_good() {
     assert!(energy.abs() < 1e-9 && spin.abs() < 1e-9, "energy {energy}, spin {spin}");
 }
 
+/// A giant at 5 AU, and a small body that drifts by, 1 Hill radius away. The star will pull it away again, unless something slows it down.
+fn visitor(moon_gas: f64) -> Sim {
+    let mut sim = Sim::empty(settings(json!({ "moonGas": moon_gas, "gasAccretion": false })), None);
+    let speed = (G / 5.0).sqrt();
+    sim.add_body([5.0, 0.0, 0.0], [0.0, speed, 0.0], 300.0 * EARTH, Matter::default(), 1);
+    let out = sim.hill_radius(0);
+    let sideways = 0.6 * (G * 300.0 * EARTH / out).sqrt();
+    sim.add_body([5.0 + out, 0.0, 0.0], [0.0, speed + sideways, 0.0], 0.01 * EARTH, Matter::default(), 2);
+    sim.find_pulls();
+    sim.books.start = sim.energy_and_spin();
+    run(sim, 10_000)
+}
+
+#[test]
+fn gas_around_a_giant_turns_a_visitor_into_a_moon() {
+    let without = visitor(0.0);
+    let away = length(subtract(without.position[1], without.position[0])) / without.hill_radius(0);
+    assert!(without.history.moons.is_empty() && away > 3.0, "a pull alone does not hold it: {away} Hill radii away");
+    let with = visitor(1000.0);
+    assert_eq!(with.planet_of(1).map(|(planet, _)| planet), Some(0));
+    let orbit = with.orbit_around(0, 1);
+    assert!(orbit.size < 0.4 * with.hill_radius(0) && orbit.stretch < 0.2, "size {}, stretch {}", orbit.size, orbit.stretch);
+    let (energy, spin) = with.unexplained();
+    assert!(energy.abs() < 1e-5 && spin.abs() < 1e-9, "energy {energy}, spin {spin}");
+}
+
 #[test]
 fn a_seed_always_gives_the_same_disk() {
     let disk = |seed: u32| Sim::new(settings(json!({ "seed": seed, "n": 200 })), None).save();
