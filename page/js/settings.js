@@ -1,5 +1,6 @@
 // The settings a run can start with. The list with defaults and limits comes from the engine (engine/settings.json).
 export const EARTH = 1 / 332946; // mass of the Earth, in Suns
+export const earths = m => +(m / EARTH).toPrecision(3); // a mass in Suns, as a number to show
 export const SETTINGS = Object.fromEntries((await (await fetch('/settings.json')).json()).map(s => [s.name, s]));
 
 // Those that have a box on the page. `scale` turns the number in the box into the engine's units; the page has narrower limits.

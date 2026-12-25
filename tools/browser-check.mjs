@@ -88,7 +88,7 @@ try {
   const main = await openTab(HERE);
   check((await main.text('#version')) === `v${APP_VERSION}` && (await main.js('F.n')) === 2500, 'a new run is ready');
   await main.type('speed', '0');
-  check(await main.until("document.getElementById('speedv').innerText === '6 hours' && document.getElementById('year').innerText === 'A year takes 24 minutes.'"), 'the slowest speed is 6 hours per second');
+  check(await main.until("document.getElementById('speedv').innerText === '6 hours' && document.getElementById('yearTakes').innerText === 'A year takes 24 minutes.'"), 'the slowest speed is 6 hours per second');
   await main.type('speed', '1'); await main.press('play');
   check(await main.until('F.playing && F.t >= 0.01', 20), 'a slow run still steps forward');
 
@@ -131,7 +131,11 @@ try {
   // The owner's phone controls the run too, unless it is set to view only.
   const own = await openTab(TAILSCALE, true), hidden = "document.getElementById('play').offsetParent === null";
   check(await own.until("document.getElementById('play').offsetParent && document.getElementById('play').innerText === 'Play'"), "the owner's phone has the controls");
-  check(await own.js("document.documentElement.scrollWidth <= innerWidth && document.querySelector('aside').scrollWidth <= innerWidth"), 'and they fit on its screen');
+  check(await own.js("document.documentElement.scrollWidth <= innerWidth && document.getElementById('menu').scrollWidth <= innerWidth"), 'and they fit on its screen');
+  await own.press('menuButton');
+  check(await own.js("[...document.querySelectorAll('#menu > details')].every(e => { e.open = true; const m = document.getElementById('menu'); return m.offsetParent === null && m.offsetHeight > 0 && m.scrollWidth <= innerWidth && document.querySelectorAll('#menu > details[open]').length === 1; })"), 'the menu fits on it too, with one section open at a time');
+  await own.press('menuButton');
+  check(await own.js("document.getElementById('menu').hidden"), 'and closes again');
   await main.type('n', '77');
   await own.press('play');
   check(await main.until('F.playing') && await own.until("document.getElementById('play').innerText === 'Pause'"), 'its Play button starts the run for everyone');
@@ -162,6 +166,12 @@ try {
     chip.loseContext(); setTimeout(() => chip.restoreContext(), 200); }`);
   check(await main.until('window.drewAgain'), 'after losing the graphics chip the page draws again');
 
+  // What floats over the sky, and the numbers in the menu.
+  check(await main.js("document.getElementById('year').innerText === `Year ${Math.floor(F.t)}` && document.getElementById('counts').innerText.startsWith(`${F.n}\\u00a0bodies`)"), 'the year and the number of bodies float over the sky');
+  check(await main.js("[...document.querySelectorAll('#sizes tbody tr')].reduce((a, r) => a + Number(r.cells[1].innerText), 0) === F.n && Math.abs([...document.querySelectorAll('#sizes tbody i')].reduce((a, i) => a + parseFloat(i.style.width), 0) - 100) < 0.01"), 'every body is in one of the sizes, and their shares of the mass add up');
+  await main.press('menuButton'); await main.js("document.getElementById('numbersSection').open = true");
+  check(await main.until("[...document.querySelectorAll('#numbers tr')].some(r => r.innerText.startsWith('merged') && Number(r.cells[1].innerText) === F.diag.mergers)"), 'all numbers are in the menu, also during a pause');
+
   // Names appear only in the planets view.
   const named = `(() => { const names = document.getElementById('names'), copy = new OffscreenCanvas(names.width, names.height).getContext('2d');
     copy.drawImage(names, 0, 0); return copy.getImageData(0, 0, names.width, names.height).data.some(v => v); })()`;
@@ -186,6 +196,7 @@ try {
     check(await tab.js('E.bodies.origin.length === E.bodies.m.length && E.bodies.origin.every(d => d >= F.cfg.rIn && d <= F.cfg.rOut * F.cfg.blur)'), 'every body has a place where it formed, for its colour');
     await tab.click(big.x, big.y);
     check(await tab.until(`document.querySelector('#detail b').innerText.startsWith('#${big.id} ')`), `clicking a body on ${name} opens its details`);
+    check(await tab.js("document.getElementById('menu').hidden"), 'and closes the menu');
     check(await tab.js('Math.abs(D.materials.reduce((a, m) => a + m.share, 0) - 1) < 1e-9 && D.mergers > 0'), 'materials add up and mergers are listed');
     check(await tab.js("document.getElementById('detail').scrollWidth <= innerWidth && document.querySelectorAll('#detail svg path').length === 1"), 'the growth chart is drawn and everything fits');
     // Catching a moon and breaking a body take long, so these are made up.
@@ -222,9 +233,9 @@ try {
 
   await main.press('auto');
   check(await main.until("document.getElementById('speed').disabled && F.playing && F.pace <= 0.1"), 'auto mode plays at its own pace');
-  const button = JSON.parse(await main.js("{ const b = document.getElementById('screen'); b.scrollIntoView(); JSON.stringify(b.getBoundingClientRect()) }"));
+  const button = JSON.parse(await main.js("{ const b = document.getElementById('screen'); JSON.stringify(b.getBoundingClientRect()) }"));
   await main.click(button.x + button.width / 2, button.y + button.height / 2);
-  check(await main.until("getComputedStyle(document.querySelector('aside')).display === 'none' && document.getElementById('caption').innerText.startsWith('cycle 1')"), 'full screen shows the system and a caption');
+  check(await main.until("['speedBar', 'buttons', 'events', 'sizes'].every(id => getComputedStyle(document.getElementById(id)).display === 'none') && document.getElementById('caption').innerText.startsWith('cycle 1') && document.getElementById('year').offsetHeight > 0"), 'full screen shows the system, the year and a caption');
   await main.js('document.exitFullscreen()'); await main.press('auto');
   check(await main.until("!document.getElementById('speed').disabled && F.pace === null"), 'auto mode switches off');
   check(errors.length === 0, `no page errors${errors.length ? `: ${errors.join(' | ')}` : ''}`);

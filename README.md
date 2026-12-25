@@ -5,7 +5,7 @@ they collide, merge and grow, and the biggest can pull in gas and become giants.
 An engine written in Rust does the calculating, with gravity on the graphics card if there is one. You watch in a browser, on as many devices as you like.
 The code is meant to be learned from: [GUIDE.md](GUIDE.md) is the way in.
 
-![A gas giant and its details window, with other giants (violet) around the star](docs/screenshot.png)
+![A gas giant and its details window, with other giants (violet) around the star, and the numbers that float over the sky](docs/screenshot.png)
 
 ## Run it
 
@@ -20,7 +20,7 @@ On Windows, in PowerShell:
 Then type `solar-system-sim`. It opens in your browser: press **Play**. Keep the terminal open while you use it. To stop, press Ctrl+C there: that saves
 the run, and the next start goes on from it. (If you just close the window on Windows, you can lose up to the last 5 minutes.)
 
-To update, stop it and run the same command again. Your run and your presets are kept. The version is in the top corner of the side panel, next to a link
+To update, stop it and run the same command again. Your run and your presets are kept. The version is at the top of the **Menu**, next to a link
 to this repository.
 
 It works on PCs with an Intel or AMD processor and on all Macs. The system has to be Windows 10, macOS 11, or a Linux from about 2022 (such as Ubuntu 22.04),
@@ -57,23 +57,23 @@ The engine only answers to the computer it runs on. To let your own devices in, 
     tailscale serve --bg --http=8765 http://127.0.0.1:8765
 
 Then open `http://NAME-OF-THE-COMPUTER:8765/` on a phone or another computer. They all show the same run, and each of them can control it.
-If two change something, the last one counts, and the others see it right away. Tick **view only on this device** on a screen that should only watch.
+If two change something, the last one counts, and the others see it right away. Tick **view only on this device** (in the menu, under Files and this device) on a screen that should only watch.
 
 This goes for everyone you let into your Tailscale network. Anyone who gets in some other way, for example from the public internet through Tailscale Funnel,
 can only watch.
 
 ## Things to try
 
-Pick a preset under **New run** and press **Start this run**, then **Play**. To make your own, open **Change settings**, set what you want,
+Open the **Menu**, pick a preset under **New run** and press **Start this run**, then **Play**. To make your own, open **Change settings**, set what you want,
 type a name and press **Save preset**. Your presets are listed first. Saving under the same name replaces one.
 
 - **Make gas giants.** Pick the Quick giants preset (400 Earth masses, 300 bodies) and turn the speed all the way up. The first
   giants usually appear after a few hundred simulated years. The Heavy disk preset (240) makes fewer, and takes 2,000 to 3,000.
 - **Play with gravity.** Under Change settings, **Gravity and size** holds how wide bodies and giants are, how strongly the gas calms orbits, and which bodies pull on each
-  other. Giants near their real size swallow about half as much as wide ones, and stir up the rest. The diagnostics count what is flung out for good.
+  other. Giants near their real size swallow about half as much as wide ones, and stir up the rest. **All numbers** in the menu counts what is flung out for good.
 - **Catch moons.** Giants that pull in gas have a disk of it around them. It slows down bodies that fly through, so a giant can keep some as moons. Start Quick giants, and watch
-  for "is now a moon of" under What happened. Click the giant to see its moons on their orbits. With more **gas around giants** (Gravity and size) they catch more, but moons also sink faster.
-- **Break things.** A hit that is fast enough breaks bodies, and the pieces go on as bodies of their own. It takes giants that stir up the others. Diagnostics counts the bodies that broke, and the details of a
+  for "is now a moon of" in the news at the bottom left. Click the giant to see its moons on their orbits. With more **gas around giants** (Gravity and size) they catch more, but moons also sink faster.
+- **Break things.** A hit that is fast enough breaks bodies, and the pieces go on as bodies of their own. It takes giants that stir up the others. **All numbers** in the menu counts the bodies that broke, and the details of a
   piece say where it came from. **Pieces per hit** (Gravity and size) set to 0 turns it off.
 - **Grow Earths.** The default disk has 30 Earth masses of solids, about what the young solar system had out to 12 AU. It
   makes rocky and icy worlds up to about Earth's mass, no giants.
@@ -81,7 +81,7 @@ type a name and press **Save preset**. Your presets are listed first. Saving und
   Slower growth presets make them 10 times too wide instead, and the gas lasts 17 times longer to match. Give them an hour or more at full speed.
 - **Change the star.** Try the Small star and Big star presets. Around 0.5 Suns the ice line, and the giants, sit much closer in. Around 2 Suns only the outer edge is icy.
 - **Click any body** to see what it is made of, how it grew, where its material came from and what hit it.
-- **Leave it on a screen.** Tick **auto mode**, then press **Full screen** (Esc leaves it). The pace follows the action: down to
+- **Leave it on a screen.** Tick **auto**, then press **Full screen** (Esc leaves it). The pace follows the action: down to
   one Earth year every 17 minutes while bodies collide, up to one every 10 seconds when it is quiet. After two to three days,
   once the system has settled, a new one starts, with the solids and star varied around the settings you began with. It
   goes on without a page open, and carries on where it was when you start the engine again. The speed slider
@@ -97,7 +97,10 @@ type a name and press **Save preset**. Your presets are listed first. Saving und
 Colours show where a body's material formed: red and orange close to the star, where it is all rock, through pale around the ice line, to blue
 far out, where half of it is ice. Bodies that merge get a colour in between, so an odd one out has travelled. Violet is gas. Small differences
 between neighbours are only there to look natural. Planets shine a little.
-Tick **planets view** to put a name and mass on each (Me = Earth masses) and dim everything else.
+Press **Planets** to put a name and mass on each (Me = Earth masses) and dim everything else.
+
+**Where the mass is**, at the bottom right, sorts all bodies by weight and shows which share of the total mass each group holds. At the start
+nearly everything is in small bodies. As they merge, the bars move down to the heavy groups.
 
 ## How realistic is it?
 
@@ -114,10 +117,10 @@ in our tests. The rest is simplified, so enjoy the patterns but do not trust the
 
 ## Good to know
 
-- The run goes on when you close the page. It is saved every 5 minutes, and when you stop the engine. **Export** and **Import** keep runs as files.
+- The run goes on when you close the page. It is saved every 5 minutes, and when you stop the engine. **Export** and **Import** (in the menu, under Files and this device) keep runs as files.
 - There is one run at a time. Starting a new one replaces it.
 - Any graphics card with Vulkan will do, and so will the one in a Mac. Without one the processor does everything: fine up to a few thousand bodies. With few bodies the processor is faster
-  anyway, so the engine times both and picks. **Diagnostics** shows which one is at work (`gravity`).
+  anyway, so the engine times both and picks. **All numbers** in the menu shows which one is at work (`gravity by`).
 - Runs on the processor are the same to the last digit every time. Runs on the card keep energy as well, but are not repeatable.
 - To remove everything, delete the program (`~/.local/bin/solar-system-sim`, on Windows the folder `%LOCALAPPDATA%\Programs\solar-system-sim`) and the
   folder `.local/share/solar-system-sim` in your home folder, where the run and your presets are kept.

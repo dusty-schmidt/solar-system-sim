@@ -70,8 +70,10 @@ The engine sends a picture 20 times a second to a browser on the same computer, 
 
 | File in `page/js/` | What it does |
 |---|---|
+| `index.html`, `style.css` | what is on the page, and how it looks (these two are in `page/` itself) |
 | `main.js` | the controls, and the wiring between the others |
 | `engine.js` | the connection; unpacks the pictures |
+| `readouts.js` | every number and line of text about the run |
 | `settings.js` | the settings with a box on the page, and the built-in presets |
 | `camera.js`, `renderer.js` | from AU to pixels and back; the drawing |
 | `colors.js` | the colour of a body |
