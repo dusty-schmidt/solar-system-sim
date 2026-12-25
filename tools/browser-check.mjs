@@ -146,7 +146,7 @@ try {
   await own.press('viewOnly');
   check(!(await own.js(hidden)), 'and can be switched off');
   const seed = await main.js('F.cfg.seed');
-  await own.choose('quick-giants'); await own.type('particles', '300'); await own.type('seed', String(seed + 1)); await own.press('restart');
+  await own.choose('quick-giants'); await own.type('pullsFrom', '0.1'); await own.type('seed', String(seed + 1)); await own.press('restart');
   await main.send('Page.bringToFront');
   check(await main.until(`F.cfg.seed === ${seed + 1}`) && await main.js("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))") && (await main.value('n')) === '77', 'a run started there leaves the settings being typed on the computer alone');
   await main.type('speed', '99');
