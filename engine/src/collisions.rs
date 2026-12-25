@@ -1,4 +1,5 @@
 //! What happens when bodies touch each other, or fall into the star.
+use crate::close_passes::Touch;
 use crate::history::Merger;
 use crate::pairs::{Box2, find_pairs};
 use crate::particles::touched;
@@ -32,11 +33,11 @@ impl Sim {
         let before = self.energy_and_spin_of(&involved);
 
         let mut gone = vec![false; self.count()];
-        for (i, j, _) in hits {
+        for (i, j, (start, end)) in hits {
             if gone[i] || gone[j] {
                 continue;
             }
-            match self.outcome(i, j) {
+            match self.outcome(i, j, start, end) {
                 Outcome::Nothing => {}
                 Outcome::Merge => {
                     let (big, small) = if self.mass[i] >= self.mass[j] { (i, j) } else { (j, i) };
@@ -56,17 +57,23 @@ impl Sim {
         self.books.explain(before, after);
     }
 
-    /// Pairs that touched during this step. It looks at the whole path, so that fast bodies cannot jump over each other.
-    fn find_hits(&mut self) -> Vec<(usize, usize, ())> {
+    /// Pairs that touched during this step. For close passes, close_passes.rs has seen it. The rest hardly bend each other's path, so
+    /// a straight line from where each body was to where it is will do. Looking at the whole line keeps fast bodies from jumping
+    /// over each other.
+    fn find_hits(&mut self) -> Vec<(usize, usize, Touch)> {
         let mut order = std::mem::take(&mut self.orders.touching);
         let (now, previous) = (&self.position, &self.previous);
         let radius: Vec<f64> = self.mass.par_iter().with_min_len(1024).map(|&m| self.radius(m)).collect();
         let path = |i: usize| Box2::around([previous[i][0], previous[i][1]], [now[i][0], now[i][1]], radius[i]);
         let boxes: Vec<Box2> = (0..self.count()).map(path).collect();
-        let hits = find_pairs(&boxes, &mut order, |i, j| {
-            touched(subtract(previous[j], previous[i]), subtract(now[j], now[i]), radius[i] + radius[j]).then_some(())
+        let mut hits = find_pairs(&boxes, &mut order, |i, j| {
+            let (start, end) = (subtract(previous[j], previous[i]), subtract(now[j], now[i]));
+            let passed_close = || self.passes.binary_search_by_key(&(i, j), |pass| (pass.0, pass.1)).is_ok();
+            (touched(start, end, radius[i] + radius[j]) && !passed_close()).then_some((start, end))
         });
         self.orders.touching = order;
+        hits.extend(self.passes.iter().filter_map(|&(i, j, touch)| Some((i, j, touch?))));
+        hits.sort_unstable_by_key(|&(i, j, _)| (i, j));
         hits
     }
 
@@ -74,9 +81,8 @@ impl Sim {
     /// A hit is grazing when the centre of the smaller body misses the larger one (Asphaug 2010, as quoted by Leinhardt & Stewart 2012,
     /// ApJ 745, 79). ASSUMPTION: one speed limit for all of them. Genda et al. 2012 (ApJ 744, 137) find 1.09 to 1.57 escape speeds,
     /// depending on the angle and the two masses.
-    fn outcome(&self, i: usize, j: usize) -> Outcome {
-        let start = subtract(self.previous[j], self.previous[i]);
-        let end = subtract(self.position[j], self.position[i]);
+    /// `start` and `end` are from one to the other, just before and after they touched.
+    fn outcome(&self, i: usize, j: usize, start: Vector, end: Vector) -> Outcome {
         let path = subtract(end, start);
         if dot(start, path) >= 0.0 {
             return Outcome::Nothing; // they were already moving apart
@@ -91,8 +97,8 @@ impl Sim {
         let grazing = off_centre > radius_i.max(radius_j) / touching;
 
         // Speed of the hit, in escape speeds: what they came with, and what they gain by falling towards each other.
-        let speed = subtract(self.velocity[j], self.velocity[i]);
-        let distance = length(end);
+        let (speed, now) = (subtract(self.velocity[j], self.velocity[i]), subtract(self.position[j], self.position[i]));
+        let distance = length(now);
         let from_afar = (dot(speed, speed) - 2.0 * G * mass / distance).max(0.0);
         let escape = 2.0 * G * mass * self.settings.radius_inflation / touching; // with their real radius; both are speeds squared
         let fast = (1.0 + from_afar / escape).sqrt() > self.settings.hit_run_speed;
@@ -100,9 +106,9 @@ impl Sim {
         if !(grazing && fast) {
             return Outcome::Merge;
         }
-        let towards = -dot(speed, end) / distance;
+        let towards = -dot(speed, now) / distance;
         let push = if towards > 0.0 { (1.0 + self.settings.restitution) * towards } else { 0.0 }; // else they have already passed
-        Outcome::Bounce(end.map(|e| -e / distance * push))
+        Outcome::Bounce(now.map(|e| -e / distance * push))
     }
 
     /// The merged body is at the average position and has the average velocity, where the heavier one counts for more.

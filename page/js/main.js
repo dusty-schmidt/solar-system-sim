@@ -89,7 +89,7 @@ function showRun() {
   if (f.particles || d.particlesHitBody || d.particlesHitStar) lines.push(['light', f.particles], [' mass', `${(d.particleMass / EARTH).toPrecision(3)} Earth`],
     [' swept up', d.particlesHitBody], [' in star', d.particlesHitStar], [' new bodies', d.newBodies]);
   lines.push(['mergers', d.mergers], ['bounces', d.hitRuns], ['into star', d.accreted], ['star', `${d.starMass.toFixed(6)} Sun`], ['disk', `${(d.diskMass / EARTH).toPrecision(4)} Earth`],
-    ['ice', `${(100 * d.iceMass / d.diskMass).toFixed(1)}%`], ['gas', `${(d.gasMass / EARTH).toPrecision(3)} Earth`], ['gas left', `${(d.gasLeft / EARTH).toPrecision(3)} Earth`],
+    ['ice', `${(100 * d.iceMass / d.diskMass).toFixed(1)}%`], ['gas', `${(d.gasMass / EARTH).toPrecision(3)} Earth`], ['gas left', `${(d.gasLeft / EARTH).toPrecision(3)} Earth`], ['gas fades', `in ${(+f.cfg.gasTau.toPrecision(2)).toLocaleString('en')} yr`],
     ['giants', d.giants], ['largest', `${d.largestEarth.toPrecision(3)} Earth`], ['dE/E', d.dE.toExponential(1)], ['dL/L', d.dL.toExponential(1)], ['gravity', d.gravity]);
   if (motion) lines.push(['drawn', smoothness()]);
   $('diag').textContent = lines.map(([k, v]) => `${k.padEnd(11)} ${v}`).join('\n');
@@ -169,7 +169,7 @@ function showPreset(cfg, id = [...Object.keys(frame?.presets ?? {}).map(name => 
   const c = complete(cfg);
   $('preset').value = id; $('deletePreset').hidden = !id.startsWith('my:');
   $('summary').textContent = [`${c.n.toLocaleString('en')} bodies`, c.sizeRange === 1 ? 'all equal' : '', c.particles && `${c.particles.toLocaleString('en')} light particles`,
-    `${earths(c.diskMass)} Earth masses of solids`, `${tidy(c.starMass)} x Sun`, `seed ${c.seed}`].filter(Boolean).join(', ');
+    `${earths(c.diskMass)} Earth masses of solids`, `${tidy(c.starMass)} x Sun`, c.radiusInflation !== SETTINGS.radiusInflation.default && `slower growth (bodies ${tidy(c.radiusInflation)}x too wide)`, `seed ${c.seed}`].filter(Boolean).join(', ');
 }
 function readBoxes() { // kept within their limits; an empty box means its default
   return Object.fromEntries(Object.entries(BOXES).map(([k, { scale = 1, whole, min, max }]) => {

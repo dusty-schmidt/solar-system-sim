@@ -29,7 +29,8 @@ pub struct Particles {
     pub hit_star: f64,
     pub promoted: f64,
     pub new_bodies: usize,
-    order: Vec<u32>, // from left to right, for the search in pairs.rs
+    order: Vec<u32>,                   // from left to right, for the search in pairs.rs
+    passes: Vec<(usize, usize, bool)>, // close passes of a particle and a body in this step, and whether they touched
 }
 
 /// What becomes of a particle after a step.
@@ -112,23 +113,25 @@ impl Sim {
 
         let path = |j: usize| Path::new(before.position[j], before.velocity[j], self.position[j], self.velocity[j], star, years);
         let softening = self.settings.softening;
-        let moved: Vec<(Vector, Vector)> = (0..p.count())
+        let size: Vec<f64> = self.mass.iter().map(|m| self.radius(*m)).collect();
+        let radius = self.particle_radii();
+        let moved: Vec<(Vector, Vector, Vec<(usize, usize, bool)>)> = (0..p.count())
             .into_par_iter()
             .with_min_len(BATCH)
             .map(|i| {
                 let (mut position, mut velocity) = (p.position[i], p.velocity[i]);
                 let first = passes.partition_point(|pass| pass.0 < i);
                 let mine = passes[first..].iter().take_while(|pass| pass.0 == i);
-                let bodies: Vec<(Path, f64, f64)> = mine.map(|&(_, j, near)| (path(j), near, G * self.mass[j])).collect();
+                let bodies: Vec<(Path, f64, f64, usize)> = mine.map(|&(_, j, near)| (path(j), near, G * self.mass[j], j)).collect();
                 if bodies.is_empty() {
                     move_along_orbit(&mut position, &mut velocity, star, years);
-                    return (position, velocity);
+                    return (position, velocity, Vec::new());
                 }
                 let start = position.into_iter().chain(velocity).collect();
-                let end = small_steps(start, years, |now, time, change| {
+                let find_change = |now: &[f64], time: f64, change: &mut [f64]| {
                     let here = [now[0], now[1], now[2]];
                     let mut pull = here.map(|x| -star / length(here).powi(3) * x);
-                    for (path, near, strength) in &bodies {
+                    for (path, near, strength, _) in &bodies {
                         let apart = subtract(path.at(time / years), here);
                         let distance = length(apart);
                         let softened = distance * distance + softening * softening;
@@ -136,21 +139,35 @@ impl Sim {
                     }
                     change[..3].copy_from_slice(&now[3..]);
                     change[3..].copy_from_slice(&pull);
+                };
+                // As in close_passes.rs, look for hits in every small step.
+                let mut seen: Vec<(usize, usize, bool)> = bodies.iter().map(|body| (i, body.3, false)).collect();
+                let end = small_steps(start, years, find_change, |before, after, from, to| {
+                    for ((path, _, _, j), (_, _, touching)) in bodies.iter().zip(&mut seen) {
+                        let apart = |now: &[f64], time: f64| subtract(path.at(time / years), [now[0], now[1], now[2]]);
+                        *touching |= touched(apart(before, from), apart(after, to), size[*j] + radius[i]);
+                    }
                 });
-                ([end[0], end[1], end[2]], [end[3], end[4], end[5]])
+                ([end[0], end[1], end[2]], [end[3], end[4], end[5]], seen)
             })
             .collect();
         self.particles.order = order;
-        (self.particles.position, self.particles.velocity) = moved.into_iter().unzip();
+        self.particles.passes.clear();
+        for (i, (position, velocity, seen)) in moved.into_iter().enumerate() {
+            self.particles.position[i] = position;
+            self.particles.velocity[i] = velocity;
+            self.particles.passes.extend(seen);
+        }
+    }
+
+    /// Without clumping, particles are points.
+    fn particle_radii(&self) -> Vec<f64> {
+        self.particles.mass.iter().map(|m| if self.settings.clumping { self.radius(*m) } else { 0.0 }).collect()
     }
 
     /// After they have moved: bodies and the star take in the particles they touch, particles merge, and clumps become bodies.
     pub fn particle_contacts(&mut self) {
-        let radius: Vec<f64> = if self.settings.clumping {
-            self.particles.mass.iter().map(|m| self.radius(*m)).collect()
-        } else {
-            vec![0.0; self.particles.count()]
-        };
+        let radius = self.particle_radii();
         let mut fate = vec![Fate::Stays; self.particles.count()];
         for (i, j) in self.particles_touching_bodies(&radius) {
             if fate[i] == Fate::Stays {
@@ -187,10 +204,14 @@ impl Sim {
         let ranges: Vec<(f64, f64)> = (0..self.count()).map(range).collect();
         let hits = find_visitors(&p.position, &ranges, &mut order, |i, j| {
             let (start, end) = (subtract(self.previous[j], p.previous[i]), subtract(self.position[j], p.position[i]));
-            touched(start, end, size[j] + radius[i]).then_some(())
+            let passed_close = || p.passes.binary_search_by_key(&(i, j), |pass| (pass.0, pass.1)).is_ok();
+            (touched(start, end, size[j] + radius[i]) && !passed_close()).then_some(())
         });
         self.particles.order = order;
-        hits.into_iter().map(|(i, j, _)| (i, j)).collect()
+        let mut all: Vec<(usize, usize)> = hits.into_iter().map(|(i, j, _)| (i, j)).collect();
+        all.extend(self.particles.passes.iter().filter(|pass| pass.2).map(|pass| (pass.0, pass.1)));
+        all.sort_unstable();
+        all
     }
 
     /// Particles that touch always stick together. The heavier one stays and takes in the other.
