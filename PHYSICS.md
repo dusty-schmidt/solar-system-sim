@@ -107,7 +107,9 @@ A planet's pull alone cannot keep a visitor: what a body gains in speed on the w
   formed (Oka et al. 2011, arXiv:1106.2682), kinds of asteroids are mixed across the belt (DeMeo & Carry 2014, arXiv:1408.2787), and disks
   seen around other stars fit a fading edge better than a cut-off one (Hughes et al. 2008, arXiv:0801.4763).
 - Solids: 30 Earth masses by default, close to the minimum-mass solar nebula out to 12 AU (about 29, from 7.1 and 30 g/cm^2
-  at 1 AU, falling as r^-1.5; Hayashi 1981). The disk here falls as r^-1. The Heavy disk preset has 240.
+  at 1 AU, falling as r^-1.5; Hayashi 1981). The Heavy disk preset has 240.
+- How steeply the solids per area fall with distance is `diskSlope`, 1 by default (an ASSUMPTION). Then only 0.9 of the 30 Earth masses start inside 1.5 AU, and 2.4 inside
+  the snow line; with 1.5, as in Hayashi 1981, 2.1 and 4.6. The gas always falls as r^-1, because the simple rule for its pull needs that.
 - Gas: 100 times the solids, spread as r^-1 out to 30 AU (gasExtent), decaying as exp(-t/gasTau), 3000 yr by default.
 - Star mass also moves the snow line as mass^2 and shortens the step for heavier stars, and disk mass sets the gas, unless
   iceLine, dt or gasDiskMass is given (engine/src/settings.rs). Above about 2.1 Suns nearly all of the disk is inside the snow line: little ice.

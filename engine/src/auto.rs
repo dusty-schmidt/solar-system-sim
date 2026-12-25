@@ -30,7 +30,7 @@ pub struct Auto {
 impl Auto {
     pub fn around(s: &Settings) -> Auto {
         let base = json!({ "n": s.n, "sizeRange": s.size_range, "pullsFrom": s.pulls_from,
-            "diskMass": s.disk_mass, "starMass": s.star_mass, "radiusInflation": s.radius_inflation, "giantWidth": s.giant_width,
+            "diskMass": s.disk_mass, "diskSlope": s.disk_slope, "starMass": s.star_mass, "radiusInflation": s.radius_inflation, "giantWidth": s.giant_width,
             "dragStrength": s.drag_strength, "moonGas": s.moon_gas, "gasPull": s.gas_pull, "pieces": s.pieces });
         let Value::Object(base) = base else { unreachable!() };
         Auto { base, cycle: 1 }
