@@ -80,14 +80,12 @@ function showRun() {
   $('play').textContent = f.playing ? 'Pause' : 'Play';
   $('auto').checked = isAuto;
   showSpeed(f);
-  $('caption').textContent = [isAuto && `cycle ${f.cycle}`, `year ${Math.floor(f.t).toLocaleString('en')}`, `${f.n} bodies`, f.particles && `${f.particles} light particles`,
+  $('caption').textContent = [isAuto && `cycle ${f.cycle}`, `year ${Math.floor(f.t).toLocaleString('en')}`, `${f.n} bodies`,
     `${+f.cfg.starMass.toPrecision(2)} x Sun`, `${solids} Earth masses of solids`, !f.playing ? 'paused' : `${span(f.actual)} per second`, `v${APP_VERSION}`].filter(Boolean).join('  \u00b7  ');
   $('boost').hidden = solids <= 1.01 * usual;
   $('boost').textContent = `BOOSTED RUN: ${solids} Earth masses of solids (default ${usual})`;
   if (f.error) status(f.error);
   const lines = [['t', `${f.t.toFixed(1)} yr`], ['bodies', f.n]];
-  if (f.particles || d.particlesHitBody || d.particlesHitStar) lines.push(['light', f.particles], [' mass', `${(d.particleMass / EARTH).toPrecision(3)} Earth`],
-    [' swept up', d.particlesHitBody], [' in star', d.particlesHitStar], [' new bodies', d.newBodies]);
   lines.push(['mergers', d.mergers], ['bounces', d.hitRuns], ['into star', d.accreted], ['star', `${d.starMass.toFixed(6)} Sun`], ['disk', `${(d.diskMass / EARTH).toPrecision(4)} Earth`],
     ['ice', `${(100 * d.iceMass / d.diskMass).toFixed(1)}%`], ['gas', `${(d.gasMass / EARTH).toPrecision(3)} Earth`], ['gas left', `${(d.gasLeft / EARTH).toPrecision(3)} Earth`], ['gas fades', `in ${(+f.cfg.gasTau.toPrecision(2)).toLocaleString('en')} yr`],
     ['giants', d.giants], ['largest', `${d.largestEarth.toPrecision(3)} Earth`], ['dE/E', d.dE.toExponential(1)], ['dL/L', d.dL.toExponential(1)], ['gravity', d.gravity]);
@@ -168,7 +166,7 @@ function showConfig(cfg) { // fills the boxes, and names the preset they belong 
 function showPreset(cfg, id = [...Object.keys(frame?.presets ?? {}).map(name => `my:${name}`), ...Object.keys(PRESETS)].find(k => sameConfig(cfg, presetConfig(k))) ?? 'custom') {
   const c = complete(cfg);
   $('preset').value = id; $('deletePreset').hidden = !id.startsWith('my:');
-  $('summary').textContent = [`${c.n.toLocaleString('en')} bodies`, c.sizeRange === 1 ? 'all equal' : '', c.particles && `${c.particles.toLocaleString('en')} light particles`,
+  $('summary').textContent = [`${c.n.toLocaleString('en')} bodies`, c.sizeRange === 1 ? 'all equal' : '', c.pullsFrom && `below ${earths(c.pullsFrom)} Earth masses they ignore each other`,
     `${earths(c.diskMass)} Earth masses of solids`, `${tidy(c.starMass)} x Sun`, c.radiusInflation !== SETTINGS.radiusInflation.default && `slower growth (bodies ${tidy(c.radiusInflation)}x too wide)`, `seed ${c.seed}`].filter(Boolean).join(', ');
 }
 function readBoxes() { // kept within their limits; an empty box means its default

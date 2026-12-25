@@ -3,7 +3,6 @@ import { EARTH } from './settings.js';
 // Draws the view from above. The simulation itself is 3D.
 // The graphics chip draws all bodies in one go, through WebGL: it gets lists of places, sizes and colours, and the two small programs
 // below run on it. Drawing thousands of circles one by one is too much for a phone. The names go on a second canvas on top.
-const DOT = [139, 147, 168]; // light particles
 
 // Sizes are for the eye. At true scale the star would be a tenth of a pixel wide, and nothing else could be seen. But the order is right: the
 // star is the largest by far, and Jupiter comes next. The star fills most of the empty middle of the disk, and everything else follows it.
@@ -83,8 +82,8 @@ export class Renderer {
     }
     if (this.masses !== f.m || this.iceLine !== f.cfg.iceLine) this.sendLooks(f);
     const star = Math.min(STAR[1], Math.max(STAR[0], 0.9 * f.cfg.rIn * camera.scale));
-    const places = new Float32Array(2 + f.dots.length + f.pos.length); // first the star, at 0, then light particles, bodies on top
-    places.set(f.dots, 2); places.set(f.pos, 2 + f.dots.length);
+    const places = new Float32Array(2 + f.pos.length); // first the star, at 0
+    places.set(f.pos, 2);
     this.send('place', places, gl.STREAM_DRAW);
     gl.uniform2f(this.uniforms.center, camera.cx, camera.cy);
     gl.uniform2f(this.uniforms.zoom, 2 * camera.scale / width, 2 * camera.scale / height);
@@ -100,9 +99,9 @@ export class Renderer {
   sendLooks(f) {
     this.masses = f.m; this.iceLine = f.cfg.iceLine;
     this.radius = f.m.map(bodyRadius);
-    this.send('radius', new Float32Array([GLOW, ...f.dotSize.map(d => Math.min(0.1, 0.05 * d)), ...this.radius]), this.gl.STATIC_DRAW);
+    this.send('radius', new Float32Array([GLOW, ...this.radius]), this.gl.STATIC_DRAW);
     const bodies = Array.from(f.id, (id, i) => bodyColor(id, f.origin[i] / f.cfg.iceLine, f.gas[i] / f.m[i]));
-    this.send('color', new Uint8Array([DOT, ...Array(f.dotSize.length).fill(DOT), ...bodies].flat()), this.gl.STATIC_DRAW);
+    this.send('color', new Uint8Array([0, 0, 0, ...bodies.flat()]), this.gl.STATIC_DRAW);
   }
 
   // Names every planet, largest first; a name that would cover another one moves to a free side if there is one. Also a ring around the chosen body.

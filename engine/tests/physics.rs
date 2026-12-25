@@ -17,9 +17,9 @@ fn run(mut sim: Sim, steps: usize) -> Sim {
     sim
 }
 /// A narrow, crowded ring: a lot happens in a short time.
-fn crowd(particles: usize) -> Settings {
+fn crowd(pulls_from: f64) -> Settings {
     settings(
-        json!({ "n": 200, "rOut": 2, "diskMass": 100.0 * EARTH, "radiusInflation": 150, "critCore": 3.0 * EARTH, "particles": particles }),
+        json!({ "n": 500, "rOut": 2, "diskMass": 100.0 * EARTH, "radiusInflation": 150, "critCore": 3.0 * EARTH, "pullsFrom": pulls_from }),
     )
 }
 
@@ -33,11 +33,11 @@ fn a_planet_stays_on_its_orbit() {
 
 #[test]
 fn nothing_gets_lost() {
-    let start = Sim::new(crowd(300), None);
-    let mass = |s: &Sim| s.star_mass + s.mass.iter().sum::<f64>() + s.particles.mass.iter().sum::<f64>() - s.gas.taken;
+    let start = Sim::new(crowd(0.1 * EARTH), None);
+    let mass = |s: &Sim| s.star_mass + s.mass.iter().sum::<f64>() - s.gas.taken;
     let before = mass(&start);
     let sim = run(start, 1000);
-    assert!(sim.mergers > 5 && sim.particles.hit_body > 0.0);
+    assert!(sim.mergers > 5);
     assert!((mass(&sim) - before).abs() < 1e-14);
     let (energy, spin) = sim.unexplained();
     assert!(energy.abs() < 1e-4 && spin.abs() < 1e-9, "energy {energy}, spin {spin}");
@@ -50,14 +50,18 @@ fn nothing_gets_lost() {
 #[test]
 fn the_number_of_threads_makes_no_difference() {
     let with = |threads| {
-        rayon::ThreadPoolBuilder::new().num_threads(threads).build().unwrap().install(|| run(Sim::new(crowd(300), None), 200).save())
+        rayon::ThreadPoolBuilder::new()
+            .num_threads(threads)
+            .build()
+            .unwrap()
+            .install(|| run(Sim::new(crowd(0.1 * EARTH), None), 200).save())
     };
     assert!(with(1) == with(4));
 }
 
 #[test]
 fn a_saved_run_goes_on_exactly() {
-    let half = run(Sim::new(crowd(300), None), 150);
+    let half = run(Sim::new(crowd(0.1 * EARTH), None), 150);
     let loaded = Sim::load(&half.save(), None).unwrap();
     assert!(run(half, 150).save() == run(loaded, 150).save());
     assert!(Sim::load("{}", None).is_err());
@@ -71,21 +75,37 @@ fn the_graphics_card_agrees_with_the_processor() {
         println!("skipped: no graphics card here, not even one imitated by software");
         return;
     };
-    let processor = Sim::new(crowd(300), None);
-    let mut card = Sim::new(crowd(300), Some(card));
+    let processor = Sim::new(crowd(0.1 * EARTH), None);
+    let mut card = Sim::new(crowd(0.1 * EARTH), Some(card));
     let compare = |a: &[Vector], b: &[Vector]| {
         for (a, b) in a.iter().zip(b) {
             assert!(length(subtract(*a, *b)) < 1e-4 * length(*b), "{a:?} instead of {b:?}");
         }
     };
     compare(&card.pull, &processor.pull);
-    compare(&card.particles.pull, &processor.particles.pull);
     card = run(card, 50);
     let processor = run(processor, 50);
     assert_eq!(card.id, processor.id);
     for i in 0..card.count() {
         assert!(length(subtract(card.position[i], processor.position[i])) < 1e-6);
     }
+}
+
+#[test]
+fn only_the_pull_between_two_light_bodies_can_be_left_out() {
+    // Two light bodies and a heavy one. What the light ones do to each other is gone, and nothing else.
+    let pulls = |pulls_from: f64| {
+        let mut sim = Sim::empty(settings(json!({ "pullsFrom": pulls_from })), None);
+        for (id, x, mass) in [(1, 1.0, 1.0), (2, 1.5, 1.0), (3, -5.0, 100.0)] {
+            sim.add_body([x, 0.0, 0.0], [0.0, 0.0, 0.0], mass * EARTH, Matter::default(), id);
+        }
+        sim.find_pulls();
+        [sim.pull[0][0], sim.pull[1][0], sim.pull[2][0]]
+    };
+    let (all, some) = (pulls(0.0), pulls(10.0 * EARTH));
+    let between = G * EARTH / 0.25;
+    assert!((all[0] - some[0] - between).abs() < 1e-6 * between && (all[1] - some[1] + between).abs() < 1e-6 * between);
+    assert!(all[2] == some[2] && all[2] > 0.0, "the heavy one feels the light ones");
 }
 
 #[test]
@@ -151,6 +171,6 @@ fn hits_in_the_middle_of_a_step_are_seen() {
 
 #[test]
 fn a_seed_always_gives_the_same_disk() {
-    let disk = |seed: u32| Sim::new(settings(json!({ "seed": seed, "n": 200, "particles": 100 })), None).save();
+    let disk = |seed: u32| Sim::new(settings(json!({ "seed": seed, "n": 200 })), None).save();
     assert!(disk(7) == disk(7) && disk(7) != disk(8));
 }

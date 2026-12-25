@@ -1,17 +1,18 @@
-//! Saving a run to a file and going on with it later. The file is JSON, the same as the browser version wrote (its version 9),
-//! so runs from there can be continued.
+//! Saving a run to a file and going on with it later. The file is JSON. Version 9, which the browser version wrote too, can still be loaded.
 use crate::card::Card;
 use crate::gas::Gas;
 use crate::history::History;
 use crate::materials::Matter;
 use crate::settings::Settings;
-use crate::sim::Sim;
+use crate::sim::{Books, Sim};
 use crate::vectors::Vector;
 use serde::{Deserialize, Serialize};
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
 
-const VERSION: u32 = 9;
+const VERSION: u32 = 10;
+/// Until then there were light particles without gravity of their own, next to the bodies.
+const TWO_KINDS: u32 = 9;
 
 #[derive(Serialize, Deserialize)]
 struct Save {
@@ -28,7 +29,6 @@ struct Save {
     initial: [f64; 4],
     events: Vec<Event>,
     state: State,
-    particles: ParticleLists,
     id: Vec<u32>,
     #[serde(flatten)]
     bodies: Lists,
@@ -49,20 +49,7 @@ struct Collisions {
     #[serde(rename = "hitRuns")]
     bounces: usize,
 }
-#[derive(Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct ParticleLists {
-    hit_body: f64,
-    hit_star: f64,
-    promoted: f64,
-    bodies: usize,
-    count: Vec<f64>,
-    born: Vec<f64>,
-    #[serde(flatten)]
-    lists: Lists,
-}
-
-/// One list per number, with an entry for every body or particle.
+/// One list per number, with an entry for every body.
 #[derive(Default, Serialize, Deserialize)]
 struct Lists {
     x: Vec<f64>,
@@ -108,7 +95,7 @@ impl Lists {
 
     fn complete(&mut self) -> bool {
         let n = self.m.len();
-        self.gas.resize(n, 0.0); // light particles never have any, and older files leave it out
+        self.gas.resize(n, 0.0); // older files leave it out
         let all = [&self.x, &self.y, &self.z, &self.vx, &self.vy, &self.vz, &self.ice, &self.metal, &self.sulfide, &self.oxides];
         all.iter().chain(&[&self.organics, &self.co2, &self.co]).all(|list| list.len() == n)
     }
@@ -142,9 +129,41 @@ fn drop_old_settings(cfg: &mut Map<String, Value>) -> Result<(), String> {
     Ok(())
 }
 
+/// Turns the light particles of an old file into bodies. True if there were any.
+fn particles_to_bodies(save: &mut Value) -> Option<bool> {
+    for name in ["particles", "particleShare", "clumping", "particleIn", "particleOut"] {
+        save["cfg"].as_object_mut()?.remove(name);
+    }
+    let history = &save["state"]["history"];
+    let merged = history["merges"].as_array()?.iter().filter_map(|merger| merger[2].as_u64());
+    let known = save["id"].as_array()?.iter().filter_map(Value::as_u64);
+    let born = history["born"].as_object()?.keys().filter_map(|id| id.parse().ok());
+    let mut id = merged.chain(known).chain(born).max().unwrap_or(0);
+
+    // A body made of particles had four numbers: where and with what mass it formed, how many went in, and where those came from.
+    for birth in save["state"]["history"]["born"].as_object_mut()?.values_mut() {
+        if birth.as_array()?.len() == 4 {
+            *birth = json!([birth[3], birth[1]]);
+        }
+    }
+    let particles = save.as_object_mut()?.remove("particles")?;
+    let masses = particles["m"].as_array()?;
+    let with_mass: Vec<usize> = (0..masses.len()).filter(|&i| masses[i].as_f64() > Some(0.0)).collect();
+    for (name, list) in particles.as_object()? {
+        if let Some(bodies) = save.get_mut(name).and_then(Value::as_array_mut) {
+            bodies.extend(with_mass.iter().map(|&i| list[i].clone()));
+        }
+    }
+    for &i in &with_mass {
+        id += 1;
+        save["id"].as_array_mut()?.push(json!(id));
+        save["state"]["history"]["born"][id.to_string()] = json!([particles["born"][i], masses[i]]);
+    }
+    Some(!with_mass.is_empty())
+}
+
 impl Sim {
     pub fn save(&self) -> String {
-        let p = &self.particles;
         let Value::Object(cfg) = serde_json::to_value(&self.settings).unwrap() else { unreachable!() };
         serde_json::to_string(&Save {
             version: VERSION,
@@ -159,15 +178,6 @@ impl Sim {
             initial: self.books.start,
             events: self.events.iter().map(|(t, text)| Event { t: *t, text: text.clone() }).collect(),
             state: State { collisions: Collisions { bounces: self.bounces }, gas: self.gas.clone(), history: self.history.clone() },
-            particles: ParticleLists {
-                hit_body: p.hit_body,
-                hit_star: p.hit_star,
-                promoted: p.promoted,
-                bodies: p.new_bodies,
-                count: p.pieces.clone(),
-                born: p.born.clone(),
-                lists: Lists::new(&p.position, &p.velocity, &p.mass, &p.matter),
-            },
             id: self.id.clone(),
             bodies: Lists::new(&self.position, &self.velocity, &self.mass, &self.matter),
         })
@@ -175,18 +185,16 @@ impl Sim {
     }
 
     pub fn load(text: &str, card: Option<Card>) -> Result<Sim, String> {
-        let version = serde_json::from_str::<Value>(text).map_err(|e| e.to_string())?["version"].as_u64();
-        if version != Some(VERSION as u64) {
+        let mut file: Value = serde_json::from_str(text).map_err(|e| e.to_string())?;
+        let version = file["version"].as_u64();
+        let had_particles =
+            version == Some(TWO_KINDS as u64) && particles_to_bodies(&mut file).ok_or("Damaged file: something is missing")?;
+        if ![Some(TWO_KINDS as u64), Some(VERSION as u64)].contains(&version) {
             return Err("This file is not a saved run, or it is from another version".to_string());
         }
-        let mut save: Save = serde_json::from_str(text).map_err(|e| format!("Damaged file: {e}"))?;
-        let (n, p) = (save.bodies.m.len(), &mut save.particles);
-        if !save.bodies.complete()
-            || save.id.len() != n
-            || !p.lists.complete()
-            || p.count.len() != p.lists.m.len()
-            || p.born.len() != p.count.len()
-        {
+        let mut save: Save = serde_json::from_value(file).map_err(|e| format!("Damaged file: {e}"))?;
+        let n = save.bodies.m.len();
+        if !save.bodies.complete() || save.id.len() != n {
             return Err("Damaged file: some lists are too short".to_string());
         }
         drop_old_settings(&mut save.cfg)?;
@@ -195,15 +203,6 @@ impl Sim {
             let (position, velocity, mass, matter) = save.bodies.entry(i);
             sim.add_body(position, velocity, mass, matter, save.id[i]);
         }
-        let p = save.particles;
-        for i in 0..p.count.len() {
-            let (position, velocity, mass, matter) = p.lists.entry(i);
-            sim.particles.add(position, velocity, mass, matter, p.count[i], p.born[i]);
-        }
-        sim.particles.hit_body = p.hit_body;
-        sim.particles.hit_star = p.hit_star;
-        sim.particles.promoted = p.promoted;
-        sim.particles.new_bodies = p.bodies;
         sim.star_mass = save.star_mass;
         sim.average_mass = save.m0;
         sim.time = save.t;
@@ -217,6 +216,10 @@ impl Sim {
         sim.books.start = save.initial;
         for change in save.lost.values() {
             sim.books.explain([0.0; 4], *change);
+        }
+        if had_particles {
+            // They pull now, and the books did not count them. Start new books.
+            sim.books = Books { start: sim.energy_and_spin(), ..Books::default() };
         }
         sim.find_pulls();
         Ok(sim)

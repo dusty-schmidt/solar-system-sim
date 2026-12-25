@@ -33,9 +33,9 @@ export class Motion {
     while (this.pictures.length > 2 && this.pictures[1].t < this.year) this.pictures.shift();
     const [a, b = a] = this.pictures;
     if (a === b || this.year >= b.t) return { ...b, from: b };
-    if (this.a !== a || this.b !== b) { this.a = a; this.b = b; this.bodies = paths(a, b, a.pos, b.pos, matching(a.id, b.id)); this.dots = paths(a, b, a.dots, b.dots, null); }
+    if (this.a !== a || this.b !== b) { this.a = a; this.b = b; this.bodies = paths(a, b, a.pos, b.pos, matching(a.id, b.id)); }
     const part = (this.year - a.t) / (b.t - a.t);
-    return { ...b, t: this.year, pos: along(this.bodies, part), dots: along(this.dots, part), from: b };
+    return { ...b, t: this.year, pos: along(this.bodies, part), from: b };
   }
 }
 
@@ -49,10 +49,9 @@ function matching(before, after) {
 // Four numbers for each: distance from the star and angle in the earlier picture, and how much they change until the later one.
 function paths(a, b, from, to, places) {
   const list = new Float32Array(2 * to.length), pull = TURN * Math.sqrt(b.cfg.starMass) * (b.t - a.t);
-  const same = places || from.length === to.length; // light particles have no number, so when some are gone, the rest jumps
   for (let i = 0; 2 * i < to.length; i++) {
     const j = places ? places[i] : i, x = to[2 * i], y = to[2 * i + 1], r = Math.hypot(x, y), angle = Math.atan2(y, x);
-    if (!same || j < 0) { list.set([r, angle, 0, 0], 4 * i); continue; }
+    if (j < 0) { list.set([r, angle, 0, 0], 4 * i); continue; }
     const r0 = Math.hypot(from[2 * j], from[2 * j + 1]), angle0 = Math.atan2(from[2 * j + 1], from[2 * j]);
     // Close to the star a body may go round more than once between two pictures. Kepler's law tells about how far it went.
     const expected = pull / ((r0 + r) / 2) ** 1.5, turn = angle - angle0;

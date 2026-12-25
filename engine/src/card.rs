@@ -1,6 +1,6 @@
 //! Talks to the graphics card: sends it the bodies, starts gravity.wgsl and fetches the pulls.
 //! It uses wgpu, a library that works with cards of any make, through Vulkan or, on a Mac, Metal.
-use crate::particles::{Particles, close_factor};
+use crate::gravity::Ranks;
 use crate::settings::*;
 use crate::vectors::*;
 use wgpu::BufferUsages as Use;
@@ -12,7 +12,7 @@ const PARTS: u32 = 16;
 
 pub struct Card {
     pub name: String,
-    most: usize, // bodies and particles that fit in the reserved memory
+    most: usize, // bodies that fit in the reserved memory
     device: wgpu::Device,
     queue: wgpu::Queue,               // work waiting for the card
     sum_parts: wgpu::ComputePipeline, // the two programs in gravity.wgsl
@@ -50,7 +50,7 @@ impl Card {
         Some(Card::with_room_for(4096, adapter.get_info().name, device, queue))
     }
 
-    /// Reserves memory on the card for `most` bodies and particles.
+    /// Reserves memory on the card for `most` bodies.
     fn with_room_for(most: usize, name: String, device: wgpu::Device, queue: wgpu::Queue) -> Card {
         let code = device.create_shader_module(wgpu::include_wgsl!("gravity.wgsl"));
         let use_as = |usage| wgpu::BindingType::Buffer { ty: usage, has_dynamic_offset: false, min_binding_size: None };
@@ -103,25 +103,14 @@ impl Card {
         Card { name, most, device, queue, sum_parts, add_parts, connections, settings, bodies, pulls, copy_of_pulls }
     }
 
-    /// Fills `pull` with the pull of all other bodies on each one, without the close share that close_passes.rs handles,
-    /// and does the same for the light particles.
-    pub fn find_pulls(
-        &mut self,
-        position: &[Vector],
-        mass: &[f64],
-        star_mass: f64,
-        softening: f64,
-        pull: &mut [Vector],
-        particles: &mut Particles,
-    ) {
-        let mut bodies: Vec<Body> = position.iter().zip(mass).map(|(p, m)| pack(*p, *m, star_mass)).collect();
-        let pulling = bodies.len() as u32;
-        bodies.extend(particles.position.iter().map(|p| pack(*p, 0.0, star_mass)));
+    /// Fills `pull` with the pull of all other bodies on each one, without the close share that close_passes.rs handles.
+    pub fn find_pulls(&mut self, position: &[Vector], mass: &[f64], star_mass: f64, softening: f64, ranks: &Ranks, pull: &mut [Vector]) {
+        let bodies: Vec<Body> = ranks.order.iter().map(|&i| pack(position[i], mass[i], star_mass)).collect();
         let count = bodies.len() as u32;
         if bodies.len() > self.most {
             *self = Card::with_room_for(2 * bodies.len(), self.name.clone(), self.device.clone(), self.queue.clone());
         }
-        let settings = [count, pulling, (G as f32).to_bits(), ((softening * softening) as f32).to_bits()];
+        let settings = [count, ranks.heavy as u32, (G as f32).to_bits(), ((softening * softening) as f32).to_bits()];
         self.queue.write_buffer(&self.settings, 0, bytemuck::cast_slice(&settings));
         self.queue.write_buffer(&self.bodies, 0, bytemuck::cast_slice(&bodies));
 
@@ -143,12 +132,17 @@ impl Card {
         answer.map_async(wgpu::MapMode::Read, |result| result.expect("cannot read from the graphics card"));
         self.device.poll(wgpu::PollType::wait_indefinitely()).expect("the graphics card stopped responding");
         let numbers = answer.get_mapped_range().expect("cannot read from the graphics card");
-        for (pull, sum) in pull.iter_mut().chain(&mut particles.pull).zip(bytemuck::cast_slice::<u8, [f32; 4]>(&numbers)) {
-            *pull = [sum[0] as f64, sum[1] as f64, sum[2] as f64];
+        for (&i, sum) in ranks.order.iter().zip(bytemuck::cast_slice::<u8, [f32; 4]>(&numbers)) {
+            pull[i] = [sum[0] as f64, sum[1] as f64, sum[2] as f64];
         }
         drop(numbers);
         self.copy_of_pulls.unmap();
     }
+}
+
+/// 3 Hill radii (close_passes.rs) of a body, per AU of (its distance + that of the other one) from the star.
+fn close_factor(mass: f64, star_mass: f64) -> f64 {
+    1.5 * (mass / (3.0 * star_mass)).cbrt()
 }
 
 fn pack(position: Vector, mass: f64, star_mass: f64) -> Body {

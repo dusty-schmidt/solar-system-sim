@@ -1,7 +1,6 @@
 //! Gravity between the bodies. Every body pulls on every other one, so 10,000 bodies make 100 million pulls per step.
 //! The graphics card (card.rs) does that much faster; this file does the same on the processor.
 use crate::pairs::find_pairs;
-use crate::particles::close_factor;
 use crate::settings::*;
 use crate::sim::Sim;
 use crate::vectors::*;
@@ -11,38 +10,22 @@ use rayon::prelude::*;
 const LANES: usize = 8;
 
 impl Sim {
-    /// Works out `pull` for all bodies and light particles.
+    /// Works out `pull` for all bodies.
     pub fn find_pulls(&mut self) {
+        let ranks = Ranks::new(&self.mass, self.settings.pulls_from);
+        let softening = self.settings.softening;
         if let Some(card) = &mut self.card {
-            card.find_pulls(&self.position, &self.mass, self.star_mass, self.settings.softening, &mut self.pull, &mut self.particles);
+            card.find_pulls(&self.position, &self.mass, self.star_mass, softening, &ranks, &mut self.pull);
         } else {
-            all_pulls(&self.position, &self.mass, self.settings.softening, &mut self.pull);
+            all_pulls(&self.position, &self.mass, softening, &ranks, &mut self.pull);
             self.take_out_close_pulls();
-            self.pull_particles();
         }
     }
 
-    /// Every body pulls on every light particle. The close share is left out right away.
-    fn pull_particles(&mut self) {
-        let from_star: Vec<f64> = self.position.iter().map(|p| length(*p)).collect();
-        let factor: Vec<f64> = self.mass.iter().map(|m| close_factor(*m, self.star_mass)).collect();
-        let softening = self.settings.softening;
-        let p = &mut self.particles;
-        p.pull.par_iter_mut().zip(&p.position).for_each(|(pull, me)| {
-            let my_distance = length(*me);
-            *pull = [0.0; 3];
-            for j in 0..self.position.len() {
-                let apart = subtract(self.position[j], *me);
-                let squared = dot(apart, apart);
-                let softened = squared + softening * softening;
-                let mut strength = G * self.mass[j] / (softened * softened.sqrt());
-                let near = factor[j] * (my_distance + from_star[j]);
-                if squared < near * near {
-                    strength *= 1.0 - close_share(squared.sqrt(), near);
-                }
-                *pull = along(*pull, strength, apart);
-            }
-        });
+    /// Every body has gravity, however small. Only the pull between two small ones can be left out, with the setting `pullsFrom`:
+    /// there are very many such pairs, and each does very little. Small and large always pull on each other, both ways.
+    pub fn pull_on_each_other(&self, i: usize, j: usize) -> bool {
+        self.mass[i].max(self.mass[j]) >= self.settings.pulls_from
     }
 
     /// The strong pull between two bodies close together would be too rough as one push per step. close_passes.rs
@@ -54,7 +37,7 @@ impl Sim {
         let close = find_pairs(&boxes, &mut order, |i, j| {
             let apart = subtract(self.position[j], self.position[i]);
             let (distance, near) = (length(apart), self.close_distance(i, j));
-            if distance >= near {
+            if distance >= near || !self.pull_on_each_other(i, j) {
                 return None;
             }
             let strength = close_share(distance, near) * G / (distance * distance + softening * softening).powf(1.5);
@@ -81,20 +64,42 @@ pub fn close_share(distance: f64, near: f64) -> f64 {
     }
 }
 
-/// Newton's law for all pairs: the pull is G * mass / distance^2, towards the other body.
-fn all_pulls(position: &[Vector], mass: &[f64], softening: f64, pull: &mut [Vector]) {
-    // Lists of x, y and z of their own let the processor load 8 at once. Bodies without mass fill up the last 8.
-    let padding = || std::iter::repeat_n(0.0, LANES);
-    let axis = |k: usize| -> Vec<f64> { position.iter().map(|p| p[k]).chain(padding()).collect() };
-    let (x, y, z) = (axis(0), axis(1), axis(2));
-    let mass: Vec<f64> = mass.iter().copied().chain(padding()).collect();
+/// All bodies, with those that pull on every other one first and the light ones after them.
+pub struct Ranks {
+    pub order: Vec<usize>,
+    pub heavy: usize, // how many the first kind are
+}
 
-    // par_iter_mut shares the bodies out over all processor threads.
-    pull.par_iter_mut().zip(position).with_min_len(16).for_each(|(pull, me)| {
+impl Ranks {
+    fn new(mass: &[f64], pulls_from: f64) -> Ranks {
+        let (mut order, light): (Vec<usize>, Vec<usize>) = (0..mass.len()).partition(|&i| mass[i] >= pulls_from);
+        let heavy = order.len();
+        order.extend(light);
+        Ranks { order, heavy }
+    }
+}
+
+/// Newton's law: the pull is G * mass / distance^2, towards the other body. Heavy bodies feel all others, light ones only the heavy ones.
+fn all_pulls(position: &[Vector], mass: &[f64], softening: f64, ranks: &Ranks, pull: &mut [Vector]) {
+    // Lists of x, y, z and mass of their own let the processor load 8 at once. Places without mass fill up the last 8 of both kinds.
+    let (heavy, light) = ranks.order.split_at(ranks.heavy);
+    let mut lists: [Vec<f64>; 4] = Default::default();
+    for kind in [heavy, light] {
+        for (k, list) in lists.iter_mut().enumerate() {
+            list.extend(kind.iter().map(|&i| if k < 3 { position[i][k] } else { mass[i] }));
+            list.resize(list.len().next_multiple_of(LANES), 0.0);
+        }
+    }
+    let [x, y, z, masses] = lists;
+
+    // par_iter shares the bodies out over all processor threads.
+    let sums = ranks.order.par_iter().enumerate().with_min_len(16).map(|(rank, &i)| {
+        let me = position[i];
+        let feels = if rank < heavy.len() { x.len() } else { heavy.len().next_multiple_of(LANES) };
         let mut sum = [[0.0; LANES]; 3];
-        for start in (0..position.len()).step_by(LANES) {
+        for start in (0..feels).step_by(LANES) {
             let others = start..start + LANES;
-            let (x, y, z, mass) = (&x[others.clone()], &y[others.clone()], &z[others.clone()], &mass[others]);
+            let (x, y, z, mass) = (&x[others.clone()], &y[others.clone()], &z[others.clone()], &masses[others]);
             for k in 0..LANES {
                 let (dx, dy, dz) = (x[k] - me[0], y[k] - me[1], z[k] - me[2]);
                 let squared = dx * dx + dy * dy + dz * dz + softening * softening;
@@ -105,6 +110,10 @@ fn all_pulls(position: &[Vector], mass: &[f64], softening: f64, pull: &mut [Vect
                 sum[2][k] += strength * dz;
             }
         }
-        *pull = sum.map(|lanes| lanes.iter().sum());
+        sum.map(|lanes| lanes.iter().sum())
     });
+    let sums: Vec<Vector> = sums.collect();
+    for (&i, sum) in ranks.order.iter().zip(sums) {
+        pull[i] = sum;
+    }
 }

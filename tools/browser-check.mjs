@@ -94,7 +94,7 @@ try {
   await main.choose('slower');
   check((await main.value('radiusInflation')) === '10' && (await main.text('#summary')).includes('10x too wide'), 'growth can be slowed down');
   await main.choose('quick-giants');
-  await main.type('particles', '300');
+  await main.type('pullsFrom', '0.1');
   check((await main.value('preset')) === 'custom', 'changed settings count as custom');
   await main.js("document.getElementById('presetName').value = 'My <b>test</b>'; document.getElementById('saveForm').requestSubmit()");
   check(await main.until("document.getElementById('preset').value === 'my:My <b>test</b>'"), 'settings can be saved as a preset');
@@ -102,7 +102,6 @@ try {
   check(await main.until('F.cfg.n === 300 && F.diag.mergers > 20 && F.n < 300 && F.t > 20', 40), 'a run with 400 Earth masses plays, and bodies merge');
   await main.js("document.getElementById('speed').blur()");
   check(await main.until("document.getElementById('speedv').innerText.endsWith('(full speed)') && F.actual < 100 && Math.abs(F.actual / F.fastest - 1) < 0.5"), 'the page shows the speed that is really reached');
-  check(await main.js('F.particles + F.diag.particlesHitBody + F.diag.particlesHitStar <= 300 && F.diag.particlesHitBody > 0'), 'light particles run along and are counted');
 
   // Another device sees the same run, but cannot change it.
   const phone = await openTab(AWAY, true);
@@ -155,17 +154,17 @@ try {
   check((await main.until('F')) && (await main.js('JSON.stringify([F.t, F.n, F.diag.mergers])')) === before, 'the run comes back after a restart');
   check(await phone.until(`F.t === ${JSON.parse(before)[0]}`), 'the phone connects again too');
   await main.choose('my:My <b>test</b>');
-  check((await main.value('n')) === '300' && (await main.value('particles')) === '300', 'so do saved presets');
+  check((await main.value('n')) === '300' && (await main.value('pullsFrom')) === '0.1', 'so do saved presets');
   await main.press('deletePreset');
   check(await main.until("![...document.getElementById('preset').options].some(o => o.value.startsWith('my:'))"), 'a saved preset can be deleted');
 
   // A run saved to a file and loaded again.
   await main.js("URL.createObjectURL = blob => { window.saved = blob.text(); return '#'; }"); await main.press('export');
   check(await main.until('window.saved'), 'a run can be saved to a file');
-  await main.choose('quick'); await main.press('restart'); await main.until('F.cfg.particles === 0');
+  await main.choose('quick'); await main.press('restart'); await main.until('F.cfg.pullsFrom === 0');
   await main.js(`saved.then(text => { const files = new DataTransfer(); files.items.add(new File([text], 'run.json'));
     const box = document.getElementById('import'); box.files = files.files; box.dispatchEvent(new Event('change')); })`);
-  check((await main.until('F.cfg.particles === 300')) && (await main.js('JSON.stringify([F.t, F.n, F.diag.mergers])')) === before, 'and loaded again');
+  check((await main.until('F.cfg.pullsFrom > 0')) && (await main.js('JSON.stringify([F.t, F.n, F.diag.mergers])')) === before, 'and loaded again');
 
   await main.press('auto');
   check(await main.until("document.getElementById('speed').disabled && F.playing && F.pace <= 0.1"), 'auto mode plays at its own pace');

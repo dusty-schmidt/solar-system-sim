@@ -45,7 +45,7 @@ impl Sim {
         }
         let softening = self.settings.softening;
         let pulls = |(k, &i): (usize, &usize)| -> f64 {
-            let others = (0..self.count()).filter(|&j| place[j] > k);
+            let others = (0..self.count()).filter(|&j| place[j] > k && self.pull_on_each_other(i, j));
             let one = |j: usize| {
                 let apart = subtract(self.position[i], self.position[j]);
                 G * self.mass[i] * self.mass[j] / (dot(apart, apart) + softening * softening).sqrt()

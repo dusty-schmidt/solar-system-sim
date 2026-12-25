@@ -34,11 +34,7 @@ pub struct Settings {
     pub n: usize,
     pub size_range: f64,
     pub size_slope: f64,
-    pub particles: usize,
-    pub particle_share: f64,
-    pub clumping: bool,
-    pub particle_in: f64,
-    pub particle_out: f64,
+    pub pulls_from: f64,
     pub star_mass: f64,
     pub disk_mass: f64,
     pub r_in: f64,
@@ -105,9 +101,6 @@ impl Settings {
         let star = number("starMass");
         let (inflation, slower) = (number("radiusInflation"), slowdown(number("radiusInflation")));
         let follow = [
-            // Light particles start where the bodies do.
-            ("particleIn", number("rIn")),
-            ("particleOut", number("rOut")),
             ("gasDiskMass", within_limits("gasDiskMass", GAS_TO_SOLIDS * number("diskMass"))),
             // ASSUMPTION: a star shines as mass^4, which moves the snow line as mass^2 in a thin disk.
             ("iceLine", within_limits("iceLine", number("iceLine") * star * star)),
@@ -125,9 +118,7 @@ impl Settings {
                 all.insert(name.to_string(), Value::from(value));
             }
         }
-        for name in ["n", "particles"] {
-            all[name] = Value::from(all[name].as_f64().unwrap() as u64);
-        }
+        all["n"] = Value::from(all["n"].as_f64().unwrap() as u64);
         serde_json::from_value(Value::Object(all)).map_err(|e| e.to_string())
     }
 
@@ -136,14 +127,9 @@ impl Settings {
         slowdown(self.radius_inflation)
     }
 
-    /// Average mass of a starting body: the solids that are not in light particles, over the number of bodies.
+    /// Average mass of a starting body.
     pub fn average_mass(&self) -> f64 {
-        let share = if self.particles > 0 { 1.0 - self.particle_share } else { 1.0 };
-        self.disk_mass * share / self.n as f64
-    }
-
-    pub fn particle_mass(&self) -> f64 {
-        if self.particles > 0 { self.disk_mass * self.particle_share / self.particles as f64 } else { 0.0 }
+        self.disk_mass / self.n as f64
     }
 
     /// Masses of the starting bodies, heaviest first. There are many more light ones than heavy ones: how many falls as

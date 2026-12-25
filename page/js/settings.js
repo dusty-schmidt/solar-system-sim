@@ -9,8 +9,7 @@ export const BOXES = {
   starMass: { min: 0.1, max: 3 },
   sizeRange: { max: 10000 },
   radiusInflation: { max: 50 },
-  particles: { max: 20000, whole: true },
-  particleShare: { scale: 0.01 },
+  pullsFrom: { scale: EARTH },
   seed: { whole: true },
 };
 
@@ -24,7 +23,7 @@ export const PRESETS = {
   'heavy-disk': { label: 'Heavy disk', config: { diskMass: 240 * EARTH } },
   crowd: { label: 'Crowd (10,000 bodies)', config: { n: 10000 } },
   equal: { label: 'Equal bodies', config: { sizeRange: 1 } },
-  rubble: { label: 'Light particles', config: { n: 500, particles: 2000 } },
+  rubble: { label: 'Planets among rubble (5,000 bodies)', config: { n: 5000, sizeRange: 10000 } },
   'small-star': { label: 'Small star', config: { starMass: 0.5 } },
   'big-star': { label: 'Big star', config: { starMass: 2 } },
 };

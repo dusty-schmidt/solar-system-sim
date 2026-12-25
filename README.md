@@ -79,11 +79,9 @@ type a name and press **Save preset**. Your presets are listed first. Saving und
   goes even slower: 6 hours per second.
 - **Change the mix of sizes.** The heaviest starting body has 100 times the mass of the lightest. The Equal bodies preset makes them all the same; set it
   higher for a few big ones among rubble. Small bodies pull too, only more weakly.
-- **Add even smaller stuff.** Pick the Light particles preset. They are rubble that pulls on nothing, drawn as grey dots, and hold
-  half of the solids unless you change the percentage. Planets grow by sweeping them up; click one to see how much it has taken.
-  They feel the planets but not each other, so thousands are cheap. Those that touch clump together, and
-  clumps become bodies of their own, with their own gravity, as mergers make room for them. At 0% they weigh nothing
-  and only show where gravity pushes things.
+- **Grow planets among rubble.** That preset starts with 5,000 bodies, and the heaviest has 10,000 times the mass of the lightest. All follow the same
+  rules: they pull on each other, collide and grow, and the heavier ones pull harder. With tens of thousands of bodies you can save work by
+  letting the small ones ignore each other: under Change settings, fill in below which mass.
 - **Change the seed** for a different starting disk. The same settings and seed start the same system.
 - **Scroll to zoom out** (pinch on a phone) to find planets that were thrown far out.
 

@@ -74,19 +74,11 @@ impl Sim {
         let width = (outer_end(s, s.r_in, s.r_out) - s.r_in) / ZONES as f64;
         let zone = |distance: f64| (((distance - s.r_in) / width).max(0.0) as usize).min(ZONES - 1);
         let mut zones = [0.0; ZONES];
-        let (mut known, mut swept, mut swept_mass) = (false, 0.0, 0.0);
+        let mut known = false;
         for one in &family {
-            if let Some(birth) = h.born.get(one) {
-                let (Birth::Body(from, mass) | Birth::Clump(_, mass, _, from)) = *birth;
+            if let Some(&Birth(from, mass)) = h.born.get(one) {
                 zones[zone(from)] += mass / EARTH;
                 known = true;
-            }
-            if let Some(particles) = h.swept.get(one) {
-                swept += particles.count;
-                swept_mass += particles.mass / EARTH;
-                for (quarter, mass) in &particles.from {
-                    zones[zone((*quarter as f64 + 0.5) / 4.0)] += mass / EARTH;
-                }
             }
         }
         let zone_list = |k: usize| json!({ "from": s.r_in + k as f64 * width, "to": s.r_in + (k + 1) as f64 * width, "mass": zones[k] });
@@ -94,11 +86,7 @@ impl Sim {
         // Its mass over time, from the first year on record to now.
         let mut own: Vec<_> = h.merges.iter().filter(|m| m.kept() == id).collect();
         let samples = h.growth.get(&id).cloned().unwrap_or_default();
-        let (born, first_mass, clump) = match h.born.get(&id) {
-            Some(Birth::Body(from, mass)) => (Some(*from), Some(*mass), 0.0),
-            Some(Birth::Clump(from, mass, pieces, _)) => (Some(*from), Some(*mass), *pieces),
-            None => (None, None, 0.0),
-        };
+        let (born, first_mass) = h.born.get(&id).map(|birth| (birth.0, birth.1)).unzip();
         let first_mass = first_mass.or(own.first().map(|m| m.mass_kept())).or(samples.first().map(|p| p.1)).unwrap_or(mass);
         let mut growth = vec![(h.since, first_mass)];
         growth.extend(own.iter().map(|m| (m.year(), m.mass_kept() + m.mass_lost())));
@@ -123,8 +111,8 @@ impl Sim {
                 "temperature": bound.then(|| disk_temperature(orbit.size, s.ice_line)),
             },
             "materials": materials, "elements": elements,
-            "born": born, "clump": clump, "zones": known.then(|| (0..ZONES).map(zone_list).collect::<Vec<_>>()),
-            "bodies": family.len(), "swept": swept, "sweptMass": swept_mass, "bounces": h.bounces.get(&id).unwrap_or(&0),
+            "born": born, "zones": known.then(|| (0..ZONES).map(zone_list).collect::<Vec<_>>()),
+            "bodies": family.len(), "bounces": h.bounces.get(&id).unwrap_or(&0),
             "growth": growth, "impacts": impacts, "mergers": mergers,
         })
     }

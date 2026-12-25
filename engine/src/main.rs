@@ -121,13 +121,13 @@ fn measure(mut options: Options, card: Option<Card>) {
     let per_step = |seconds: f64| 1000.0 * seconds / steps as f64;
     let total = per_step(clock.elapsed().as_secs_f64());
     let (energy, spin) = sim.unexplained();
-    let (s, p) = (&sim.seconds, &sim.particles);
+    let s = &sim.seconds;
     println!("{start} bodies, {} threads, gravity on {gravity_on}", rayon::current_num_threads());
     println!("  {total:.3} ms per step, {:.2} simulated years per second", sim.settings.dt * 1000.0 / total);
     print!("  gravity {:.3}, close passes {:.3}, ", per_step(s.gravity), per_step(s.close_passes));
     print!("collisions {:.3}, orbits {:.3}, ", per_step(s.collisions), per_step(s.orbits));
-    println!("gas {:.3}, light particles {:.3}", per_step(s.gas), per_step(s.particles));
-    println!("  year {:.2}: {} bodies and {} light particles left", sim.time, sim.count(), p.count());
+    println!("gas {:.3}", per_step(s.gas));
+    println!("  year {:.2}: {} bodies left", sim.time, sim.count());
     println!("  {} mergers, {} bounces, {} fell into the star", sim.mergers, sim.bounces, sim.fallen);
     println!("  lost energy {energy:.2e} and spin {spin:.2e}");
 }
