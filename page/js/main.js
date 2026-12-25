@@ -141,7 +141,7 @@ function showPreset(cfg, id = [...Object.keys(frame?.presets ?? {}).map(name => 
   $('preset').value = id; $('deletePreset').hidden = !id.startsWith('my:');
   $('summary').textContent = [`${c.n.toLocaleString('en')} bodies`, c.sizeRange === 1 ? 'all equal' : '', c.giantWidth !== SETTINGS.giantWidth.default && `giants ${tidy(c.giantWidth)}x too wide`, c.dragStrength !== 1 && `gas drag x ${tidy(c.dragStrength)}`, c.pieces !== SETTINGS.pieces.default && (c.pieces ? `up to ${c.pieces} pieces per hit` : 'bodies never break'), c.moonGas !== SETTINGS.moonGas.default && `gas around giants ${tidy(c.moonGas)}`, c.gasPull !== SETTINGS.gasPull.default && (c.gasPull ? `pull of the gas x ${tidy(c.gasPull)}` : 'gas without gravity'),
     c.pullsFrom && `below ${earths(c.pullsFrom)} Earth masses they ignore each other`,
-    `${earths(c.diskMass)} Earth masses of solids`, `${tidy(c.starMass)} x Sun`, c.radiusInflation !== SETTINGS.radiusInflation.default && `slower growth (bodies ${tidy(c.radiusInflation)}x too wide)`, `seed ${c.seed}`].filter(Boolean).join(', ');
+    `${earths(c.diskMass)} Earth masses of solids`, c.diskSlope !== SETTINGS.diskSlope.default && `packed towards the star: ${tidy(c.diskSlope)}`, `${tidy(c.starMass)} x Sun`, c.radiusInflation !== SETTINGS.radiusInflation.default && `slower growth (bodies ${tidy(c.radiusInflation)}x too wide)`, `seed ${c.seed}`].filter(Boolean).join(', ');
 }
 function readBoxes() { // kept within their limits; an empty box means its default
   return Object.fromEntries(Object.entries(BOXES).map(([k, { scale = 1, whole, min, max }]) => {

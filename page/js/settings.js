@@ -7,6 +7,7 @@ export const SETTINGS = Object.fromEntries((await (await fetch('/settings.json')
 export const BOXES = {
   n: { max: 50000, whole: true },
   diskMass: { scale: EARTH },
+  diskSlope: {},
   starMass: { min: 0.1, max: 3 },
   sizeRange: { max: 10000 },
   radiusInflation: { max: 50 },

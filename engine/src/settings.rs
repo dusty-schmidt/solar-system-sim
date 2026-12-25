@@ -37,6 +37,7 @@ pub struct Settings {
     pub pulls_from: f64,
     pub star_mass: f64,
     pub disk_mass: f64,
+    pub disk_slope: f64,
     pub r_in: f64,
     pub r_out: f64,
     pub dt: f64,
