@@ -157,10 +157,19 @@ try {
 
   // The graphics chip can be taken away, also while the run is paused.
   await main.send('Page.bringToFront');
-  await main.js(`{ const gl = document.getElementById('view').getContext('webgl'), chip = gl.getExtension('WEBGL_lose_context'), draw = gl.drawArrays;
-    gl.drawArrays = function (...a) { draw.apply(this, a); window.drewAgain ||= this.getError() === 0 && a[2] > 100; };
+  await main.js(`{ const gl = document.getElementById('view').getContext('webgl'), chip = gl.getExtension('WEBGL_lose_context'), draw = gl.drawElements;
+    gl.drawElements = function (...a) { draw.apply(this, a); window.drewAgain ||= this.getError() === 0 && a[1] > 100; };
     chip.loseContext(); setTimeout(() => chip.restoreContext(), 200); }`);
   check(await main.until('window.drewAgain'), 'after losing the graphics chip the page draws again');
+
+  // Names appear only in the planets view.
+  const named = `(() => { const names = document.getElementById('names'), copy = new OffscreenCanvas(names.width, names.height).getContext('2d');
+    copy.drawImage(names, 0, 0); return copy.getImageData(0, 0, names.width, names.height).data.some(v => v); })()`;
+  check(!(await main.js(named)), 'planets have no names at first');
+  await main.press('planetsView');
+  check(await main.until(named), 'the planets view names them');
+  await main.press('planetsView');
+  check(await main.until(`!${named}`), 'and they go away again');
 
   // The details of a body.
   await main.js("document.getElementById('settings').open = false");

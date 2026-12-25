@@ -59,10 +59,11 @@ body.watching .control,#viewOnlyLabel[hidden]{display:none}body.screen aside{dis
 <h4>View</h4>
 <button id="screen">Full screen</button> <label id="viewOnlyLabel" title="Hides the controls here, against accidental taps. Other devices keep theirs.">
 <input id="viewOnly" type="checkbox">view only on this device</label>
+<div><label title="Puts a name and mass on every planet, and dims everything else. Only on this device."><input id="planetsView" type="checkbox">planets view (names, the rest dimmer)</label></div>
 <div>Colour: where it formed</div>
 <div id="colors" style="height:8px;border-radius:4px;margin:4px 0"></div>
 <div style="display:flex;justify-content:space-between;color:#9aa3bd"><span>near: rock</span><span>far: with ice</span></div>
-<div><span style="color:#c878ff">&#9679; gas</span> (size = mass)</div>
+<div><span style="color:#c878ff">&#9679; gas</span> (size = mass, planets shine)</div>
 <div>Click any body for its details.</div>
 <h4>What happened</h4><pre id="log"></pre>
 <h4>Diagnostics</h4><pre id="diag"></pre>
