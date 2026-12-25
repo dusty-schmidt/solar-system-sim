@@ -3,6 +3,7 @@
 // and ENGINE to try another copy of the engine.
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { connect, createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,10 +15,22 @@ if (!chrome) { console.error('No Chrome or Chromium found. Set CHROME=/path/to/b
 if (!existsSync(engineFile)) { console.error('The engine is not built yet. Run: cd engine && cargo build --release'); process.exit(1); }
 
 const port = 20000 + Math.floor(Math.random() * 20000), folder = mkdtempSync(join(tmpdir(), 'solar-sim-check-'));
-const HERE = `http://127.0.0.1:${port}/`, AWAY = `http://another-device.localhost:${port}/`; // the same engine under another name, as from a phone
+const HERE = `http://127.0.0.1:${port}/`, AWAY = `http://another-device.localhost:${port}/`; // the same engine under another name, as from a stranger's phone
+const TAILSCALE = `http://localhost:${port + 2}/`; // and as from the owner's phone
 const startEngine = () => spawn(engineFile, [`--port=${port}`, `--data=${join(folder, 'data')}`, '--no-open', '--processor', '--threads=2'], { stdio: 'inherit' });
 let engine = startEngine();
 const browser = spawn(chrome, ['--headless=new', '--no-sandbox', '--enable-unsafe-swiftshader', `--remote-debugging-port=${port + 1}`, `--user-data-dir=${join(folder, 'browser')}`, '--window-size=1300,900', 'about:blank'], { stdio: 'ignore' });
+
+// Stands in for `tailscale serve`: passes everything on, and adds who is asking to the start of each connection.
+const tailscale = createServer(visitor => {
+  const inside = connect(port, '127.0.0.1');
+  visitor.once('data', first => {
+    inside.write(first.toString('latin1').replace('\r\n', '\r\nX-Forwarded-For: 100.1.2.3\r\nTailscale-User-Login: someone@example.com\r\n'), 'latin1');
+    visitor.pipe(inside);
+  });
+  inside.pipe(visitor);
+  for (const [one, other] of [[visitor, inside], [inside, visitor]]) one.on('error', () => other.destroy()).on('close', () => other.destroy());
+}).listen(port + 2, '127.0.0.1');
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const failures = [], errors = [];
@@ -103,10 +116,10 @@ try {
   await main.js("document.getElementById('speed').blur()");
   check(await main.until("document.getElementById('speedv').innerText.endsWith('(full speed)') && F.actual < 100 && Math.abs(F.actual / F.fastest - 1) < 0.5"), 'the page shows the speed that is really reached');
 
-  // Another device sees the same run, but cannot change it.
+  // A device from outside the owner's network sees the same run, but cannot change it.
   const phone = await openTab(AWAY, true);
   check(await phone.until("document.body.classList.contains('watching') && F.cfg.n === 300 && F.t > 20"), 'another device shows the same run');
-  check(await phone.js("[...document.querySelectorAll('.control button, .control input')].every(e => e.offsetParent === null)"), 'it has no controls');
+  check(await phone.js("[...document.querySelectorAll('.control button, .control input, #viewOnly')].every(e => e.offsetParent === null)"), 'it has no controls, nor a switch for them');
   await phone.js('window.pictures = 0'); await wait(2000);
   const few = (await phone.js('window.pictures')) / 2;
   check(few >= 2 && few <= 6, `it gets about 5 pictures per second, to spare mobile internet (${few})`);
@@ -114,6 +127,33 @@ try {
   check(await phone.js('F.playing'), 'the engine refuses its requests');
   await main.press('play');
   check(await phone.until('!F.playing'), 'pausing on the computer pauses it everywhere');
+
+  // The owner's phone controls the run too, unless it is set to view only.
+  const own = await openTab(TAILSCALE, true), hidden = "document.getElementById('play').offsetParent === null";
+  check(await own.until("document.getElementById('play').offsetParent && document.getElementById('play').innerText === 'Play'"), "the owner's phone has the controls");
+  check(await own.js("document.documentElement.scrollWidth <= innerWidth && document.querySelector('aside').scrollWidth <= innerWidth"), 'and they fit on its screen');
+  await main.type('n', '77');
+  await own.press('play');
+  check(await main.until('F.playing') && await own.until("document.getElementById('play').innerText === 'Pause'"), 'its Play button starts the run for everyone');
+  await own.type('speed', '3');
+  await main.send('Page.bringToFront'); // a tab in the background does not draw
+  check(await main.until("document.getElementById('speedv').innerText === '7 days'"), 'its speed slider works, and the computer shows the new speed');
+  await own.send('Page.bringToFront');
+  await own.press('viewOnly');
+  check(await own.js(hidden) && !(await main.js(hidden)), 'view only hides the controls there and nowhere else');
+  await own.send('Page.reload'); await wait(500); await own.until('window.F');
+  check(await own.js(hidden), 'it is remembered');
+  await own.press('viewOnly');
+  check(!(await own.js(hidden)), 'and can be switched off');
+  const seed = await main.js('F.cfg.seed');
+  await own.choose('quick-giants'); await own.type('particles', '300'); await own.type('seed', String(seed + 1)); await own.press('restart');
+  await main.send('Page.bringToFront');
+  check(await main.until(`F.cfg.seed === ${seed + 1}`) && await main.js("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))") && (await main.value('n')) === '77', 'a run started there leaves the settings being typed on the computer alone');
+  await main.type('speed', '99');
+  check(await main.until('F.diag.mergers > 20 && F.n < 300 && F.t > 20', 40), 'and that run plays');
+  await main.js("document.getElementById('speed').blur()");
+  await own.press('play');
+  check(await main.until('!F.playing'), 'the phone can pause it as well');
 
   // The graphics chip can be taken away, also while the run is paused.
   await main.send('Page.bringToFront');
@@ -131,7 +171,7 @@ try {
   const peek = `new Promise(done => { import('/js/engine.js').then(({ Engine }) => { const none = () => {};
     const link = new Engine({ hello: none, lost: none, detail: none, error: none, frame: f => { window.E = { bodies: f, pos: f.pos }; link.on.frame = none; link.socket.onclose = none; link.socket.close(); done(); } }); }); })`;
   for (const [tab, name] of [[main, 'the computer'], [phone, 'a phone']]) {
-    await tab.send('Page.bringToFront'); // a tab in the background does not draw
+    await tab.send('Page.bringToFront');
     await tab.js(peek);
     const big = JSON.parse(await tab.js(heaviest));
     check(await tab.js('E.bodies.origin.length === E.bodies.m.length && E.bodies.origin.every(d => d >= F.cfg.rIn && d <= F.cfg.rOut * F.cfg.blur)'), 'every body has a place where it formed, for its colour');
@@ -177,7 +217,7 @@ try {
 } catch (e) {
   check(false, e.stack);
 } finally {
-  browser.kill(); engine.kill('SIGTERM');
+  browser.kill(); engine.kill('SIGTERM'); tailscale.close();
   await wait(500);
   rmSync(folder, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }); // Windows lets go of the files a little later
 }

@@ -50,14 +50,17 @@ Then type `solar-system-sim` anywhere: it starts the engine if needed, prints th
 
 To update, run `git pull` and start it again (`solar-system-sim restart`). The run goes on where it was, and open pages reload by themselves.
 
-## Watch from other devices
+## Watch and control from other devices
 
 The engine only answers to the computer it runs on. To let your own devices in, use [Tailscale](https://tailscale.com):
 
     tailscale serve --bg --http=8765 http://127.0.0.1:8765
 
-Then open `http://NAME-OF-THE-COMPUTER:8765/` on a phone or another computer. They all show the same run. They can look around, zoom and click bodies, but
-the run is controlled only on the computer itself.
+Then open `http://NAME-OF-THE-COMPUTER:8765/` on a phone or another computer. They all show the same run, and each of them can control it.
+If two change something, the last one counts, and the others see it right away. Tick **view only on this device** on a screen that should only watch.
+
+This goes for everyone you let into your Tailscale network. Anyone who gets in some other way, for example from the public internet through Tailscale Funnel,
+can only watch.
 
 ## Things to try
 

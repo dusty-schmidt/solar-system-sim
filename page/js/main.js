@@ -1,5 +1,6 @@
 // The controls, and the wiring between the engine, the camera, the renderer and the detail window.
-// A page on another device only watches: it hides everything with the class "control", and the engine would refuse it anyway.
+// A page that only watches hides everything with the class "control". Either the engine does not let this device control the run
+// (engine/src/server.rs), or someone chose "view only" on it.
 import { APP_VERSION } from '../version.js';
 import { Camera } from './camera.js';
 import { legendColors } from './colors.js';
@@ -14,6 +15,7 @@ const canvas = $('view'), camera = new Camera(canvas);
 const view = { camera, selected: null };
 let frame = null, arrived = null; // the picture on screen, and the newest one
 let motion = null; // only on other devices, which get fewer pictures
+let edited = false; // whether someone here is preparing a new run
 const status = text => { $('status').textContent = text; };
 let renderer;
 try { renderer = new Renderer(canvas, $('names'), () => render()); } catch (e) { status(e.message); throw e; }
@@ -25,13 +27,13 @@ $('colors').style.background = legendColors();
 // ---- what comes from the engine ----
 let disconnected = false;
 const engine = new Engine({
-  async hello({ control }) {
-    document.body.classList.toggle('watching', !control);
-    motion = control ? null : new Motion();
+  async hello({ here, control }) {
+    allowed = control; showControls();
+    motion = here ? null : new Motion();
     if (disconnected && !(await (await fetch('version.js')).text()).includes(`'${APP_VERSION}'`)) location.reload(); // it was updated
     disconnected = false;
-    status(control ? '' : 'Watching. This run is controlled on the computer it runs on.');
-    if (control) bringOldPresets();
+    status(control ? '' : 'Watching. The run is controlled on the computer it runs on, and on devices in its Tailscale network.');
+    if (here) bringOldPresets();
     if (view.selected !== null) select(view.selected);
   },
   lost() { disconnected = true; status('No connection to the engine. Trying again...'); },
@@ -44,6 +46,14 @@ const engine = new Engine({
   },
   error({ message }) { status(message); },
 });
+// "View only" is remembered in this browser, and changes nothing for other devices.
+let allowed = false; // whether the engine lets this device control the run
+function showControls() {
+  $('viewOnly').checked = localStorage.getItem('solar-sim-view-only') === 'yes';
+  $('viewOnlyLabel').hidden = !allowed;
+  document.body.classList.toggle('watching', !allowed || $('viewOnly').checked);
+}
+$('viewOnly').onchange = e => { localStorage.setItem('solar-sim-view-only', e.target.checked ? 'yes' : 'no'); showControls(); };
 // Earlier versions kept presets in the browser. Hand them to the engine, once.
 function bringOldPresets() {
   const old = JSON.parse(localStorage.getItem('solar-sim-presets') ?? '{}');
@@ -144,7 +154,7 @@ function showPicture(next) {
   const before = frame, first = !before, other = first || next.cfg.seed !== before.cfg.seed || next.cfg.rOut !== before.cfg.rOut || next.t < before.t;
   frame = next;
   if (first || JSON.stringify(next.presets) !== JSON.stringify(before.presets)) listPresets();
-  if (other) { camera.fit(frame.cfg); showConfig(frame.cfg); if (!first) select(null); }
+  if (other) { camera.fit(frame.cfg); if (!edited) showConfig(frame.cfg); if (!first) select(null); } // another device may have started it: keep what is being filled in here
   showRun();
 }
 
@@ -177,9 +187,10 @@ function readBoxes() { // kept within their limits; an empty box means its defau
 }
 $('preset').onchange = () => {
   const cfg = presetConfig($('preset').value);
+  edited = true;
   if (cfg) showConfig(cfg); else { $('settings').open = true; showPreset(readBoxes(), 'custom'); }
 };
-$('settings').oninput = e => { if (e.target !== $('presetName')) showPreset(readBoxes()); };
+$('settings').oninput = e => { if (e.target !== $('presetName')) { edited = true; showPreset(readBoxes()); } };
 $('saveForm').onsubmit = e => {
   e.preventDefault();
   const name = $('presetName').value.trim();
@@ -191,18 +202,18 @@ $('deletePreset').onclick = () => {
   if (confirm(`Delete your preset "${name}"?`)) { engine.send({ type: 'deletePreset', name }); status(`Preset "${name}" deleted`); }
 };
 $('restart').onclick = () => {
-  if (confirm('Start a new run? It replaces the one that is running now.')) { status(''); engine.send({ type: 'new', cfg: readBoxes() }); }
+  if (confirm('Start a new run? It replaces the one that is running now.')) { status(''); edited = false; engine.send({ type: 'new', cfg: readBoxes() }); }
 };
 
 // ---- controls of the run ----
 $('play').onclick = () => { if (arrived) engine.send({ type: 'play', value: !arrived.playing }); };
 $('speed').oninput = e => engine.send({ type: 'speed', value: +e.target.value === steps ? FULL_SPEED : STEPS[e.target.value] });
-$('speed').onchange = e => e.target.blur(); // so that it shows changes made elsewhere again
+$('speed').onchange = e => setTimeout(() => e.target.blur(), 1000); // so that it shows changes made elsewhere again, once the engine has answered
 $('auto').onchange = e => engine.send({ type: 'auto', value: e.target.checked });
 $('export').onclick = () => engine.send({ type: 'export' });
 $('import').onchange = async e => {
   const file = e.target.files[0];
-  if (file) { status('Loading...'); engine.send({ type: 'load', run: await file.text() }); }
+  if (file) { status('Loading...'); edited = false; engine.send({ type: 'load', run: await file.text() }); }
   e.target.value = '';
 };
 

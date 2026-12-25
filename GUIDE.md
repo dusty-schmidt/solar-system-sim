@@ -76,7 +76,7 @@ The engine sends a picture 20 times a second to a browser on the same computer, 
 For a 3D view, replace `camera.js` and `renderer.js`; nothing else knows how a body gets drawn, apart from its colour.
 The engine leaves out the height of the bodies above the disk, because the page does not show it; put it back in `make_picture` (`show.rs`).
 
-Everyone can watch, but only a browser on the computer itself can change anything. The engine checks this (`server.rs`); hiding the buttons is only for show.
+Everyone can watch. Changing something takes a browser on the computer itself, or a device that comes in through Tailscale. The engine checks this (`server.rs`). "View only" just hides the buttons on one device.
 
 ## Changing things
 - **A new file for the page:** add it to the list in `page.rs`.
