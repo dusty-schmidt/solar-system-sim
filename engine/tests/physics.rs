@@ -138,7 +138,7 @@ fn the_search_for_pairs_misses_none() {
         let overlap = |a: &Box2, b: &Box2| a.left <= b.right && b.left <= a.right && a.bottom <= b.top && b.bottom <= a.top;
         let all = (0..150).flat_map(|i| (i + 1..150).map(move |j| (i, j)));
         let wanted: Vec<_> = all.filter(|&(i, j)| overlap(&boxes[i], &boxes[j])).collect();
-        let found: Vec<_> = find_pairs(&boxes, |_, _| Some(())).into_iter().map(|(i, j, _)| (i, j)).collect();
+        let found = find_pairs(&boxes, |_, _| true);
         assert_eq!(found, wanted);
     }
 }

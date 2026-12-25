@@ -37,7 +37,7 @@ impl Sim {
         let close_pull = |&(i, j): &(usize, usize)| {
             let apart = subtract(self.position[j], self.position[i]);
             let (distance, near) = (length(apart), self.close_distance(i, j));
-            if distance >= near {
+            if distance >= near || !self.pull_on_each_other(i, j) {
                 return None;
             }
             let strength = close_share(distance, near) * G / (distance * distance + softening * softening).powf(1.5);

@@ -43,9 +43,9 @@ impl Cells {
     }
 }
 
-/// Calls `check(i, j)` for all bodies i < j with overlapping boxes. If it answers `Some(x)`, then (i, j, x) goes on the list
-/// that is returned. That list is sorted, so the result does not depend on which thread was first.
-pub fn find_pairs<T: Send>(boxes: &[Box2], check: impl Fn(usize, usize) -> Option<T> + Sync) -> Vec<(usize, usize, T)> {
+/// Calls `check(i, j)` for all bodies i < j with overlapping boxes, and lists those for which it says yes.
+/// The list is sorted, so the result does not depend on which thread was first.
+pub fn find_pairs(boxes: &[Box2], check: impl Fn(usize, usize) -> bool + Sync) -> Vec<(usize, usize)> {
     let (side, touched) = lay_grid(boxes);
     let numbers = |cells: &Cells| {
         let columns = cells.columns[0]..=cells.columns[1];
@@ -76,16 +76,17 @@ pub fn find_pairs<T: Send>(boxes: &[Box2], check: impl Fn(usize, usize) -> Optio
                 for &j in &list[k + 1..] {
                     // Two bodies can share several cells. They count only in the first of those.
                     let first = |cells: fn(&Cells) -> u32| cells(&touched[i]).max(cells(&touched[j])) as usize;
-                    if boxes[i].overlaps(&boxes[j]) && first(|c| c.columns[0]) == column && first(|c| c.rows[0]) == row {
-                        found.extend(check(i, j).map(|answer| (i, j, answer)));
+                    let here = first(|c| c.columns[0]) == column && first(|c| c.rows[0]) == row;
+                    if boxes[i].overlaps(&boxes[j]) && here && check(i, j) {
+                        found.push((i, j));
                     }
                 }
             }
         }
         found
     };
-    let mut found: Vec<(usize, usize, T)> = (0..side).into_par_iter().flat_map_iter(search_row).collect();
-    found.sort_unstable_by_key(|&(i, j, _)| (i, j));
+    let mut found: Vec<(usize, usize)> = (0..side).into_par_iter().flat_map_iter(search_row).collect();
+    found.sort_unstable();
     found
 }
 

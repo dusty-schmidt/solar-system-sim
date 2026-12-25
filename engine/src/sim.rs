@@ -51,7 +51,7 @@ pub struct Sim {
     pub grown_mass: f64,   // bodies heavier than this have clearly grown
     pub books: Books,
     pub card: Option<Card>,                         // the graphics card, if it does the gravity
-    pub nearby: Vec<(usize, usize)>,                // pairs that may pass close to each other in the next step, sorted
+    pub nearby: Vec<(usize, usize)>,                // pairs that may pass close or touch in the next step, sorted
     pub passes: Vec<(usize, usize, Option<Touch>)>, // close passes in this step, sorted, and whether the two touched
     pub seconds: Seconds,
 }

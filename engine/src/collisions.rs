@@ -2,9 +2,9 @@
 use crate::breaking::Hit;
 use crate::close_passes::Touch;
 use crate::history::Merger;
-use crate::pairs::{Box2, find_pairs, touched};
+use crate::pairs::touched;
 use crate::settings::*;
-use crate::sim::Sim;
+use crate::sim::{BATCH, Sim};
 use crate::vectors::*;
 use rayon::prelude::*;
 use std::f64::consts::PI;
@@ -86,17 +86,16 @@ impl Sim {
 
     /// Pairs that touched during this step. For close passes, close_passes.rs has seen it. The rest hardly bend each other's path, so
     /// a straight line from where each body was to where it is will do. Looking at the whole line keeps fast bodies from jumping
-    /// over each other.
-    fn find_hits(&mut self) -> Vec<(usize, usize, Touch)> {
+    /// over each other. All that can touch are on the list `nearby`.
+    fn find_hits(&self) -> Vec<(usize, usize, Touch)> {
         let (now, previous) = (&self.position, &self.previous);
-        let radius: Vec<f64> = self.mass.par_iter().with_min_len(1024).map(|&m| self.radius(m)).collect();
-        let path = |i: usize| Box2::around([previous[i][0], previous[i][1]], [now[i][0], now[i][1]], radius[i]);
-        let boxes: Vec<Box2> = (0..self.count()).map(path).collect();
-        let mut hits = find_pairs(&boxes, |i, j| {
+        let passed_close = |pair| self.passes.binary_search_by_key(&pair, |pass| (pass.0, pass.1)).is_ok();
+        let hit = |&(i, j): &(usize, usize)| {
             let (start, end) = (subtract(previous[j], previous[i]), subtract(now[j], now[i]));
-            let passed_close = || self.passes.binary_search_by_key(&(i, j), |pass| (pass.0, pass.1)).is_ok();
-            (touched(start, end, radius[i] + radius[j]) && !passed_close()).then_some((start, end))
-        });
+            let touching = self.radius(self.mass[i]) + self.radius(self.mass[j]);
+            (touched(start, end, touching) && !passed_close((i, j))).then_some((i, j, (start, end)))
+        };
+        let mut hits: Vec<(usize, usize, Touch)> = self.nearby.par_iter().with_min_len(BATCH).filter_map(hit).collect();
         hits.extend(self.passes.iter().filter_map(|&(i, j, touch)| Some((i, j, touch?))));
         hits.sort_unstable_by_key(|&(i, j, _)| (i, j));
         hits
