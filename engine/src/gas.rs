@@ -76,11 +76,17 @@ impl Sim {
         self.find_pulls();
     }
 
-    /// The gas goes round slightly slower than a body would, because its own pressure carries part of its weight.
+    /// Of the gas that goes round the star.
     pub fn gas_velocity(&self, position: Vector, star_velocity: Vector) -> Vector {
+        along(star_velocity, 1.0, self.gas_around(position, self.star_mass))
+    }
+
+    /// The gas goes round slightly slower than a body would, because its own pressure carries part of its weight.
+    /// `position` and the result are as seen from the middle, where the star or the planet is that holds the gas.
+    pub fn gas_around(&self, position: Vector, mass: f64) -> Vector {
         let [x, y, _] = position;
         let from_axis = (x * x + y * y).sqrt().max(1e-9);
-        let speed = (1.0 - self.settings.eta) * (G * self.star_mass / from_axis).sqrt();
-        along(star_velocity, speed / from_axis, [-y, x, 0.0])
+        let speed = (1.0 - self.settings.eta) * (G * mass / from_axis).sqrt();
+        [-y, x, 0.0].map(|way| speed / from_axis * way)
     }
 }

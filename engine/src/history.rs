@@ -1,4 +1,5 @@
 //! Where each body came from and how it grew. A record only: it never changes the motion.
+use crate::moons::Moon;
 use crate::sim::Sim;
 use crate::vectors::length;
 use serde::{Deserialize, Serialize};
@@ -15,6 +16,7 @@ pub struct History {
     pub star: Vec<(f64, u32)>,                  // year and body, for those that fell into the star
     pub flung: Vec<(f64, u32)>,                 // the same for those that left for good
     pub bounces: BTreeMap<u32, u32>,
+    pub moons: BTreeMap<u32, Moon>, // only those of now
 }
 
 /// Year, the body that stayed, the one that merged into it, and the mass of each. Without names, a save holds a short list per merger.

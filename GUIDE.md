@@ -18,7 +18,8 @@ Things to change first, and what to look for:
 1. Run `measure --n=300 --steps=20000` with `--radiusInflation=50`, `10` and `1`. At 1, bodies have their real size. How many mergers are left?
 2. Run `measure --n=300 --diskMass=0.0012 --steps=100000` with `--giantWidth=50` and `1.3`. Do narrow giants swallow less, and fling more out?
 3. In `gravity.rs`, make the pull fall with the distance instead of its square. Do orbits survive? What does `cargo test` say?
-4. In `collisions.rs`, let every hit bounce. Do planets still form?
+4. In `moons.rs`, let the gas around a giant turn the other way (`gas_velocity`). Which moons are left, and where?
+5. In `collisions.rs`, let every hit bounce. Do planets still form?
 
 ## Reading the engine
 Everything is in `engine/src/`. Start with `settings.rs` and `sim.rs`; the other files are what one step in `sim.rs` calls. In this order:
@@ -35,6 +36,7 @@ Everything is in `engine/src/`. Start with `settings.rs` and `sim.rs`; the other
 | `disk.rs` | the bodies at the start |
 | `escapes.rs` | bodies flung out of the system |
 | `drag.rs`, `gas.rs` | the headwind from the gas; heavy bodies pulling gas in |
+| `moons.rs` | the gas around giants, with which they catch moons; who is a moon of whom |
 | `pairs.rs` | finding bodies near each other without looking at every pair |
 | `close_passes.rs` | bodies that pass so close that one step is too long |
 | `energy.rs` | the books: is anything lost? |
@@ -82,7 +84,7 @@ Everyone can watch. Changing something takes a browser on the computer itself, o
 
 ## Changing things
 - **A new file for the page:** add it to the list in `page.rs`.
-- **A setting:** add it to `settings.json` and to `Settings` in `settings.rs`. If old saves lack it they get the default. If it should follow another setting, add it to `follow` in `settings.rs`.
+- **A setting:** add it to `settings.json` and to `Settings` in `settings.rs`. If old saves lack it they get the default, or what `Sim::load` in `save.rs` fills in. If it should follow another setting, add it to `follow` in `settings.rs`.
   A box on the page is added in `page/index.html` and `page/js/settings.js`.
 - **Something that happens in every step:** write it in a file of its own, and call it from `step` in `sim.rs`. If it changes energy or spin, tell the books (`energy.rs`), or it looks like an error.
   If it changes masses or removes bodies, raise `changes`, or the page keeps showing the old ones.

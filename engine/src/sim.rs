@@ -167,6 +167,7 @@ impl Sim {
         self.gas(step);
         self.seconds.gas += clock.elapsed().as_secs_f64();
         self.record_growth();
+        self.record_moons();
     }
 
     /// Changes the velocities by what the pulls do in `years`.

@@ -55,6 +55,21 @@ Early growth slows down a little less than the gas does, so with narrow bodies t
 Narrow giants swallow less than half as much, so more of them and of the small bodies stay. Many small bodies end up on long orbits, and more fall into the star. Not
 more are flung out for good within this time. The largest energy errors come from planets that pass the star at about 0.15 AU or less, as under Step size.
 
+## Moons
+300 bodies, 400 Earth masses. Counted: how often a body stayed bound to a planet for more than 100 years. This is the experiment behind the default of `moonGas`:
+
+| gas around giants (`moonGas`) | runs | years | held for over 100 years, in all runs together | the longest | moons at the end | mergers per run |
+|---|---|---|---|---|---|---|
+| none (version 1.6) | 3 | 1,100 | 4 | over 1,000 | 1 | 65 to 77 |
+| 30 | 4 | 6,000 | 5 | 5,166 | 1 | 93 to 100 |
+| 100 | 4 | 6,000 | 15 | 3,909 | 1 | 91 to 117 |
+| 1,000 | 1 | 2,500 | at least 8 | 668 | 0 | 172 |
+
+- Giants catch a body every few years even without that gas, but nearly all are off again within a few loops.
+- Denser gas holds more, but also makes moons sink faster into their planet. In thin gas the few that are caught last longest.
+- After about 2,000 years hardly anything new is caught, so most giants end without a moon. Not yet tested: many thousands of bodies until the gas is gone.
+- The energy error reached 5e-3 in one of these runs, where 16 bodies fell into the star: the weakness under Step size.
+
 ## Step size
 Steps of 0.01 years. Twice as long is fine for disks up to 60 Earth masses, but in two of six heavy runs of 30,000 years the energy error reached 0.2% and 0.7%.
 Short runs did not show this. The cause: a giant had thrown a planet onto a long orbit that passes the star at 0.14 AU, where it moves three times that distance in one step.

@@ -11,6 +11,7 @@ export const BOXES = {
   radiusInflation: { max: 50 },
   giantWidth: { max: 50 },
   dragStrength: { max: 100 },
+  moonGas: { max: 1000 },
   pullsFrom: { scale: EARTH },
   seed: { whole: true },
 };
