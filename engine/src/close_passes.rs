@@ -12,10 +12,16 @@ const TOLERANCE: f64 = 1e-10;
 /// Numbers per body in the lists of `Group`: position and velocity.
 const NUMBERS: usize = 6;
 
-/// Bodies that must be moved together, because each passes close to at least one other.
+/// A planet heavier than this many star masses (one Earth) and within this many AU of the star is moved in small steps too, together
+/// with the star's own motion. PHYSICS.md explains why ("Close to the star").
+const HEAVY: f64 = 3e-6;
+const NEAR_STAR: f64 = 0.6;
+
+/// Bodies that must be moved together, because each passes close to at least one other, or because they are heavy and near the star.
 #[derive(Default)]
-struct Group {
-    bodies: Vec<usize>,
+pub struct Group {
+    pub bodies: Vec<usize>,
+    pub near_star: bool,
     pairs: Vec<Pair>,
 }
 struct Pair {
@@ -51,10 +57,9 @@ impl Sim {
         (0..self.count()).into_par_iter().with_min_len(BATCH).map(one).collect()
     }
 
-    /// Moves all bodies that are about to pass close to another one. Returns a mark for each body: true if it was moved here.
-    /// Also notes in `passes` which of them touched. Bodies pull each other into a curve, so in one step they can swing round each
-    /// other and apart again. A straight line from start to end would miss such a hit, or show one where there was none.
-    pub fn move_close_passes(&mut self, years: f64) -> Vec<bool> {
+    /// Finds all bodies that a step along an orbit is not good enough for. At most one group is near the star: all heavy planets
+    /// there are in it, because each of them moves the star, and so the others.
+    pub fn find_groups(&mut self, years: f64) -> Vec<Group> {
         let mut order = std::mem::take(&mut self.orders.close);
         let boxes = self.reach_boxes(1.2, years);
         let passes = find_pairs(&boxes, &mut order, |i, j| {
@@ -68,17 +73,18 @@ impl Sim {
         });
         self.orders.close = order;
 
-        let mut passing = vec![false; self.count()];
-        for &(i, j, _) in &passes {
-            passing[i] = true;
-            passing[j] = true;
-        }
-        let groups = self.make_groups(&passes, &passing);
+        let heavy = HEAVY * self.star_mass;
+        let near_star = (0..self.count()).filter(|&i| self.mass[i] > heavy && length(self.position[i]) < NEAR_STAR).collect();
+        self.make_groups(&passes, near_star)
+    }
 
+    /// Moves the bodies of these groups. Also notes in `passes` which of them touched. Bodies pull each other into a curve, so in
+    /// one step they can swing round each other and apart again. A straight line from start to end would miss such a hit, or show
+    /// one where there was none. `others` is the momentum of the bodies outside the group, where that counts in small steps too.
+    pub fn move_groups(&mut self, groups: &[Group], years: f64, others: Vector) {
         // Each group is independent of the others, so the processor threads can share them out.
         let moved: Vec<(Vec<f64>, Vec<Option<Touch>>)> =
-            groups.par_iter().with_max_len(8).map(|group| self.move_group(group, years)).collect();
-        self.passes.clear();
+            groups.par_iter().with_max_len(8).map(|group| self.move_group(group, years, others)).collect();
         for (group, (numbers, touches)) in groups.iter().zip(moved) {
             let body = |place: usize| group.bodies[place / NUMBERS];
             self.passes.extend(group.pairs.iter().zip(touches).map(|(pair, touch)| (body(pair.first), body(pair.second), touch)));
@@ -87,12 +93,10 @@ impl Sim {
                 self.velocity[i] = [n[3], n[4], n[5]];
             }
         }
-        self.passes.sort_unstable_by_key(|&(i, j, _)| (i, j));
-        passing
     }
 
     /// If A passes B and B passes C, then A, B and C are one group.
-    fn make_groups(&self, passes: &[(usize, usize, f64)], passing: &[bool]) -> Vec<Group> {
+    fn make_groups(&self, passes: &[(usize, usize, f64)], near_star: Vec<usize>) -> Vec<Group> {
         // Every body points at another one of its group, and the last one in the chain, the leader, points at itself.
         fn leader(points_at: &mut [usize], mut i: usize) -> usize {
             while points_at[i] != i {
@@ -102,15 +106,18 @@ impl Sim {
             i
         }
         let mut points_at: Vec<usize> = (0..self.count()).collect();
-        for &(i, j, _) in passes {
+        let mut grouped = vec![false; self.count()];
+        near_star.iter().for_each(|&i| grouped[i] = true);
+        for (i, j) in passes.iter().map(|&(i, j, _)| (i, j)).chain(near_star.windows(2).map(|two| (two[0], two[1]))) {
             let (a, b) = (leader(&mut points_at, i), leader(&mut points_at, j));
             points_at[a] = b;
+            (grouped[i], grouped[j]) = (true, true);
         }
 
         let mut groups: Vec<Group> = Vec::new();
         let mut group_of_leader = vec![None; self.count()];
         let mut place = vec![0; self.count()]; // where the numbers of a body start in the list of its group
-        for i in (0..self.count()).filter(|&i| passing[i]) {
+        for i in (0..self.count()).filter(|&i| grouped[i]) {
             let number = *group_of_leader[leader(&mut points_at, i)].get_or_insert_with(|| {
                 groups.push(Group::default());
                 groups.len() - 1
@@ -124,22 +131,28 @@ impl Sim {
             let pair = Pair { first: place[i], second: place[j], first_mass: self.mass[i], second_mass: self.mass[j], near, touching };
             groups[number].pairs.push(pair);
         }
+        if let Some(&i) = near_star.first() {
+            groups[group_of_leader[leader(&mut points_at, i)].unwrap()].near_star = true;
+        }
         groups.sort_by_key(|group| std::cmp::Reverse(group.pairs.len())); // the longest job first, so no thread is left with it
         groups
     }
 
     /// Returns the new position and velocity of each body, and for each pair whether it touched.
-    fn move_group(&self, group: &Group, years: f64) -> (Vec<f64>, Vec<Option<Touch>>) {
+    fn move_group(&self, group: &Group, years: f64, others: Vector) -> (Vec<f64>, Vec<Option<Touch>>) {
         let start = group.bodies.iter().flat_map(|&i| self.position[i].into_iter().chain(self.velocity[i])).collect();
         let star = G * self.star_mass;
         let softening = self.settings.softening;
+        let masses: Vec<f64> = group.bodies.iter().map(|&i| self.mass[i]).collect();
         // How fast each number is changing: a position by the velocity, and a velocity by the pulls.
         let find_change = |now: &[f64], change: &mut [f64]| {
+            // Positions are measured from the star. When that moves one way, everything seems to move the other way.
+            let momentum = now.chunks_exact(NUMBERS).zip(&masses).fold(others, |sum, (n, &mass)| along(sum, mass, [n[3], n[4], n[5]]));
             for (now, change) in now.chunks_exact(NUMBERS).zip(change.chunks_exact_mut(NUMBERS)) {
                 let squared = now[0] * now[0] + now[1] * now[1] + now[2] * now[2];
                 let strength = -star / (squared * squared.sqrt());
                 for k in 0..3 {
-                    change[k] = now[3 + k];
+                    change[k] = now[3 + k] + momentum[k] / self.star_mass;
                     change[3 + k] = strength * now[k];
                 }
             }

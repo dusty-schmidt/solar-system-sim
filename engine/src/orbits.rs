@@ -8,17 +8,21 @@ use rayon::prelude::*;
 impl Sim {
     /// Moves every body along its orbit, except those in `passing`, which close_passes.rs has already moved.
     pub fn move_along_orbits(&mut self, years: f64, passing: &[bool]) {
-        let star = G * self.star_mass;
-        let bodies = self.position.par_iter_mut().zip(&mut self.velocity).zip(passing);
-        bodies.with_min_len(BATCH).for_each(|((position, velocity), &passing)| {
+        let star_mass = self.star_mass;
+        let bodies = self.position.par_iter_mut().zip(&mut self.velocity).zip(&self.mass).zip(passing);
+        bodies.with_min_len(BATCH).for_each(|(((position, velocity), mass), &passing)| {
             if !passing {
-                move_along_orbit(position, velocity, star, years);
+                // The star moves the other way, so seen from it the body is a little faster. And their masses pull together.
+                let faster = 1.0 + mass / star_mass;
+                let mut seen_from_star = velocity.map(|v| faster * v);
+                move_along_orbit(position, &mut seen_from_star, G * (star_mass + mass), years);
+                *velocity = seen_from_star.map(|v| v / faster);
             }
         });
     }
 }
 
-/// `star` is G times the mass of the star. The method ("universal variables") also works for bodies that fly away for good.
+/// `star` is G times the mass of the two together. The method ("universal variables") also works for bodies that fly away for good.
 pub fn move_along_orbit(position: &mut Vector, velocity: &mut Vector, star: f64, years: f64) {
     let distance = length(*position);
     let root = star.sqrt();

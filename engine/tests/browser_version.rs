@@ -1,6 +1,7 @@
 //! The engine was translated from a version in JavaScript that ran in the browser. These files hold runs of that version:
 //! where each started, and where it was some years later. The engine must get to the same place.
-//! It cannot be identical to the last digit, because the two languages round sines and roots differently.
+//! It cannot be identical to the last digit: the two languages round sines and roots differently, and since v1.10.1 the engine works out
+//! more exactly how a heavy planet moves the star.
 use solar_engine::sim::Sim;
 use solar_engine::vectors::*;
 
@@ -22,7 +23,7 @@ fn compare(name: &str) -> Sim {
     assert_eq!(sim.id, end.id, "{name}: other bodies are left");
     assert_eq!((sim.mergers, sim.bounces, sim.fallen), (end.mergers, end.bounces, end.fallen), "{name}");
     for i in 0..end.count() {
-        close(length(subtract(sim.position[i], end.position[i])), 0.0, 1.0, "position");
+        assert!(length(subtract(sim.position[i], end.position[i])) < 1e-3, "position"); // steps 40 times shorter shift some by 5e-3 AU
         close(sim.mass[i], end.mass[i], end.mass[i], "mass");
         close(sim.matter[i].ice, end.matter[i].ice, end.mass[i], "ice");
         close(sim.matter[i].organics, end.matter[i].organics, end.mass[i], "carbon");

@@ -39,7 +39,7 @@ Everything is in `engine/src/`. Start with `settings.rs` and `sim.rs`; the other
 | `drag.rs`, `gas.rs` | the headwind from the gas; heavy bodies pulling gas in |
 | `moons.rs` | the gas around giants, with which they catch moons; who is a moon of whom |
 | `pairs.rs` | finding bodies near each other without looking at every pair |
-| `close_passes.rs` | bodies that pass so close that one step is too long |
+| `close_passes.rs` | bodies that pass so close to each other or the star that one step is too long |
 | `energy.rs` | the books: is anything lost? |
 | `materials.rs`, `history.rs`, `biography.rs` | what bodies are made of, what happened to them, and both for one body as shown on the page |
 | `save.rs` | saving a run and loading it |
