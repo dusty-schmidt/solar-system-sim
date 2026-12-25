@@ -1,4 +1,5 @@
-//! Sends the page and the pictures to browsers. Everyone sees the same run. Only a browser on this computer can control it.
+//! Sends the page and the pictures to browsers. Everyone sees the same run. A browser on this computer can control it,
+//! and so can the owner's other devices, which come in through Tailscale.
 //!
 //! Every connection has a thread of its own. Most just ask for a file; a page then opens one more connection, a "web socket",
 //! that stays open and carries messages both ways.
@@ -81,11 +82,12 @@ impl Server {
         let limits = WebSocketConfig::default().max_message_size(Some(LARGEST_RUN)).max_frame_size(Some(LARGEST_RUN));
         let mut socket = WebSocket::from_raw_socket(stream, Role::Server, Some(limits));
 
-        let control = ask.from_this_computer();
+        let here = ask.from_this_computer();
+        let control = here || ask.from_tailscale();
         let (answer, answers) = channel::<String>();
         let ended = |e: Error| std::io::Error::other(e);
-        socket.send(json!({ "type": "hello", "control": control }).to_string().into()).map_err(ended)?;
-        let pause = if control { Duration::ZERO } else { PAUSE_FOR_OTHERS };
+        socket.send(json!({ "type": "hello", "here": here, "control": control }).to_string().into()).map_err(ended)?;
+        let pause = if here { Duration::ZERO } else { PAUSE_FOR_OTHERS };
         let (mut seen, mut seen_bodies, mut on_their_way, mut last) = (0, 0, 0, None::<Instant>);
         loop {
             // Wait for a new picture, but not for long: the viewer may have something to say.
@@ -146,6 +148,13 @@ impl Ask {
         let name = self.header("host").rsplit_once(':').map_or(self.header("host"), |(name, _)| name);
         matches!(name, "localhost" | "127.0.0.1") && !self.headers.contains_key("x-forwarded-for")
     }
+
+    /// `tailscale serve` says who is asking, and removes this header if a visitor made it up. It leaves it out for visitors from
+    /// the public internet. Nobody can go around Tailscale, because the engine only listens to this computer (launch.rs).
+    /// See https://tailscale.com/kb/1312/serve#identity-headers
+    fn from_tailscale(&self) -> bool {
+        !self.header("tailscale-user-login").is_empty()
+    }
 }
 
 fn read_request(stream: &TcpStream) -> std::io::Result<Option<Ask>> {
@@ -185,11 +194,19 @@ mod tests {
     }
 
     #[test]
-    fn only_a_browser_on_this_computer_can_control_the_run() {
+    fn a_browser_on_this_computer_is_told_apart_from_other_devices() {
         assert!(ask("127.0.0.1:8765", "http://127.0.0.1:8765", &[]).from_this_computer());
         assert!(ask("localhost:8765", "http://localhost:8765", &[]).from_this_computer());
         assert!(!ask("mothership:8765", "http://mothership:8765", &[]).from_this_computer());
         assert!(!ask("127.0.0.1:8765", "http://127.0.0.1:8765", &[("x-forwarded-for", "100.1.2.3")]).from_this_computer());
+    }
+
+    #[test]
+    fn devices_on_the_owners_tailscale_network_are_recognised() {
+        let away = |more| ask("mothership:8765", "http://mothership:8765", more);
+        assert!(away(&[("x-forwarded-for", "100.1.2.3"), ("tailscale-user-login", "someone@example.com")]).from_tailscale());
+        assert!(!away(&[("x-forwarded-for", "100.1.2.3")]).from_tailscale());
+        assert!(!away(&[("x-forwarded-for", "8.8.8.8"), ("tailscale-funnel-request", "?1")]).from_tailscale(), "the public internet");
     }
 
     #[test]

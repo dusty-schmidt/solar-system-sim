@@ -20,7 +20,7 @@ input[type=number]{width:70px}select,input[type=file]{max-width:100%}pre{margin:
 .tip{position:absolute;z-index:2;background:#2c3450;padding:3px 7px;border-radius:4px;pointer-events:none;white-space:nowrap}
 @media (max-width:700px){#detail{left:0!important;top:auto!important;bottom:0;width:100%;max-height:60dvh;border-radius:12px 12px 0 0}#detail header{cursor:auto}#detail .close{min-width:44px;min-height:44px}}
 #caption{display:none;position:fixed;left:12px;bottom:10px;color:#7d86a3;pointer-events:none;white-space:pre-wrap;max-width:calc(100vw - 24px)}
-body.watching .control{display:none}body.screen aside{display:none}body.screen #sky{width:100%;height:100%}body.screen #caption{display:block}
+body.watching .control,#viewOnlyLabel[hidden]{display:none}body.screen aside{display:none}body.screen #sky{width:100%;height:100%}body.screen #caption{display:block}
 #settings{margin:6px 0}summary{cursor:pointer;padding:4px 0}#settings label{display:flex;justify-content:space-between;align-items:center;margin:3px 0}#saveForm{display:flex;gap:4px;margin-top:8px}#presetName{flex:1;min-width:0}
 @media (max-width:700px){#preset,#presetName{min-height:36px}summary{padding:10px 0}}
 </style>
@@ -55,7 +55,8 @@ body.watching .control{display:none}body.screen aside{display:none}body.screen #
 <div style="margin-top:8px"><button id="export">Export</button> <label>Import <input id="import" type="file" accept=".json"></label></div>
 </div>
 <h4>View</h4>
-<button id="screen">Full screen</button>
+<button id="screen">Full screen</button> <label id="viewOnlyLabel" title="Hides the controls here, against accidental taps. Other devices keep theirs.">
+<input id="viewOnly" type="checkbox">view only on this device</label>
 <div>Colour: where it formed</div>
 <div id="colors" style="height:8px;border-radius:4px;margin:4px 0"></div>
 <div style="display:flex;justify-content:space-between;color:#9aa3bd"><span>near: rock</span><span>far: with ice</span></div>
