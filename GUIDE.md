@@ -46,6 +46,7 @@ Everything is in `engine/src/`. Start with `settings.rs` and `sim.rs`; the other
 | `save.rs` | saving a run and loading it |
 | `show.rs` | keeps the run going at the chosen speed, and makes the pictures for the page |
 | `auto.rs` | auto mode: the pace, and when to start a new system |
+| `picture.rs` | what is sent to the page, and how it is packed |
 | `server.rs` | sends the page and the pictures to browsers |
 | `page.rs` | the files of the page, copied into the program |
 | `launch.rs` | finding a free port and opening the browser |
@@ -67,7 +68,7 @@ If you know some Python, three things will look new:
 On the processor a run is the same to the last digit every time, with any number of threads. On the card it is not.
 
 ## The page
-The engine sends a picture 20 times a second to a browser on the same computer, and 5 times to other devices, which may be on a slow connection. A picture is a short JSON text followed by lists of numbers.
+The engine sends a picture 20 times a second to a browser on the same computer, and at most 5 times to other devices, which may be on a slow connection. With 10,000 bodies those get 2 or 3, and move the bodies in between by themselves. A picture is a short JSON text followed by lists of numbers; `picture.rs` packs it.
 
 | File in `page/js/` | What it does |
 |---|---|
