@@ -30,8 +30,8 @@
   {"name":"critCore","default":0.000030034900554444267,"min":3.003490055444427e-8,"max":0.0030034900554444265,"unit":"Msun","kind":"assumption","about":"core mass that starts gas accretion"},
   {"name":"gasDiskMass","default":0.00901047016633328,"min":0,"max":0.5,"unit":"Msun","kind":"assumption","about":"H/He reservoir; follows diskMass unless given"},
   {"name":"gasKH","default":500,"min":1,"max":1000000000,"unit":"yr","kind":"assumption","about":"time in which a body of critCore mass becomes 2.7 times as heavy; follows radiusInflation unless given"},
-  {"name":"maxPlanet","default":0.0009551098376313276,"min":0.0000030034900554444265,"max":0.1,"unit":"Msun","kind":"assumption","about":"gas growth stops here (crude gap limit)"},
-  {"name":"gasExtent","default":30,"min":0,"max":1000,"unit":"AU","kind":"assumption","about":"outer radius of the gas; sets how much is near a planet. 0 = gas is available everywhere"},
+  {"name":"gasExtent","default":30,"min":1,"max":1000,"unit":"AU","kind":"assumption","about":"outer radius of the gas"},
+  {"name":"gasWind","default":1e-9,"min":0,"max":1e-6,"unit":"star masses/yr","kind":"assumption","about":"gas that the star's light blows away, in a disk that lives 3 million years; scaled up when the gas fades faster. Giants stop growing when it takes all there is"},
   {"name":"hitRunSpeed","default":0,"min":0,"max":10,"unit":"v_esc","kind":"assumption","about":"a grazing hit faster than this bounces; 0 = depends on the angle and the masses (Genda et al. 2012)"},
   {"name":"pieces","default":12,"min":0,"max":100,"kind":"numerical","about":"most pieces that can break off in one hit; 0 = bodies never break"},
   {"name":"restitution","default":0.5,"min":0,"max":1,"kind":"assumption","about":"share of the speed towards each other that is left after a bounce"}

@@ -1,8 +1,15 @@
-//! Heavy planets pull in gas and can become giants. It is a simple rule, not a real model: PHYSICS.md says what is assumed.
+//! Heavy planets pull in gas and can become giants.
+//!
+//! All the time, gas flows through the disk towards the star, and a wind blows some away. A planet lives on what flows past. The heavier it
+//! gets, the more it can catch, until its pull starts to push the gas away from its orbit. In that gap there is less and less to catch. So no
+//! limit has to be set: the planet's own gap slows it down, and it stops when the wind takes all that is left (Tanaka, Murase & Tanigawa,
+//! arXiv:1907.02627).
+use crate::gas_pull::{STIRRING, gap, thickness};
 use crate::settings::*;
 use crate::sim::Sim;
 use crate::vectors::*;
 use serde::{Deserialize, Serialize};
+use std::f64::consts::PI;
 
 /// The gas of the disk.
 #[derive(Clone, Default, Serialize, Deserialize)]
@@ -15,14 +22,8 @@ pub struct Gas {
     pub first_giant: bool,
 }
 
-/// A planet can only empty the ring it can reach, 2 sqrt(3) Hill radii to each side. This is the mass of a planet that has all
-/// the gas in that ring. It grows with distance, so giants need room far from the star.
-pub fn most_gas(distance: f64, left: f64, star_mass: f64, extent: f64) -> f64 {
-    if extent == 0.0 {
-        return f64::INFINITY;
-    }
-    (left / extent * 4.0 * 3f64.sqrt() * distance).powf(1.5) / (3.0 * star_mass).sqrt()
-}
+/// How long the gas lasts in reality, in years: the setting `gasTau` for bodies of real size.
+const REAL_LIFE: f64 = 3e6;
 
 impl Sim {
     pub fn gas(&mut self, years: f64) {
@@ -38,34 +39,38 @@ impl Sim {
 
     fn grow_giants(&mut self, years: f64) {
         let s = self.settings.clone();
-        let limit = |i: usize| s.max_planet.min(most_gas(length(self.position[i]), self.gas.left, self.star_mass, s.gas_extent));
-        let growing: Vec<(usize, f64)> = (0..self.count())
-            .filter(|&i| self.mass[i] - self.matter[i].gas >= s.crit_core)
-            .map(|i| (i, limit(i)))
-            .filter(|&(i, limit)| self.mass[i] < limit)
+        // What has gone from the disk since the last time. The wind took its part, and the rest was on its way to the star.
+        // Growth is sped up, so the gas has a shorter life here, and the wind must be stronger in the same proportion.
+        let lost = self.gas.left * (years / s.gas_tau).exp_m1();
+        let wind = s.gas_wind * self.star_mass * REAL_LIFE / s.gas_tau * years;
+        let mut flow = lost - wind;
+        let mut growing: Vec<usize> = (0..self.count())
+            .filter(|&i| self.mass[i] - self.matter[i].gas >= s.crit_core && self.has_gas_at(length(self.position[i])))
             .collect();
-        if growing.is_empty() || self.gas.left <= 1e-9 {
+        if growing.is_empty() || flow <= 0.0 {
             return;
         }
+        // The gas comes from far out. So the outermost planet is the first that can catch some.
+        growing.sort_by(|&i, &j| length(self.position[j]).total_cmp(&length(self.position[i])));
         if !self.gas.first_core {
             self.gas.first_core = true;
-            self.event(format!("First core heavy enough to pull in gas: #{}", self.id[growing[0].0]));
+            self.event(format!("First core heavy enough to pull in gas: #{}", self.id[growing[0]]));
         }
-        let involved: Vec<usize> = growing.iter().map(|g| g.0).collect();
-        let before = self.energy_and_spin_of(&involved);
+        let before = self.energy_and_spin_of(&growing);
         let star_velocity = self.star_velocity();
         let mut gained = [0.0; 3]; // momentum
-        for (i, limit) in growing {
+        for &i in &growing {
             let mass = self.mass[i];
-            // The heavier the planet, the faster it grows.
+            // At first the gas around the planet must cool before there is room for more. The heavier the planet, the faster that goes.
             let growth_time = s.gas_kh * (mass / s.crit_core).powi(-3);
-            let more = self.gas.left.min(limit - mass).min(mass * -(-years / growth_time).exp_m1());
+            let room = mass * (years / growth_time).min(1.0).exp_m1();
+            let more = room.min(flow * self.share_caught(mass, length(self.position[i])));
+            flow -= more;
             let momentum = self.velocity[i].map(|v| mass * v);
             let gas_velocity = self.gas_velocity(self.position[i], star_velocity);
             self.velocity[i] = along(self.velocity[i], more / (mass + more), subtract(gas_velocity, self.velocity[i]));
             self.mass[i] += more;
             self.matter[i].gas += more;
-            self.gas.left -= more;
             self.gas.taken += more;
             gained = along(subtract(gained, momentum), self.mass[i], self.velocity[i]);
             if !self.gas.first_giant && self.matter[i].gas >= 0.5 * self.mass[i] {
@@ -74,9 +79,21 @@ impl Sim {
             }
         }
         self.recentre(gained);
-        self.explain_since(before, &involved);
+        self.explain_since(before, &growing);
         self.changes += 1;
         self.find_pulls();
+    }
+
+    /// Which part of the gas that flows past a planet of this mass ends up in it (formulas 1 to 4 and 25 to 28 of Tanaka et al. 2020).
+    /// The planet sweeps some area of the disk clean each year, and by its flow the disk replaces the gas of some area each year.
+    /// What counts is how these two compare. How much gas there is makes no difference.
+    fn share_caught(&self, mass: f64, distance: f64) -> f64 {
+        let ratio = mass / self.star_mass;
+        let thickness = thickness(distance);
+        // Both areas are in units of distance^2 times the angle that the planet goes round in a year.
+        let swept = 0.29 * ratio.powf(4.0 / 3.0) / thickness.powi(2) / gap(ratio, thickness);
+        let replaced = 3.0 * PI * STIRRING * thickness.powi(2);
+        swept / (swept + replaced)
     }
 
     /// Of the gas that goes round the star.

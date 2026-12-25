@@ -62,8 +62,8 @@ pub struct Settings {
     pub gas_disk_mass: f64,
     #[serde(rename = "gasKH")]
     pub gas_kh: f64,
-    pub max_planet: f64,
     pub gas_extent: f64,
+    pub gas_wind: f64,
     pub hit_run_speed: f64,
     pub pieces: f64,
     pub restitution: f64,

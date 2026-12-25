@@ -115,8 +115,10 @@ impl Lists {
     }
 }
 
-/// Settings of the browser version that the engine does not have, with the only value it can continue with.
+/// Settings of earlier versions that are gone. The first was the heaviest that gas could make a planet; now its own gap decides.
+/// The others are from the browser version, with the only value that the engine can continue with.
 fn drop_old_settings(cfg: &mut Map<String, Value>) -> Result<(), String> {
+    cfg.remove("maxPlanet");
     for (name, needed) in
         [("solver", Value::from("direct")), ("collisionModel", Value::from("outcomes")), ("encounterMass", Value::from(0))]
     {

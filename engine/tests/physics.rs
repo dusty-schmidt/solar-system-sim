@@ -194,6 +194,7 @@ fn giants_are_near_their_real_size() {
     let sim = Sim::empty(settings(json!({})), None);
     let jupiter = sim.radius(317.8 * EARTH) * 149_597_870.7; // km
     assert!((jupiter / 69_911.0 - 1.0).abs() < 0.03, "{jupiter}");
+    assert!(sim.radius(3000.0 * EARTH) == sim.radius(500.0 * EARTH), "heavier giants are not larger");
     let real = Sim::empty(settings(json!({ "radiusInflation": 1 })), None);
     assert!((sim.radius(EARTH) / real.radius(EARTH) - 50.0).abs() < 1e-9 && real.radius(EARTH) * 149_597_870.7 < 8000.0);
 }
@@ -336,4 +337,30 @@ fn waves_in_the_gas_make_orbits_rounder_and_flatter_and_carry_planets_inwards() 
     assert!((orbit.tilt / 0.01 - left(0.544)).abs() < 0.03, "{}", orbit.tilt);
     assert!((0.02..0.035).contains(&(5.0 - orbit.size)), "{}", orbit.size);
     assert!(sim.unexplained().0.abs() < 1e-8);
+}
+
+#[test]
+fn giants_stop_growing_by_themselves() {
+    let (years, steps_per_year) = (5000, 20);
+    let grown = |given: serde_json::Value| {
+        let mut all = json!({ "gasPull": 0, "drag": false, "moonGas": 0, "dt": 0.05 });
+        all.as_object_mut().unwrap().extend(given.as_object().unwrap().clone());
+        let mut sim = Sim::empty(settings(all), None);
+        for (id, distance) in [(1, 4.0), (2, 12.0)] {
+            sim.add_body([distance, 0.0, 0.0], [0.0, (G / distance).sqrt(), 0.0], 12.0 * EARTH, Matter::default(), id);
+        }
+        sim.find_pulls();
+        sim.books.start = sim.energy_and_spin();
+        run(sim, steps_per_year * years)
+    };
+    let usual = grown(json!({}));
+    let (inner, outer) = (usual.mass[0], usual.mass[1]);
+    assert!(outer > 1.5 * inner, "the outer one is first to catch the gas: {} and {} Earths", inner / EARTH, outer / EARTH);
+    assert!((200.0..1000.0).contains(&(outer / EARTH)), "{} Earths", outer / EARTH);
+    // The wind has taken over once a third of the gas is left (at the start the flow is 3e-6 Suns a year, and the wind 1e-6).
+    assert!(usual.gas.taken < usual.settings.gas_disk_mass * 2.0 / 3.0);
+    assert!(usual.unexplained().0.abs() < 1e-6); // steps of 0.02 years stay below 1e-7
+    assert!(run(usual, 10 * steps_per_year).mass[1] == outer, "still growing");
+    let windy = grown(json!({ "gasWind": 2e-9 }));
+    assert!(windy.mass[1] < 0.5 * outer, "more wind leaves a planet lighter");
 }

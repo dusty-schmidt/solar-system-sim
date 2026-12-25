@@ -44,10 +44,6 @@ fn bodies_of_all_sizes_merge() {
     assert!(compare("sizes").mergers > 0);
 }
 #[test]
-fn heavy_cores_pull_in_gas() {
-    assert!(compare("giants").gas.taken > 0.0);
-}
-#[test]
 fn grazing_hits_bounce() {
     assert!(compare("bounces").bounces > 0);
 }
