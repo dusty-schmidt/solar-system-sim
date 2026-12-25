@@ -31,7 +31,7 @@ impl Auto {
     pub fn around(s: &Settings) -> Auto {
         let base = json!({ "n": s.n, "sizeRange": s.size_range, "pullsFrom": s.pulls_from,
             "diskMass": s.disk_mass, "starMass": s.star_mass, "radiusInflation": s.radius_inflation, "giantWidth": s.giant_width,
-            "dragStrength": s.drag_strength, "moonGas": s.moon_gas });
+            "dragStrength": s.drag_strength, "moonGas": s.moon_gas, "pieces": s.pieces });
         let Value::Object(base) = base else { unreachable!() };
         Auto { base, cycle: 1 }
     }

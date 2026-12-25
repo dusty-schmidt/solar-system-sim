@@ -16,6 +16,7 @@ pub struct History {
     pub star: Vec<(f64, u32)>,                  // year and body, for those that fell into the star
     pub flung: Vec<(f64, u32)>,                 // the same for those that left for good
     pub bounces: BTreeMap<u32, u32>,
+    pub breaks: Vec<Break>,
     pub moons: BTreeMap<u32, Moon>, // only those of now
 }
 
@@ -40,6 +41,24 @@ impl Merger {
     }
 }
 
+/// A body that broke. Its pieces are new bodies, all of the same mass, with the numbers `first`, `first` + 1 and so on.
+#[derive(Clone, Copy, Serialize, Deserialize)]
+pub struct Break {
+    pub year: f64,
+    pub body: u32,
+    pub before: f64, // its mass
+    pub left: f64,
+    pub first: u32,
+    pub count: u32,
+    pub merges: usize, // how many mergers there had been, to know what came first
+}
+
+/// One thing that changed what bodies are built from.
+pub enum Change<'a> {
+    Merged(&'a Merger),
+    Broke(&'a Break),
+}
+
 /// Where and how a body started: distance from the star, and mass.
 #[derive(Clone, Copy, Serialize, Deserialize)]
 pub struct Birth(pub f64, pub f64);
@@ -48,22 +67,51 @@ pub struct Birth(pub f64, pub f64);
 const NEXT_POINT: f64 = 1.05;
 
 impl History {
+    /// All mergers and breaks, oldest first.
+    pub fn changes(&self) -> Vec<Change<'_>> {
+        let mut all = Vec::with_capacity(self.merges.len() + self.breaks.len());
+        let mut merges = self.merges.iter().map(Change::Merged);
+        let mut taken = 0;
+        for one in &self.breaks {
+            all.extend(merges.by_ref().take(one.merges - taken));
+            taken = one.merges;
+            all.push(Change::Broke(one));
+        }
+        all.extend(merges);
+        all
+    }
+
+    /// Goes through the record to find what each body is built from. `start` gives some amounts for every starting body. When bodies merge, the
+    /// amounts are added up. When one breaks, every piece gets its share.
+    pub fn built_from<const N: usize>(&self, start: impl Fn(&Birth) -> [f64; N]) -> HashMap<u32, [f64; N]> {
+        let mut parts: HashMap<u32, [f64; N]> = HashMap::with_capacity(self.born.len());
+        for (id, birth) in &self.born {
+            parts.insert(*id, start(birth));
+        }
+        for change in self.changes() {
+            match change {
+                Change::Merged(merger) => {
+                    if let Some(lost) = parts.remove(&merger.lost()) {
+                        let kept = parts.entry(merger.kept()).or_insert([0.0; N]);
+                        (0..N).for_each(|k| kept[k] += lost[k]);
+                    }
+                }
+                Change::Broke(one) => {
+                    let Some(whole) = parts.get(&one.body).copied() else { continue };
+                    let share = (one.before - one.left) / one.count as f64 / one.before;
+                    parts.extend((0..one.count).map(|k| (one.first + k, whole.map(|amount| share * amount))));
+                    parts.insert(one.body, whole.map(|amount| one.left / one.before * amount));
+                }
+            }
+        }
+        parts
+    }
+
     /// For every body on record, how far from the star its solids started: the average over everything it was built from,
     /// in which heavy parts count for more. The page takes the colours from this.
     pub fn origins(&self) -> HashMap<u32, f64> {
-        // For each body the mass it brought along, and that mass times its distance.
-        let mut parts: HashMap<u32, (f64, f64)> = HashMap::with_capacity(self.born.len());
-        for (id, &Birth(from, mass)) in &self.born {
-            parts.insert(*id, (mass, mass * from));
-        }
-        for merger in &self.merges {
-            if let Some(lost) = parts.remove(&merger.lost()) {
-                let kept = parts.entry(merger.kept()).or_default();
-                kept.0 += lost.0;
-                kept.1 += lost.1;
-            }
-        }
-        parts.into_iter().filter(|(_, (mass, _))| *mass > 0.0).map(|(id, (mass, sum))| (id, sum / mass)).collect()
+        let parts = self.built_from(|&Birth(from, mass)| [mass, mass * from]);
+        parts.into_iter().filter(|(_, [mass, _])| *mass > 0.0).map(|(id, [mass, sum])| (id, sum / mass)).collect()
     }
 }
 
@@ -108,5 +156,12 @@ mod tests {
         assert_eq!(origins.len(), 2, "bodies that merged into another one are gone");
         assert!((origins[&1] - (3.0 * 1.0 + 5.0 + 2.0 * 8.0) / 6.0).abs() < 1e-12);
         assert_eq!(origins[&4], 2.0);
+
+        // Body 1 breaks, and one of its pieces merges into body 4.
+        history.breaks.push(Break { year: 30.0, body: 1, before: 6.0, left: 4.0, first: 5, count: 2, merges: 2 });
+        history.merges.push(Merger(40.0, 4, 5, 1.0, 1.0));
+        let after = history.origins();
+        assert!((after[&1] - origins[&1]).abs() < 1e-12 && (after[&6] - origins[&1]).abs() < 1e-12);
+        assert!((after[&4] - (2.0 + origins[&1]) / 2.0).abs() < 1e-12 && after.len() == 3);
     }
 }

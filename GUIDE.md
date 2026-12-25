@@ -33,6 +33,7 @@ Everything is in `engine/src/`. Start with `settings.rs` and `sim.rs`; the other
 | `card.rs` | sending work to the graphics card and getting it back |
 | `orbits.rs` | the motion around the star |
 | `collisions.rs` | merging, bouncing, falling into the star |
+| `breaking.rs` | hits so hard that bodies break |
 | `disk.rs` | the bodies at the start |
 | `escapes.rs` | bodies flung out of the system |
 | `drag.rs`, `gas.rs` | the headwind from the gas; heavy bodies pulling gas in |

@@ -217,6 +217,54 @@ fn gas_around_a_giant_turns_a_visitor_into_a_moon() {
     assert!(energy.abs() < 1e-5 && spin.abs() < 1e-9, "energy {energy}, spin {spin}");
 }
 
+/// Two Earths, 1 AU from the star, fly towards each other at this many times their escape speed. `off_centre`: 0 is head-on, 1 only just touches.
+fn crash(speed: f64, off_centre: f64) -> Sim {
+    let mut sim = Sim::empty(settings(json!({ "drag": false, "dt": 0.0001, "n": 100, "sizeRange": 1, "diskMass": EARTH })), None);
+    let wide = 2.0 * sim.radius(EARTH);
+    let real = wide / 50.0;
+    let escape = (2.0 * G * 2.0 * EARTH / real).sqrt();
+    let from_afar = escape * (speed * speed - 1.0f64).sqrt();
+    let turn = off_centre * wide;
+    for (id, side) in [(1, -0.5), (2, 0.5)] {
+        let matter = Matter { ice: 0.5 * EARTH, ..Matter::default() };
+        sim.add_body([1.0 + side * turn, side * 1.5 * wide, 0.0], [0.0, G.sqrt() - side * from_afar, 0.0], EARTH, matter, id);
+    }
+    sim.find_pulls();
+    sim.books.start = sim.energy_and_spin();
+    while sim.time < 0.05 && sim.mergers + sim.bounces == 0 {
+        sim.step();
+    }
+    sim
+}
+
+#[test]
+fn hard_hits_break_bodies_and_nothing_gets_lost() {
+    let slow = crash(1.001, 0.0);
+    assert!(slow.mergers == 1 && slow.count() == 1, "after a slow hit everything falls back: {} bodies", slow.count());
+    let grazing = crash(2.0, 0.8);
+    assert!(grazing.bounces == 1 && grazing.count() >= 2, "a grazing one is not");
+    let (fast, faster) = (crash(2.5, 0.0), crash(5.0, 0.0));
+    assert!(fast.count() == 13 && faster.count() == 13);
+    assert!(
+        fast.mass[0] < EARTH && faster.mass[0] < 0.5 * fast.mass[0],
+        "{} and {} Earths left",
+        fast.mass[0] / EARTH,
+        faster.mass[0] / EARTH
+    );
+    for sim in [slow, grazing, fast, faster] {
+        assert!((sim.mass.iter().sum::<f64>() / (2.0 * EARTH) - 1.0).abs() < 1e-12);
+        assert!((sim.matter.iter().map(|m| m.ice).sum::<f64>() / EARTH - 1.0).abs() < 1e-12);
+        let (energy, spin) = sim.unexplained();
+        assert!(energy.abs() < 1e-5 && spin.abs() < 1e-9, "energy {energy}, spin {spin}");
+        let mut numbers = sim.id.clone();
+        numbers.sort_unstable();
+        numbers.dedup();
+        assert_eq!(numbers.len(), sim.count(), "every body has a number of its own");
+        let later = Sim::load(&sim.save(), None).unwrap();
+        assert!(later.save() == sim.save());
+    }
+}
+
 #[test]
 fn a_seed_always_gives_the_same_disk() {
     let disk = |seed: u32| Sim::new(settings(json!({ "seed": seed, "n": 200 })), None).save();

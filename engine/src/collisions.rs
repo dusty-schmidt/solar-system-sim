@@ -1,4 +1,5 @@
 //! What happens when bodies touch each other, or fall into the star.
+use crate::breaking::Hit;
 use crate::close_passes::Touch;
 use crate::history::Merger;
 use crate::pairs::{Box2, find_pairs, touched};
@@ -10,8 +11,13 @@ use std::f64::consts::PI;
 
 enum Outcome {
     Nothing,
-    Merge,
-    Bounce(Vector), // the change of their speed relative to each other
+    Merge(Option<Broken>),
+    Bounce(Vector, Option<Broken>), // the change of their speed relative to each other, and what is left of the smaller one
+}
+/// The mass that stays in one piece, and two directions in the plane of the hit.
+struct Broken {
+    left: f64,
+    ways: [Vector; 2],
 }
 
 impl Sim {
@@ -46,14 +52,24 @@ impl Sim {
             }
             match self.outcome(i, j, start, end) {
                 Outcome::Nothing => {}
-                Outcome::Merge => {
-                    let (big, small) = if self.mass[i] >= self.mass[j] { (i, j) } else { (j, i) };
+                Outcome::Merge(broken) => {
+                    let (big, small) = self.larger_first(i, j);
                     self.merge(big, small);
                     gone[small] = true;
+                    if let Some(Broken { left, ways }) = broken {
+                        self.break_up(big, left, ways);
+                    }
                 }
-                Outcome::Bounce(change) => self.bounce(i, j, change),
+                Outcome::Bounce(change, broken) => {
+                    self.bounce(i, j, change);
+                    if let Some(Broken { left, ways }) = broken {
+                        self.break_up(self.larger_first(i, j).1, left, ways);
+                    }
+                }
             }
         }
+        involved.extend(gone.len()..self.count()); // the pieces
+        gone.resize(self.count(), false);
         self.remove(&gone);
         self.changes += 1;
 
@@ -84,10 +100,14 @@ impl Sim {
         hits
     }
 
-    /// Slow or head-on hits merge. Fast grazing ones bounce.
+    fn larger_first(&self, i: usize, j: usize) -> (usize, usize) {
+        if self.mass[i] >= self.mass[j] { (i, j) } else { (j, i) }
+    }
+
+    /// Slow hits merge. Fast grazing ones bounce, and the smaller body may break. Other fast ones merge into what is left, and the rest flies off
+    /// in pieces (breaking.rs). Bodies with gas never break, because the rules for that are about rock and ice.
     /// A hit is grazing when the centre of the smaller body misses the larger one (Asphaug 2010, as quoted by Leinhardt & Stewart 2012,
-    /// ApJ 745, 79). ASSUMPTION: one speed limit for all of them. Genda et al. 2012 (ApJ 744, 137) find 1.09 to 1.57 escape speeds,
-    /// depending on the angle and the two masses.
+    /// ApJ 745, 79).
     /// `start` and `end` are from one to the other, just before and after they touched.
     fn outcome(&self, i: usize, j: usize, start: Vector, end: Vector) -> Outcome {
         let path = subtract(end, start);
@@ -109,14 +129,30 @@ impl Sim {
         let from_afar = (dot(speed, speed) - 2.0 * G * mass / distance).max(0.0);
         let real = radius_i / self.width(self.mass[i]) + radius_j / self.width(self.mass[j]);
         let escape = 2.0 * G * mass / real; // both are speeds squared
-        let fast = (1.0 + from_afar / escape).sqrt() > self.settings.hit_run_speed;
+        let (big, small) = self.larger_first(i, j);
+        let hit = Hit {
+            masses: [self.mass[big], self.mass[small]],
+            radii: [radius_i.max(radius_j), radius_i.min(radius_j)],
+            off_centre,
+            speed_squared: from_afar + escape,
+            escape_squared: escape,
+        };
+        let limit = if self.settings.hit_run_speed > 0.0 { self.settings.hit_run_speed } else { hit.apart_from() };
+        let fast = (1.0 + from_afar / escape).sqrt() > limit;
+        let can_break = self.settings.pieces > 0.0 && self.matter[i].gas + self.matter[j].gas == 0.0;
+        let largest_left = if can_break { hit.largest_left() } else { mass };
+        let ways = || [direction, across(direction, sideways)];
 
-        if !(grazing && fast) {
-            return Outcome::Merge;
+        if grazing && !fast {
+            return Outcome::Merge(None);
         }
+        if !grazing || largest_left < hit.masses[0] {
+            return Outcome::Merge((largest_left < mass).then(|| Broken { left: largest_left, ways: ways() }));
+        }
+        let broken = can_break.then(|| Broken { left: hit.small_one_left(), ways: ways() });
         let towards = -dot(speed, now) / distance;
         let push = if towards > 0.0 { (1.0 + self.settings.restitution) * towards } else { 0.0 }; // else they have already passed
-        Outcome::Bounce(now.map(|e| -e / distance * push))
+        Outcome::Bounce(now.map(|e| -e / distance * push), broken)
     }
 
     /// The merged body is at the average position and has the average velocity, where the heavier one counts for more.
@@ -182,8 +218,18 @@ impl Sim {
     }
 }
 
+/// The direction of `sideways`, which is at right angles to `direction`. If the hit was exactly head-on, any such direction will do.
+fn across(direction: Vector, sideways: Vector) -> Vector {
+    let long = length(sideways);
+    if long > 0.0 {
+        return sideways.map(|x| x / long);
+    }
+    let any = cross(direction, if direction[2].abs() < 0.9 { [0.0, 0.0, 1.0] } else { [1.0, 0.0, 0.0] });
+    any.map(|x| x / length(any))
+}
+
 /// In AU, for 3000 kg per cubic metre.
-fn rock_radius(mass: f64) -> f64 {
+pub fn rock_radius(mass: f64) -> f64 {
     let suns_per_cubic_au = 3000.0 * 1.495978707e11f64.powi(3) / 1.98892e30;
     (3.0 * mass / (4.0 * PI * suns_per_cubic_au)).cbrt()
 }

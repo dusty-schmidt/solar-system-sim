@@ -63,6 +63,7 @@ pub struct Settings {
     pub max_planet: f64,
     pub gas_extent: f64,
     pub hit_run_speed: f64,
+    pub pieces: f64,
     pub restitution: f64,
 }
 

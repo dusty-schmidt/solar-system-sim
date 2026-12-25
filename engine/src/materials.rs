@@ -20,6 +20,22 @@ pub struct Matter {
     pub co: f64,
 }
 
+impl Matter {
+    /// What a piece with this share of the mass is made of: the same mix.
+    pub fn part(&self, share: f64) -> Matter {
+        Matter {
+            ice: share * self.ice,
+            gas: share * self.gas,
+            metal: share * self.metal,
+            sulfide: share * self.sulfide,
+            oxides: share * self.oxides,
+            organics: share * self.organics,
+            co2: share * self.co2,
+            co: share * self.co,
+        }
+    }
+}
+
 impl AddAssign for Matter {
     fn add_assign(&mut self, more: Matter) {
         self.ice += more.ice;

@@ -70,7 +70,20 @@ more are flung out for good within this time. The largest energy errors come fro
 - Giants catch a body every few years even without that gas, but nearly all are off again within a few loops.
 - Denser gas holds more, but also makes moons sink faster into their planet. In thin gas the few that are caught last longest.
 - After about 2,000 years hardly anything new is caught, so most giants end without a moon. Not yet tested: many thousands of bodies until the gas is gone.
-- The energy error reached 5e-3 in one of these runs, where 16 bodies fell into the star: the weakness under Step size.
+- The energy error reached 5e-3 in one of these runs, where 16 bodies fell into the star, and 1.2e-2 in one on the owner's computer with 10 of them: the weakness under Step size.
+
+## Bodies that break
+Two systems, one run each, so only a first look:
+
+| | up to year | mergers | bounces | broken | pieces | bodies left |
+|---|---|---|---|---|---|---|
+| 1,200 bodies, 400 Earth masses, heaviest 1,000 times the lightest | 750 | 422 | 80 | 36 | 82 | 859 |
+| the same without breaking (`pieces` = 0) | 750 | 396 | 49 | 0 | 0 | 802 |
+| 400 bodies 300 times too wide (many hits in a short time) | 791 | 342 | 50 | 42 | 134 | 190 |
+
+- Bodies break where giants have stirred up the rest. In the default disk without giants none broke in the first 460 years (500 bodies).
+- Most hits throw off only one to four pieces that are heavy enough to be followed. Pieces get swept up again, so the number of bodies does not run away.
+- Not yet tested: whether a giant now keeps the belt next to it from growing into a planet. That takes many bodies and several seeds.
 
 ## Step size
 Steps of 0.01 years. Twice as long is fine for disks up to 60 Earth masses, but in two of six heavy runs of 30,000 years the energy error reached 0.2% and 0.7%.

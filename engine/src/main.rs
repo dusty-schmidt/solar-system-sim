@@ -129,9 +129,10 @@ fn measure(mut options: Options, card: Option<Card>) {
     println!("gas {:.3}", per_step(s.gas));
     println!("  year {:.2}: {} bodies left", sim.time, sim.count());
     println!(
-        "  {} mergers, {} bounces, {} fell into the star, {} flung out",
+        "  {} mergers, {} bounces, {} broken, {} fell into the star, {} flung out",
         sim.mergers,
         sim.bounces,
+        sim.history.breaks.len(),
         sim.fallen,
         sim.history.flung.len()
     );

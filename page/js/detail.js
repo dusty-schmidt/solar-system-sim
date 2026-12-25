@@ -71,7 +71,7 @@ function summary(d) {
   const moon = m ? `<p>Moon of ${link(m.id)}, caught in year ${year(m.since)}. It is ${num(m.a * AU)} million km away from it and goes round it ${m.backwards ? 'backwards ' : ''}once in ${num(m.days)} days. Distance and year are those of the planet's way round the star.</p>` : '';
   const tiles = [['Mass', `${num(d.mass)} <small>Earths</small>`], ['Distance', `${num(bound ? o.a : o.r)} <small>AU</small>`],
     ['Year', bound ? `${num(o.years)} <small>Earth years</small>` : 'escaping'], ['Temperature', bound ? `${Math.round(o.temperature - 273.15)} <small>&deg;C</small>` : '-']];
-  return `<div class="tiles">${tiles.map(([k, v]) => `<div><span>${k}</span><strong>${v}</strong></div>`).join('')}</div>${moon}
+  return `<div class="tiles">${tiles.map(([k, v]) => `<div><span>${k}</span><strong>${v}</strong></div>`).join('')}</div>${moon}${d.pieceOf ? `<p>A piece of ${link(d.pieceOf.id)}, which broke in year ${year(d.pieceOf.t)}.</p>` : ''}
     <p class="note">${bound ? `Moves between ${num(o.a * (1 - o.e))} and ${num(o.a * (1 + o.e))} AU, tilted ${(o.inc * 180 / Math.PI).toFixed(1)}&deg;. ` : ''}Temperature is the young disk's at this distance, not a surface temperature.</p>`;
 }
 // The planet in the middle, and its moons on their orbits, seen from above.
@@ -120,7 +120,7 @@ function origin(d) {
     <table class="bars">${d.zones.map(z => `<tr><td>${z.from.toFixed(1)}&ndash;${z.to.toFixed(1)} AU</td><td>${bar(z.mass / top, `${num(z.mass)} Earth masses`)}</td><td>${z.mass ? pct(z.mass / all) : '0%'}</td></tr>`).join('')}</table>`;
 }
 function impacts(d) {
-  const bounce = d.bounces ? ` It also survived ${d.bounces} glancing ${d.bounces === 1 ? 'hit' : 'hits'}.` : '';
+  const bounce = (d.bounces ? ` It also survived ${d.bounces} glancing ${d.bounces === 1 ? 'hit' : 'hits'}.` : '') + (d.breaks ? ` Pieces broke off ${d.breaks === 1 ? 'once' : `${d.breaks} times`}.` : '');
   if (!d.mergers) return `<h4>Collisions</h4><p class="note">None recorded.${bounce}</p>`;
   return `<h4>Biggest collisions</h4><table><tr><th>Year</th><th>Body</th><th>Its mass</th><th>Mass gain</th></tr>
     ${d.impacts.map(q => `<tr><td>${year(q.t)}</td><td>${link(q.from)}</td><td>${num(q.mass)}</td><td>+${pct(q.mass / q.before)}</td></tr>`).join('')}</table>
