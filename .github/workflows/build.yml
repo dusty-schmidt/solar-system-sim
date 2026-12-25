@@ -1,15 +1,18 @@
-# Runs on GitHub's computers for every change: tests the engine on Linux, Windows and Mac, and packs it for download.
-# When a change on `main` comes with a new version (page/version.js), the downloads are published under that number,
-# each as soon as it is ready. Macs are sometimes scarce at GitHub: when none came free in 15 minutes, run the failed job again.
+# Runs on GitHub's computers: tests the engine and packs it for download. Before a change goes into `main`, on Linux and Windows.
+# After that on a Mac too: those are scarce at GitHub, and waiting for one takes longer than the tests.
+# To try a change on a Mac earlier, start this by hand for its branch.
+# When a change on `main` comes with a new version (page/version.js), the downloads are published under that number, each as
+# soon as it is ready. When no Mac came free in 15 minutes, run the failed job again.
 name: build
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch: # by hand
 permissions:
   contents: write # to publish; a pull request from someone else's copy of the repository can only read
 jobs:
-  build:
+  linux-and-windows:
     strategy:
       fail-fast: false
       matrix:
@@ -23,17 +26,12 @@ jobs:
             runner: windows-latest
             targets: x86_64-pc-windows-msvc
             chrome: C:\Program Files\Google\Chrome\Application\chrome.exe
-          # One program with two versions inside: for Macs with an Apple chip and with an Intel one.
-          - system: mac
-            runner: macos-15
-            targets: aarch64-apple-darwin x86_64-apple-darwin
-            chrome: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 40
-    defaults:
+    defaults: &defaults
       run:
         shell: bash
-    env:
+    env: &settings
       # Downloads have to run on other people's computers. So, unlike engine/.cargo/config.toml, use only what every
       # processor since about 2011 can do. On Windows, also pack Microsoft's C library, which not everyone has.
       CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS: -C target-cpu=x86-64-v2
@@ -42,7 +40,7 @@ jobs:
       CARGO_TARGET_AARCH64_APPLE_DARWIN_RUSTFLAGS: -C target-cpu=apple-m1
       CARGO_PROFILE_RELEASE_STRIP: true # a smaller download
       MACOSX_DEPLOYMENT_TARGET: '11.0'
-    steps:
+    steps: &steps
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
@@ -50,6 +48,14 @@ jobs:
       - name: Install a graphics card imitated by software
         if: matrix.system == 'linux'
         run: sudo apt-get update && sudo apt-get install -y mesa-vulkan-drivers
+      - run: echo "RUST=$(rustc --version)" >> "$GITHUB_ENV"
+      # Libraries by others are built once and kept until their list, Rust or this file changes. The engine is built every time.
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            engine/target
+          key: ${{ matrix.system }}-${{ env.RUST }}-${{ hashFiles('engine/Cargo.lock', '.github/workflows/build.yml') }}
       - name: Test the engine
         working-directory: engine
         run: |
@@ -105,3 +111,19 @@ jobs:
           gh release upload "$version" "$file"
         env:
           GH_TOKEN: ${{ github.token }}
+
+  mac:
+    if: github.event_name != 'pull_request'
+    strategy:
+      matrix:
+        include:
+          # One program with two versions inside: for Macs with an Apple chip and with an Intel one.
+          - system: mac
+            runner: macos-15
+            targets: aarch64-apple-darwin x86_64-apple-darwin
+            chrome: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    defaults: *defaults
+    env: *settings
+    steps: *steps
