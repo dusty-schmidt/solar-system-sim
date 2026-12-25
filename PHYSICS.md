@@ -44,8 +44,8 @@ A body too fast for the star to hold, and 20 times farther out than the edge of 
 A planet's pull alone cannot keep a visitor: what a body gains in speed on the way in takes it out again, though some go round for years first. To stay, it has to lose energy.
 - A planet heavy enough to pull in gas has a disk of gas around it, out to 0.4 Hill radii (Martin & Lubow 2011, arXiv:1012.4102). It goes round the planet, not the star, and slows
   bodies down by the same rule as the gas around the star. That captures bodies, as in Suetsugu & Ohtsuki 2016 (arXiv:1604.08373).
-- ASSUMPTION: at its edge this gas is as dense as that around the star there, and it gets denser inwards as distance^-`gasPower`. `moonGas` multiplies the density. The gas
-  disappears together with that around the star, and has no pull of its own.
+- ASSUMPTION: at its edge this gas is `moonGas` (100) times denser than that around the star there, and it gets denser inwards as distance^-`gasPower`. It is a much flatter disk, so the gas
+  is packed closer together. The number is chosen by what it does (results/NOTES.md): with less, hardly anything is caught; with much more, all moons sink. The gas disappears together with that around the star, and has no pull of its own.
 - The same gas makes moons sink. So early ones end in the planet, and the ones left when the gas is gone stay. Canup & Ward (2006, Nature 441, 834) explain Jupiter's moons this way. Tides,
   which move moons later on, are left out.
 - What counts as a moon: a body on an orbit small enough that the star cannot pull it away (Domingos et al. 2006, MNRAS 373, 1227; backwards ones may be about twice as far out),

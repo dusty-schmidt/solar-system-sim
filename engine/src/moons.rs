@@ -41,8 +41,8 @@ impl MoonDisk {
         i != self.planet && length(subtract(sim.position[i], sim.position[self.planet])) < self.edge
     }
 
-    /// How much thinner the gas is than around the star at 1 AU. At its edge it is as thin as around the star there, and
-    /// it gets denser towards the planet in the same way as it does towards the star.
+    /// How much thinner the gas is than around the star at 1 AU. At its edge it is `moonGas` times denser than around the star
+    /// there, and it gets denser towards the planet in the same way as it does towards the star.
     pub fn thinner(&self, sim: &Sim, i: usize) -> f64 {
         let s = &sim.settings;
         let inwards = length(subtract(sim.position[i], sim.position[self.planet])) / self.edge;

@@ -84,7 +84,7 @@ Everyone can watch. Changing something takes a browser on the computer itself, o
 
 ## Changing things
 - **A new file for the page:** add it to the list in `page.rs`.
-- **A setting:** add it to `settings.json` and to `Settings` in `settings.rs`. If old saves lack it they get the default. If it should follow another setting, add it to `follow` in `settings.rs`.
+- **A setting:** add it to `settings.json` and to `Settings` in `settings.rs`. If old saves lack it they get the default, or what `Sim::load` in `save.rs` fills in. If it should follow another setting, add it to `follow` in `settings.rs`.
   A box on the page is added in `page/index.html` and `page/js/settings.js`.
 - **Something that happens in every step:** write it in a file of its own, and call it from `step` in `sim.rs`. If it changes energy or spin, tell the books (`energy.rs`), or it looks like an error.
   If it changes masses or removes bodies, raise `changes`, or the page keeps showing the old ones.

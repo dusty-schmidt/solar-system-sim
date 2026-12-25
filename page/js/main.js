@@ -176,7 +176,7 @@ function showConfig(cfg) { // fills the boxes, and names the preset they belong 
 function showPreset(cfg, id = [...Object.keys(frame?.presets ?? {}).map(name => `my:${name}`), ...Object.keys(PRESETS)].find(k => sameConfig(cfg, presetConfig(k))) ?? 'custom') {
   const c = complete(cfg);
   $('preset').value = id; $('deletePreset').hidden = !id.startsWith('my:');
-  $('summary').textContent = [`${c.n.toLocaleString('en')} bodies`, c.sizeRange === 1 ? 'all equal' : '', c.giantWidth !== SETTINGS.giantWidth.default && `giants ${tidy(c.giantWidth)}x too wide`, c.dragStrength !== 1 && `gas drag x ${tidy(c.dragStrength)}`, c.moonGas !== SETTINGS.moonGas.default && `gas around giants x ${tidy(c.moonGas)}`,
+  $('summary').textContent = [`${c.n.toLocaleString('en')} bodies`, c.sizeRange === 1 ? 'all equal' : '', c.giantWidth !== SETTINGS.giantWidth.default && `giants ${tidy(c.giantWidth)}x too wide`, c.dragStrength !== 1 && `gas drag x ${tidy(c.dragStrength)}`, c.moonGas !== SETTINGS.moonGas.default && `gas around giants ${tidy(c.moonGas)}`,
     c.pullsFrom && `below ${earths(c.pullsFrom)} Earth masses they ignore each other`,
     `${earths(c.diskMass)} Earth masses of solids`, `${tidy(c.starMass)} x Sun`, c.radiusInflation !== SETTINGS.radiusInflation.default && `slower growth (bodies ${tidy(c.radiusInflation)}x too wide)`, `seed ${c.seed}`].filter(Boolean).join(', ');
 }
