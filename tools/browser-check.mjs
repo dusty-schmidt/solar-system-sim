@@ -116,7 +116,7 @@ try {
   // The graphics chip can be taken away, also while the run is paused.
   await main.send('Page.bringToFront');
   await main.js(`{ const gl = document.getElementById('view').getContext('webgl'), chip = gl.getExtension('WEBGL_lose_context'), draw = gl.drawArrays;
-    gl.drawArrays = function (...a) { draw.apply(this, a); window.drewAgain = this.getError() === 0 && a[2] > 100; };
+    gl.drawArrays = function (...a) { draw.apply(this, a); window.drewAgain ||= this.getError() === 0 && a[2] > 100; };
     chip.loseContext(); setTimeout(() => chip.restoreContext(), 200); }`);
   check(await main.until('window.drewAgain'), 'after losing the graphics chip the page draws again');
 
