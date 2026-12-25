@@ -240,7 +240,7 @@ fn gas_around_a_giant_turns_a_visitor_into_a_moon() {
 
 /// Two Earths, 1 AU from the star, fly towards each other at this many times their escape speed. `off_centre`: 0 is head-on, 1 only just touches.
 fn crash(speed: f64, off_centre: f64) -> Sim {
-    let mut sim = Sim::empty(settings(json!({ "drag": false, "dt": 0.05, "n": 100, "sizeRange": 1, "diskMass": EARTH })), None);
+    let mut sim = Sim::empty(settings(json!({ "drag": false, "dt": 0.0001, "n": 100, "sizeRange": 1, "diskMass": EARTH })), None);
     let wide = 2.0 * sim.radius(EARTH);
     let real = wide / 50.0;
     let escape = (2.0 * G * 2.0 * EARTH / real).sqrt();
