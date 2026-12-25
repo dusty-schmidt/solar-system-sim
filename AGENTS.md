@@ -10,8 +10,9 @@ Planet formation simulator: an engine in Rust (engine/) and a page that shows it
   by itself; for the other two, set the number by hand. In a fresh clone run `git config core.hooksPath .githooks` first, and
   `git fetch origin main` before starting an update. Tell the owner the number they should see.
 - Every new version on `main` is built and published for download by .github/workflows/build.yml. Macs are only tested there, not
-  in pull requests: after merging, check that the release has all three files, and fix or run again what failed. People who only have the
-  README must be able to run it: keep the downloads a single file that needs nothing installed, and the README correct.
+  in pull requests: after merging, check that the release has all three files, and fix or run again what failed. Until then people
+  get the version before. People who only have the README must be able to run it: keep the download a single file that needs
+  nothing installed, and install.sh, install.ps1 and the README correct.
 - Before every commit: `cargo test --release` in engine/, and for anything the page or the server touches also `node tools/browser-check.mjs`.
 - Lost energy cannot show missed collisions. Judge accuracy changes on merger counts over several seeds too, and on full
   30,000 yr runs: short ones hid a problem before (results/NOTES.md).
