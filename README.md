@@ -77,6 +77,8 @@ type a name and press **Save preset**. Your presets are listed first. Saving und
   piece say where it came from. **Pieces per hit** (Gravity and size) set to 0 turns it off.
 - **Grow Earths.** The default disk has 30 Earth masses of solids, about what the young solar system had out to 12 AU. It
   makes rocky and icy worlds up to about Earth's mass, no giants.
+- **Move material towards the star.** Under Change settings, raise **packed towards the star** from 1 to 1.5, the usual estimate for our own solar system. More than twice as much
+  then starts inside 1.5 AU, where rocky planets grow.
 - **Grow planets more slowly.** Bodies are 50 times too wide, which makes planets grow about 1,000 times faster than in reality. The two
   Slower growth presets make them 10 times too wide instead, and the gas lasts 17 times longer to match. Give them an hour or more at full speed.
 - **Change the star.** Try the Small star and Big star presets. Around 0.5 Suns the ice line, and the giants, sit much closer in. Around 2 Suns only the outer edge is icy.
@@ -110,7 +112,7 @@ in our tests. The rest is simplified, so enjoy the patterns but do not trust the
 - **Bodies collide far too easily.** They count as 50 times wider than they are, so planets form in thousands of years, not millions.
 - **Giants depend on simple rules.** They form near and beyond the ice line, as expected, but their exact masses and distances
   follow from assumptions about how much gas a planet can reach.
-- **Collisions only merge or bounce.** Nothing shatters, and there are no lasting moons yet.
+- **Collisions follow simple rules.** Bodies merge, bounce or break into a few pieces, and giants rarely keep their moons for long.
 - **It starts with small bodies, not dust.** How dust grows into those is not simulated.
 
 [PHYSICS.md](PHYSICS.md) has the methods, sources and assumptions.
