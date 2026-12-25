@@ -53,7 +53,27 @@ Early growth slows down a little less than the gas does, so with narrow bodies t
 | 1.3x (real) | 8 to 9 | 71 to 79 | 6 to 12 | 2 to 11 | 3.5e-3 |
 
 Narrow giants swallow less than half as much, so more of them and of the small bodies stay. Many small bodies end up on long orbits, and more fall into the star. Not
-more are flung out for good within this time. The largest energy errors come from planets that pass the star at about 0.15 AU or less, as under Step size.
+more are flung out for good within this time. The largest energy errors come from planets that pass the star at about 0.15 AU or less. Version 1.10.1 improves that (Close to the star).
+
+## Close to the star
+Since version 1.10.1 heavy planets near the star are followed in small steps (PHYSICS.md). One giant of 300 Earth masses on a long orbit, another one at 20 AU, 400 years. The energy error at the end:
+
+| closest to the star | 0.5 AU | 0.3 | 0.2 | 0.15 | 0.11 |
+|---|---|---|---|---|---|
+| before, steps of 0.01 yr | 3e-10 | 3e-8 | 9e-5 | 5e-3 | 3e-2 |
+| before, steps of 0.0025 yr | 2e-11 | 2e-11 | 3e-11 | 3e-9 | 4e-7 |
+| now, steps of 0.01 yr | 3e-5 | 2e-5 | 2e-6 | 2e-5 | 1e-5 |
+
+A lone planet that comes no closer than 0.3 AU did better before: crossing the line at 0.6 AU leaves a small error. That one is far below what giants cause by passing each other, as the next test shows.
+
+60 systems of five giants (100 to 500 Earth masses) that start too close together, between 1 and 2.5 AU, and throw each other around for 2,000 years:
+
+| | middle one of the 60 | 6 of the 60 are worse than | the worst | time |
+|---|---|---|---|---|
+| before | 2e-4 | 6e-4 to 1e-3 | 7e-3 | 70 s |
+| now | 1e-4 | 5e-4 to 7e-4 | 1e-3 | 63 s |
+
+So the rare large errors are gone. What is left comes from the giants passing each other, not from the star.
 
 ## Moons
 300 bodies, 400 Earth masses. Counted: how often a body stayed bound to a planet for more than 100 years. This is the experiment behind the default of `moonGas`:
@@ -70,7 +90,7 @@ more are flung out for good within this time. The largest energy errors come fro
 - Giants catch a body every few years even without that gas, but nearly all are off again within a few loops.
 - Denser gas holds more, but also makes moons sink faster into their planet. In thin gas the few that are caught last longest.
 - After about 2,000 years hardly anything new is caught, so most giants end without a moon. Not yet tested: many thousands of bodies until the gas is gone.
-- The energy error reached 5e-3 in one of these runs, where 16 bodies fell into the star, and 1.2e-2 in one on the owner's computer with 10 of them: the weakness under Step size.
+- The energy error reached 5e-3 in one of these runs, where 16 bodies fell into the star, and 1.2e-2 in one on the owner's computer with 10 of them: the weakness that version 1.10.1 improves (Close to the star).
 
 ## Bodies that break
 Two systems, one run each, so only a first look:

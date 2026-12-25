@@ -8,7 +8,7 @@
 //! This is the "Wisdom-Holman" method. It allows long steps without orbits slowly growing or shrinking.
 //! Between those come close passes, collisions and the gas, each in its own file.
 use crate::card::Card;
-use crate::close_passes::Touch;
+use crate::close_passes::{Group, Touch};
 use crate::disk::make_disk;
 use crate::gas::Gas;
 use crate::history::History;
@@ -139,17 +139,7 @@ impl Sim {
         let step = self.settings.dt;
         self.previous.clone_from(&self.position);
         self.push(step / 2.0);
-        self.follow_star(step / 2.0);
-
-        let clock = Instant::now();
-        let passing = self.move_close_passes(step);
-        self.seconds.close_passes += clock.elapsed().as_secs_f64();
-
-        let clock = Instant::now();
-        self.move_along_orbits(step, &passing);
-        self.seconds.orbits += clock.elapsed().as_secs_f64();
-
-        self.follow_star(step / 2.0);
+        self.move_all(step);
         self.time += step;
         self.steps += 1;
 
@@ -172,6 +162,33 @@ impl Sim {
         self.record_moons();
     }
 
+    /// Moves every body: most along their orbits, and the difficult ones in small steps.
+    fn move_all(&mut self, years: f64) {
+        let clock = Instant::now();
+        let groups = self.find_groups(years);
+        let (near_star, passing): (Vec<Group>, Vec<Group>) = groups.into_iter().partition(|group| group.near_star);
+        self.follow_star(years / 2.0, &passing, &near_star);
+        self.passes.clear();
+        let before = self.momentum_without(&near_star);
+        self.move_groups(&passing, years, [0.0; 3]);
+        self.seconds.close_passes += clock.elapsed().as_secs_f64();
+
+        let clock = Instant::now();
+        let mut done = vec![false; self.count()];
+        passing.iter().chain(&near_star).flat_map(|group| &group.bodies).for_each(|&i| done[i] = true);
+        self.move_along_orbits(years, &done);
+        self.seconds.orbits += clock.elapsed().as_secs_f64();
+
+        // The planets near the star go last. By now it is known how the others moved the star during the step: on average, about
+        // halfway between the start and the end.
+        let clock = Instant::now();
+        let others = along(before, 0.5, subtract(self.momentum_without(&near_star), before));
+        self.move_groups(&near_star, years, others);
+        self.passes.sort_unstable_by_key(|&(i, j, _)| (i, j));
+        self.follow_star(years / 2.0, &passing, &near_star);
+        self.seconds.close_passes += clock.elapsed().as_secs_f64();
+    }
+
     /// Changes the velocities by what the pulls do in `years`.
     fn push(&mut self, years: f64) {
         for (velocity, pull) in self.velocity.iter_mut().zip(&self.pull) {
@@ -180,9 +197,24 @@ impl Sim {
     }
 
     /// The star is pulled around by the bodies. Positions are measured from it, so when it moves, all of them shift.
-    fn follow_star(&mut self, years: f64) {
-        let momentum = self.momentum();
-        self.shift(momentum.map(|p| years / self.star_mass * p));
+    /// What a body does to the star itself is left out for that body, because orbits.rs already counts it. For a group, close_passes.rs
+    /// counts what the whole group does, and for the planets near the star everything.
+    fn follow_star(&mut self, years: f64, passing: &[Group], near_star: &[Group]) {
+        let everyone = self.momentum();
+        let mut counted: Vec<Vector> = self.velocity.iter().zip(&self.mass).map(|(velocity, mass)| velocity.map(|v| mass * v)).collect();
+        for group in passing {
+            let together = group.bodies.iter().fold([0.0; 3], |sum, &i| along(sum, 1.0, counted[i]));
+            group.bodies.iter().for_each(|&i| counted[i] = together);
+        }
+        near_star.iter().flat_map(|group| &group.bodies).for_each(|&i| counted[i] = everyone);
+        for (position, counted) in self.position.iter_mut().zip(counted) {
+            *position = along(*position, years / self.star_mass, subtract(everyone, counted));
+        }
+    }
+
+    fn momentum_without(&self, groups: &[Group]) -> Vector {
+        let bodies = groups.iter().flat_map(|group| &group.bodies);
+        bodies.fold(self.momentum(), |sum, &i| along(sum, -self.mass[i], self.velocity[i]))
     }
 
     pub fn shift(&mut self, by: Vector) {

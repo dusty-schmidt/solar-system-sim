@@ -31,6 +31,22 @@ fn a_planet_stays_on_its_orbit() {
     assert!((length(sim.position[0]) - 1.0).abs() < 1e-4, "{:?}", sim.position[0]);
 }
 
+/// Two giants: one dives to 0.15 AU from the star, where a step is too long, and the other moves the star meanwhile.
+#[test]
+fn a_giant_thrown_close_to_the_star_keeps_its_energy() {
+    let mut sim = Sim::empty(settings(json!({ "drag": false, "gasAccretion": false })), None);
+    let (size, closest, farthest) = (4.0, 0.15, 7.85);
+    let speed = (G * (2.0 / farthest - 1.0 / size)).sqrt();
+    assert_eq!(closest + farthest, 2.0 * size);
+    sim.add_body([farthest, 0.0, 0.0], [0.0, speed, 0.0], 300.0 * EARTH, Matter::default(), 1);
+    sim.add_body([-20.0, 0.0, 0.3], [0.0, -(G / 20.0).sqrt(), 0.0], 300.0 * EARTH, Matter::default(), 2);
+    sim.find_pulls();
+    sim.books.start = sim.energy_and_spin();
+    let sim = run(sim, 40_000); // 400 years, 50 dives
+    let (energy, _) = sim.unexplained();
+    assert!(sim.count() == 2 && energy.abs() < 1e-4, "energy {energy}");
+}
+
 #[test]
 fn nothing_gets_lost() {
     let start = Sim::new(crowd(0.1 * EARTH), None);
@@ -40,7 +56,7 @@ fn nothing_gets_lost() {
     assert!(sim.mergers > 5);
     assert!((mass(&sim) - before).abs() < 1e-14);
     let (energy, spin) = sim.unexplained();
-    assert!(energy.abs() < 1e-4 && spin.abs() < 1e-9, "energy {energy}, spin {spin}");
+    assert!(energy.abs() < 1e-4 && spin.abs() < 1e-7, "energy {energy}, spin {spin}");
     for i in 0..sim.count() {
         let parts: f64 = all_materials(sim.mass[i], &sim.matter[i]).iter().sum();
         assert!((parts / sim.mass[i] - 1.0).abs() < 1e-9, "materials do not add up to the mass");

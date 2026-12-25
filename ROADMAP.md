@@ -6,8 +6,7 @@ Version 1.0 (2026-12-24): an engine in Rust with gravity on the graphics card, b
 3. Gas accretion: a sourced model with gap opening instead of the hard mass cap.
 4. Oort cloud: thousands of AU and millions of years, with passing stars and galactic tides. A separate mode, not this one.
 5. 3D renderer.
-6. Planets thrown close to the star: within about 0.15 AU the step is too long, and the energy error reaches 1.2% (results/NOTES.md). Now that giants stir things up more, this happens more often.
-7. Larger steps for outer bodies only. A larger step for everything is ruled out: the inner orbits and passes close to
+6. Larger steps for outer bodies only. A larger step for everything is ruled out: the inner orbits and passes close to
    the star need the small one (results/NOTES.md, Step size).
 
 ## Known limits

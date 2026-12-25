@@ -7,6 +7,16 @@ The star's pull is solved with a formula (Kepler's), and the pull of the bodies 
 accurate with steps of 0.01 yr, and energy does not slowly drift when gas and mergers are off. The star moves too: positions are measured from the
 star, velocities from the centre of mass of everything. In the literature: a democratic-heliocentric Wisdom-Holman integrator (engine/src/sim.rs).
 
+## Close to the star (engine/src/close_passes.rs)
+A heavy planet moves the star, and near the star a tiny shift means a lot: at 0.15 AU the star's pull is over 40 times stronger than at 1 AU. When giants throw a planet that far in, a step
+of 0.01 yr is too long to work out orbit and star one after the other. So:
+- A planet and what it does to the star itself are solved together, because Kepler's formula knows the exact answer for two bodies (engine/src/orbits.rs).
+- Planets of one Earth mass or more within 0.6 AU are followed in small steps, all of them together, including how every other body moves the star meanwhile.
+- The price: spin (angular momentum) used to be kept to about 1 part in a billion. With giants thrown around near the star it is now about 1 in a million, at worst 1 in 100,000. Energy, the larger
+  error, gets about 7 times better in the worst case. Numbers: results/NOTES.md.
+- The 0.6 AU is an ASSUMPTION that fits steps of 0.01 yr. Lighter bodies are not treated this way: they hardly count for the energy.
+- Shortening the steps only while a planet is near the star does not work: every change of the step length adds an error of its own.
+
 ## Sizes of the starting bodies
 - All sizes at once: dN/dm ~ m^-1.6 (`sizeSlope`), the slope that simulations of planetesimals forming in clumps of pebbles give
   (Simon et al. 2016, arXiv:1512.00009: 1.6 +- 0.1). So most bodies are small and most of the mass is in the big ones.
