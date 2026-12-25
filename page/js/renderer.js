@@ -1,4 +1,5 @@
 import { bodyColor } from './colors.js';
+import { matching } from './engine.js';
 import { EARTH } from './settings.js';
 // Draws the view from above. The simulation itself is 3D.
 // The graphics chip draws all bodies in one go, through WebGL: it gets lists of places, sizes and colours, and the two small programs
@@ -80,7 +81,7 @@ export class Renderer {
     this.uniforms = Object.fromEntries(['center', 'zoom', 'star', 'smallest', 'dull', 'shines'].map(name => [name, gl.getUniformLocation(program, name)]));
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.clearColor(5 / 255, 7 / 255, 13 / 255, 1);
-    this.masses = null; // send everything again
+    this.masses = this.looks = null; // send everything again
   }
   send(name, list, use) { const { gl } = this; gl.bindBuffer(gl.ARRAY_BUFFER, this.lists[name]); gl.bufferData(gl.ARRAY_BUFFER, list, use); }
 
@@ -107,16 +108,27 @@ export class Renderer {
     this.drawNames(f, view, width, height, sharpness, star);
   }
 
-  // Sizes and colours change only when a body does.
+  // Sizes and colours change only when a body does. In a young disk that is several times a second, and then usually one body of thousands, so
+  // the looks of the others are kept. On a phone, working them all out again would stop the picture for a moment each time.
   sendLooks(f) {
-    this.masses = f.m; this.iceLine = f.cfg.iceLine;
-    this.radius = f.m.map(bodyRadius);
-    this.send('radius', new Float32Array([GLOW, ...this.radius]), this.gl.STATIC_DRAW);
-    this.send('planet', new Float32Array([0, ...f.m.map(m => planetLike(m, f.planet))]), this.gl.STATIC_DRAW);
-    const lightestFirst = Uint16Array.from(f.m.keys()).sort((a, b) => f.m[a] - f.m[b]).map(i => i + 1); // so no small body covers a planet
-    this.gl.bufferData(this.gl.ELEMENT_ARRAY_BUFFER, lightestFirst, this.gl.STATIC_DRAW);
-    const bodies = Array.from(f.id, (id, i) => bodyColor(id, f.origin[i] / f.cfg.iceLine, f.gas[i] / f.m[i]));
-    this.send('color', new Uint8Array([0, 0, 0, ...bodies.flat()]), this.gl.STATIC_DRAW);
+    const n = f.m.length, known = this.iceLine === f.cfg.iceLine && this.looks, looks = { of: f, radius: new Float32Array(n + 1), color: new Uint8Array(3 * (n + 1)) }; // first the star
+    const planet = new Float32Array(n + 1), places = known ? matching(known.of.id, f.id) : null, small = [], large = [];
+    looks.radius[0] = GLOW;
+    for (let i = 0; i < n; i++) {
+      const j = places ? places[i] : i, to = 3 * (i + 1), from = 3 * (j + 1);
+      if (known && j >= 0 && known.of.m[j] === f.m[i] && known.of.gas[j] === f.gas[i] && known.of.origin[j] === f.origin[i]) {
+        looks.radius[i + 1] = known.radius[j + 1];
+        for (let k = 0; k < 3; k++) looks.color[to + k] = known.color[from + k];
+      } else {
+        looks.radius[i + 1] = bodyRadius(f.m[i]);
+        looks.color.set(bodyColor(f.id[i], f.origin[i] / f.cfg.iceLine, f.gas[i] / f.m[i]), to);
+      }
+      if (f.m[i] > 0.1 * f.planet) { planet[i + 1] = planetLike(f.m[i], f.planet); large.push(i + 1); } else small.push(i + 1);
+    }
+    this.masses = f.m; this.iceLine = f.cfg.iceLine; this.looks = looks; this.radius = looks.radius.subarray(1);
+    for (const [name, list] of Object.entries({ radius: looks.radius, planet, color: looks.color })) this.send(name, list, this.gl.STATIC_DRAW);
+    large.sort((a, b) => f.m[a - 1] - f.m[b - 1]); // the heaviest last, so no small body covers a planet
+    this.gl.bufferData(this.gl.ELEMENT_ARRAY_BUFFER, Uint16Array.from(small.concat(large)), this.gl.STATIC_DRAW);
   }
 
   // A ring around the chosen body. In the planets view also the name of every planet, largest first; a name that would cover another one moves

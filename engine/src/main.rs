@@ -2,9 +2,10 @@
 //! `solar-engine measure` runs without a page and prints how long each part of a step takes.
 use solar_engine::card::Card;
 use solar_engine::launch::{PORTS, already_runs, listen, open_browser};
+use solar_engine::picture::Screen;
 use solar_engine::server::Server;
 use solar_engine::settings::Settings;
-use solar_engine::show::{Message, Request, Screen, Show};
+use solar_engine::show::{Message, Request, Show};
 use solar_engine::sim::{Seconds, Sim};
 use std::path::PathBuf;
 use std::sync::{Arc, mpsc::channel};

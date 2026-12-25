@@ -4,6 +4,7 @@
 use crate::auto::{Auto, HOLD_SECONDS, pace, settled};
 use crate::card::Card;
 use crate::disk::Random;
+use crate::picture::{Body, Picture, Screen, pack};
 use crate::settings::*;
 use crate::sim::Sim;
 use crate::vectors::{along, length};
@@ -11,8 +12,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender};
-use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 const PICTURE_EVERY: Duration = Duration::from_millis(50);
@@ -60,22 +61,6 @@ pub struct Message {
     pub viewer: usize,
     pub request: Request,
     pub answer: Sender<String>, // JSON
-}
-
-/// The newest picture, and a bell that rings when there is a newer one.
-#[derive(Default)]
-pub struct Screen {
-    pub picture: Mutex<Arc<Picture>>,
-    pub bell: Condvar,
-}
-
-/// Both parts are a short JSON text followed by lists of 32-bit numbers; page/js/engine.js unpacks them.
-#[derive(Default)]
-pub struct Picture {
-    pub number: usize,
-    pub frame: Vec<u8>,       // where everything is
-    pub bodies: Arc<Vec<u8>>, // masses, gas and origins, sent only when they have changed
-    pub bodies_number: usize,
 }
 
 /// What is remembered besides the run itself.
@@ -126,8 +111,7 @@ pub struct Show {
     diagnostics_next: Instant,
     detail_next: Instant,
     save_next: Instant,
-    bodies: Arc<Vec<u8>>,
-    bodies_number: usize,
+    bodies: Arc<Vec<Body>>,
     bodies_changes: usize,
     pictures: usize,
     error: Option<String>,
@@ -167,7 +151,6 @@ impl Show {
             detail_next: now,
             save_next: now + SAVE_EVERY,
             bodies: Arc::default(),
-            bodies_number: 0,
             bodies_changes: usize::MAX,
             pictures: 0,
             error,
@@ -402,15 +385,14 @@ impl Show {
         }
         if self.bodies_changes != sim.changes {
             self.bodies_changes = sim.changes;
-            self.bodies_number += 1;
-            let ids = sim.id.iter().flat_map(|id| id.to_le_bytes());
             let origins = sim.history.origins();
-            // A body from an old save without a record: where it is now is the best guess.
-            let origin = |(id, position): (&u32, &[f64; 3])| origins.get(id).copied().unwrap_or(length(*position));
-            let numbers =
-                sim.mass.iter().copied().chain(sim.matter.iter().map(|m| m.gas)).chain(sim.id.iter().zip(&sim.position).map(origin));
-            let header = json!({ "type": "bodies", "n": sim.count() });
-            self.bodies = Arc::new(pack(&header, ids.chain(bytes(numbers))));
+            let body = |i: usize| {
+                let id = sim.id[i];
+                // A body from an old save without a record: where it is now is the best guess.
+                let origin = origins.get(&id).copied().unwrap_or(length(sim.position[i]));
+                Body { id, mass: sim.mass[i] as f32, gas: sim.matter[i].gas as f32, origin: origin as f32 }
+            };
+            self.bodies = Arc::new((0..sim.count()).map(body).collect());
         }
 
         // At a slow pace a step comes only every few seconds, so in between every body is drawn a little farther along its way.
@@ -420,7 +402,7 @@ impl Show {
         let bodies = sim.position.iter().zip(&sim.velocity).map(drawn);
         let events: Vec<Value> = sim.events.iter().rev().take(12).rev().map(|(t, text)| json!({ "t": t, "text": text })).collect();
         let header = json!({
-            "type": "frame", "t": sim.time, "n": sim.count(), "cfg": sim.settings,
+            "type": "frame", "t": sim.time, "shown": sim.time + ahead, "n": sim.count(), "cfg": sim.settings,
             "planet": sim.settings.planet_mass(), "diag": self.diagnostics, "events": events, "error": self.error,
             "playing": self.memory.playing, "speed": self.memory.speed, "pace": self.memory.auto.as_ref().map(|_| self.pace()),
             "fastest": 1.0 / self.year_takes, "actual": self.progress.speed.unwrap_or(self.pace()).min(self.pace()),
@@ -429,9 +411,8 @@ impl Show {
         self.pictures += 1;
         let picture = Picture {
             number: self.pictures,
-            frame: pack(&header, bytes(bodies.flat_map(|[x, y, _]| [x, y]))), // seen from above
+            frame: pack(&header, bodies.flat_map(|[x, y, _]| [x, y]).flat_map(|v| (v as f32).to_le_bytes())), // seen from above
             bodies: self.bodies.clone(),
-            bodies_number: self.bodies_number,
         };
         *self.screen.picture.lock().unwrap() = Arc::new(picture);
         self.screen.bell.notify_all();
@@ -451,20 +432,6 @@ impl Sim {
             "gravity": self.card.as_ref().map_or(format!("{} processor threads", rayon::current_num_threads()), |c| c.name.clone()),
         })
     }
-}
-
-fn bytes(numbers: impl Iterator<Item = f64>) -> impl Iterator<Item = u8> {
-    numbers.flat_map(|v| (v as f32).to_le_bytes())
-}
-
-/// The length of the text, the text, and the numbers. Spaces after the text let the numbers start at a multiple of 4.
-fn pack(header: &Value, numbers: impl Iterator<Item = u8>) -> Vec<u8> {
-    let mut text = header.to_string().into_bytes();
-    text.resize(text.len().next_multiple_of(4), b' ');
-    let mut packed = (text.len() as u32).to_le_bytes().to_vec();
-    packed.extend(text);
-    packed.extend(numbers);
-    packed
 }
 
 /// Writes a new file first and then lets it take the place of the old one. If the power fails halfway, the old one is still there.
@@ -504,6 +471,19 @@ mod tests {
         std::fs::remove_dir_all(&folder).unwrap();
         assert!(again.memory.playing && again.memory.auto.unwrap().cycle == 2);
         assert_eq!(again.sim.settings.seed, show.sim.settings.seed);
+    }
+
+    #[test]
+    fn a_picture_says_which_year_it_shows() {
+        let folder = std::env::temp_dir().join(format!("solar-engine-shown-{}", std::process::id()));
+        let mut show = show_in(&folder);
+        show.owed = 0.4 * show.sim.settings.dt; // less than a step, so the bodies are only drawn a little farther
+        show.make_picture();
+        std::fs::remove_dir_all(&folder).unwrap();
+        let picture = show.screen.picture.lock().unwrap().clone();
+        let length = u32::from_le_bytes(picture.frame[..4].try_into().unwrap()) as usize;
+        let header: Value = serde_json::from_slice(&picture.frame[4..4 + length]).unwrap();
+        assert!(header["t"] == show.sim.time && header["shown"] == show.sim.time + show.owed);
     }
 
     #[test]

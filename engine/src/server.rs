@@ -4,8 +4,9 @@
 //! Every connection has a thread of its own. Most just ask for a file; a page then opens one more connection, a "web socket",
 //! that stays open and carries messages both ways.
 use crate::page;
+use crate::picture::{Screen, differences};
 use crate::settings;
-use crate::show::{Message, Request, Screen};
+use crate::show::{Message, Request};
 use serde_json::json;
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -19,8 +20,9 @@ use tungstenite::{Error, WebSocket, handshake::derive_accept_key};
 
 const LONGEST_REQUEST: u64 = 16 * 1024;
 /// Other devices get at most 5 pictures a second and move the bodies in between by themselves (page/js/motion.js). They may
-/// be on mobile internet, which can be slow and cost money.
+/// be on mobile internet, which can be slow and cost money. Pictures of many bodies are large, so those come less often.
 const PAUSE_FOR_OTHERS: Duration = Duration::from_millis(200);
+const BYTES_PER_SECOND: f64 = 200e3;
 /// Pictures on their way to a viewer. With more, a slow connection would fill up with old ones, and the viewer fall behind.
 const ON_THEIR_WAY: usize = 2;
 const LARGEST_RUN: usize = 256 * 1024 * 1024; // a saved run sent by the page, in bytes
@@ -87,8 +89,8 @@ impl Server {
         let (answer, answers) = channel::<String>();
         let ended = |e: Error| std::io::Error::other(e);
         socket.send(json!({ "type": "hello", "here": here, "control": control }).to_string().into()).map_err(ended)?;
-        let pause = if here { Duration::ZERO } else { PAUSE_FOR_OTHERS };
-        let (mut seen, mut seen_bodies, mut on_their_way, mut last) = (0, 0, 0, None::<Instant>);
+        let (mut seen, mut on_their_way, mut last, mut pause) = (0, 0, None::<Instant>, Duration::ZERO);
+        let mut known = Arc::default(); // the bodies that the viewer knows about
         loop {
             // Wait for a new picture, but not for long: the viewer may have something to say.
             let ready = on_their_way < ON_THEIR_WAY && last.is_none_or(|sent| sent.elapsed() >= pause);
@@ -98,9 +100,12 @@ impl Server {
             let picture = wait.0.clone();
             drop(wait);
             if ready && picture.number != seen {
-                if picture.bodies_number != seen_bodies {
-                    socket.send(picture.bodies.to_vec().into()).map_err(ended)?;
-                    seen_bodies = picture.bodies_number;
+                if !Arc::ptr_eq(&picture.bodies, &known) {
+                    socket.send(differences(&known, &picture.bodies).into()).map_err(ended)?;
+                    known = picture.bodies.clone();
+                }
+                if !here {
+                    pause = PAUSE_FOR_OTHERS.max(Duration::from_secs_f64(picture.frame.len() as f64 / BYTES_PER_SECOND));
                 }
                 socket.send(picture.frame.clone().into()).map_err(ended)?;
                 seen = picture.number;
