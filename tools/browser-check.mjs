@@ -88,7 +88,7 @@ try {
   const main = await openTab(HERE);
   check((await main.text('#version')) === `v${APP_VERSION}` && (await main.js('F.n')) === 2500, 'a new run is ready');
   await main.type('speed', '0');
-  check(await main.until("document.getElementById('speedv').innerText === '6 hours' && document.getElementById('yearTakes').innerText === 'A year takes 24 minutes.'"), 'the slowest speed is 6 hours per second');
+  check(await main.until("document.getElementById('speedv').innerText === '6 hours' && document.getElementById('yearTakes').textContent === 'A year takes 24 minutes.'"), 'the slowest speed is 6 hours per second');
   await main.type('speed', '1'); await main.press('play');
   check(await main.until('F.playing && F.t >= 0.01', 20), 'a slow run still steps forward');
 
@@ -114,7 +114,7 @@ try {
   await main.press('restart'); await main.type('speed', '99');
   check(await main.until('F.cfg.n === 300 && F.diag.mergers > 20 && F.n < 300 && F.t > 20', 40), 'a run with 400 Earth masses plays, and bodies merge');
   await main.js("document.getElementById('speed').blur()");
-  check(await main.until("document.getElementById('speedv').innerText.endsWith('(full speed)') && F.actual < 100 && Math.abs(F.actual / F.fastest - 1) < 0.5"), 'the page shows the speed that is really reached');
+  check(await main.until("document.getElementById('yearTakes').textContent.startsWith('As fast as it can.') && F.actual < 100 && Math.abs(F.actual / F.fastest - 1) < 0.5"), 'the page shows the speed that is really reached');
 
   // A device from outside the owner's network sees the same run, but cannot change it.
   const phone = await openTab(AWAY, true);
@@ -130,15 +130,17 @@ try {
 
   // The owner's phone controls the run too, unless it is set to view only.
   const own = await openTab(TAILSCALE, true), hidden = "document.getElementById('play').offsetParent === null";
-  check(await own.until("document.getElementById('play').offsetParent && document.getElementById('play').innerText === 'Play'"), "the owner's phone has the controls");
+  check(await own.until("document.getElementById('play').offsetParent && document.getElementById('play').ariaLabel === 'Play'"), "the owner's phone has the controls");
   check(await own.js("document.documentElement.scrollWidth <= innerWidth && document.getElementById('menu').scrollWidth <= innerWidth"), 'and they fit on its screen');
+  check(await own.js("{ const year = document.getElementById('year'), before = year.innerText; year.innerText = 'Year 1,234,567'; document.body.style.zoom = 1.4; const fits = year.scrollWidth <= year.clientWidth && year.getBoundingClientRect().right <= document.getElementById('planetsView').getBoundingClientRect().left; document.body.style.zoom = ''; year.innerText = before; fits; }"), 'a long year does not end up behind the buttons, also with large letters');
+  check(await own.js("{ const box = document.getElementById('speedBox'), slider = document.getElementById('speed'), away = !slider.checkVisibility({ contentVisibilityAuto: true }); box.open = true; const r = document.querySelector('.popup').getBoundingClientRect(); const fits = r.left >= 0 && r.right <= innerWidth && r.height > 0; box.open = false; away && fits; }"), 'the speed slider is tucked away, and fits when it is opened');
   await own.press('menuButton');
   check(await own.js("[...document.querySelectorAll('#menu > details')].every(e => { e.open = true; const m = document.getElementById('menu'); return m.offsetParent === null && m.offsetHeight > 0 && m.scrollWidth <= innerWidth && document.querySelectorAll('#menu > details[open]').length === 1; })"), 'the menu fits on it too, with one section open at a time');
   await own.press('menuButton');
   check(await own.js("document.getElementById('menu').hidden"), 'and closes again');
   await main.type('n', '77');
   await own.press('play');
-  check(await main.until('F.playing') && await own.until("document.getElementById('play').innerText === 'Pause'"), 'its Play button starts the run for everyone');
+  check(await main.until('F.playing') && await own.until("document.getElementById('play').ariaLabel === 'Pause'"), 'its Play button starts the run for everyone');
   await own.type('speed', '3');
   await main.send('Page.bringToFront'); // a tab in the background does not draw
   check(await main.until("document.getElementById('speedv').innerText === '7 days'"), 'its speed slider works, and the computer shows the new speed');
@@ -168,7 +170,7 @@ try {
 
   // What floats over the sky, and the numbers in the menu.
   check(await main.js("document.getElementById('year').innerText === `Year ${Math.floor(F.t)}` && document.getElementById('counts').innerText.startsWith(`${F.n}\\u00a0bodies`)"), 'the year and the number of bodies float over the sky');
-  check(await main.js("[...document.querySelectorAll('#sizes tbody tr')].reduce((a, r) => a + Number(r.cells[1].innerText), 0) === F.n && Math.abs([...document.querySelectorAll('#sizes tbody i')].reduce((a, i) => a + parseFloat(i.style.width), 0) - 100) < 0.01"), 'every body is in one of the sizes, and their shares of the mass add up');
+  check(await main.js("[...document.querySelectorAll('#sizes tbody tr')].reduce((a, r) => a + Number(r.cells[1].textContent.replaceAll(',', '')), 0) === F.n && Math.abs([...document.querySelectorAll('#sizes tbody i')].reduce((a, i) => a + parseFloat(i.style.width), 0) - 100) < 0.01"), 'every body is in one of the sizes, and their shares of the mass add up');
   await main.press('menuButton'); await main.js("document.getElementById('numbersSection').open = true");
   check(await main.until("[...document.querySelectorAll('#numbers tr')].some(r => r.innerText.startsWith('merged') && Number(r.cells[1].innerText) === F.diag.mergers)"), 'all numbers are in the menu, also during a pause');
 
@@ -235,7 +237,7 @@ try {
   check(await main.until("document.getElementById('speed').disabled && F.playing && F.pace <= 0.1"), 'auto mode plays at its own pace');
   const button = JSON.parse(await main.js("{ const b = document.getElementById('screen'); JSON.stringify(b.getBoundingClientRect()) }"));
   await main.click(button.x + button.width / 2, button.y + button.height / 2);
-  check(await main.until("['speedBar', 'buttons', 'events', 'sizes'].every(id => getComputedStyle(document.getElementById(id)).display === 'none') && document.getElementById('caption').innerText.startsWith('cycle 1') && document.getElementById('year').offsetHeight > 0"), 'full screen shows the system, the year and a caption');
+  check(await main.until("['pace', 'menuButton', 'events', 'sizes'].every(id => getComputedStyle(document.getElementById(id)).display === 'none') && document.getElementById('caption').innerText.startsWith('cycle 1') && document.getElementById('year').offsetHeight > 0"), 'full screen shows the system, the year and a caption');
   await main.js('document.exitFullscreen()'); await main.press('auto');
   check(await main.until("!document.getElementById('speed').disabled && F.pace === null"), 'auto mode switches off');
   check(errors.length === 0, `no page errors${errors.length ? `: ${errors.join(' | ')}` : ''}`);
