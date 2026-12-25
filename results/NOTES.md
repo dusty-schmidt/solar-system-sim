@@ -61,8 +61,10 @@ more are flung out for good within this time. The largest energy errors come fro
 | gas around giants (`moonGas`) | runs | years | held for over 100 years, in all runs together | the longest | moons at the end | mergers per run |
 |---|---|---|---|---|---|---|
 | none (version 1.6) | 3 | 1,100 | 4 | over 1,000 | 1 | 65 to 77 |
+| 10 | 4 | 6,000 | 2 | 4,482 | 1, for 11 years | 82 to 99 |
 | 30 | 4 | 6,000 | 5 | 5,166 | 1 | 93 to 100 |
 | 100 | 4 | 6,000 | 15 | 3,909 | 1 | 91 to 117 |
+| 300 | 4 | 6,000 | at least 25 | 1,970 | 0 | 124 to 140 |
 | 1,000 | 1 | 2,500 | at least 8 | 668 | 0 | 172 |
 
 - Giants catch a body every few years even without that gas, but nearly all are off again within a few loops.

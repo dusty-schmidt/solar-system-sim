@@ -98,7 +98,8 @@ impl Sim {
         if self.steps % self.steps_per_year() != 0 {
             return;
         }
-        let planets: Vec<usize> = (0..self.count()).filter(|&i| self.mass[i] >= self.settings.planet_mass()).collect();
+        let least = self.settings.planet_mass(); // takes a moment to work out, so only once
+        let planets: Vec<usize> = (0..self.count()).filter(|&i| self.mass[i] >= least).collect();
         let before = std::mem::take(&mut self.history.moons);
         for i in 0..self.count() {
             let Some(&planet) = planets.iter().find(|&&planet| self.is_held_by(planet, i)) else { continue };
