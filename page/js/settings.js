@@ -20,14 +20,15 @@ export const BOXES = {
   seed: { whole: true },
 };
 
-// Starting points offered on the page. Each lists only what differs from the defaults.
+// Starting points offered on the page. Each lists only what differs from the defaults. The heavy disks are packed less towards the star:
+// more material there only makes giants where rocky planets could be (results/NOTES.md).
 export const PRESETS = {
   default: { label: 'Default', config: {} },
   quick: { label: 'Quick look (few bodies)', config: { n: 300 } },
-  'quick-giants': { label: 'Quick giants', config: { n: 300, diskMass: 400 * EARTH } },
+  'quick-giants': { label: 'Quick giants', config: { n: 300, diskMass: 400 * EARTH, diskSlope: 1 } },
   slower: { label: 'Slower growth, closer to real', config: { radiusInflation: 10 } },
-  'slower-giants': { label: 'Slower growth, heavy disk', config: { radiusInflation: 10, diskMass: 240 * EARTH } },
-  'heavy-disk': { label: 'Heavy disk', config: { diskMass: 240 * EARTH } },
+  'slower-giants': { label: 'Slower growth, heavy disk', config: { radiusInflation: 10, diskMass: 240 * EARTH, diskSlope: 1 } },
+  'heavy-disk': { label: 'Heavy disk', config: { diskMass: 240 * EARTH, diskSlope: 1 } },
   crowd: { label: 'Crowd (10,000 bodies)', config: { n: 10000 } },
   equal: { label: 'Equal bodies', config: { sizeRange: 1 } },
   rubble: { label: 'Planets among rubble (5,000 bodies)', config: { n: 5000, sizeRange: 10000 } },
