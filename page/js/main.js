@@ -8,7 +8,8 @@ import { DetailWindow } from './detail.js';
 import { Engine } from './engine.js';
 import { Motion } from './motion.js';
 import { Renderer } from './renderer.js';
-import { BOXES, EARTH, PRESETS, SETTINGS, complete, sameConfig } from './settings.js';
+import { FULL_SPEED, STEPS, showReadouts } from './readouts.js';
+import { BOXES, PRESETS, SETTINGS, complete, earths, sameConfig } from './settings.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('view'), camera = new Camera(canvas);
@@ -20,7 +21,6 @@ const status = text => { $('status').textContent = text; };
 let renderer;
 try { renderer = new Renderer(canvas, $('names'), () => render()); } catch (e) { status(e.message); throw e; }
 const tidy = v => +v.toPrecision(6); // for the boxes: 30, not 30.000000000000004
-const earths = m => +(m / EARTH).toPrecision(3);
 $('version').textContent = `v${APP_VERSION}`;
 $('colors').style.background = legendColors();
 
@@ -62,17 +62,9 @@ function bringOldPresets() {
 }
 
 // ---- showing the run ----
-// Speeds are simulated years per second. The slider has these steps, in days, and one more at the end: as fast as the computer can.
-const DAYS = 365.25, STEPS = [0.25, 1, 3, 7, 14, DAYS / 12, DAYS / 4, DAYS / 2, ...[1, 2, 5, 10, 20, 50, 100].map(years => years * DAYS)].map(days => days / DAYS);
-const FULL_SPEED = 1000;
+// The slider has a step for each of STEPS, and one more at the end: as fast as the computer can.
 let steps = STEPS.length; // how many of them this computer can keep up with
-const amount = (v, unit) => `${+v.toPrecision(2)} ${unit}${+v.toPrecision(2) === 1 ? '' : 's'}`;
-const span = years => { // 0.25 is '3 months'
-  const days = years * DAYS;
-  return days < 0.95 ? amount(24 * days, 'hour') : days < 28 ? amount(days, 'day') : years < 0.95 ? amount(12 * years, 'month') : amount(years, 'year');
-};
-const lasts = seconds => seconds < 90 ? amount(seconds, 'second') : amount(seconds / 60, 'minute');
-function showSpeed(f) {
+function showSlider(f) {
   const slider = $('speed');
   if (document.activeElement !== slider) { // not while someone is moving it
     while (steps > 1 && STEPS[steps - 1] > f.fastest) steps--;
@@ -81,42 +73,13 @@ function showSpeed(f) {
     slider.max = steps; slider.value = Math.min(steps, Math.max(0, f.speed >= FULL_SPEED ? steps : nearest));
   }
   slider.disabled = f.pace !== null;
-  const full = f.pace === null && f.speed >= FULL_SPEED, speed = full && !f.playing ? f.fastest : f.actual;
-  $('speedv').textContent = span(speed) + (full ? ' (full speed)' : '');
-  $('year').textContent = [speed < 0.95 && `A year takes ${lasts(1 / speed)}.`, !full && speed < 0.9 * (f.pace ?? f.speed) && 'It cannot go faster now.'].filter(Boolean).join(' ');
 }
 function showRun() {
-  const f = frame, d = f.diag, isAuto = f.pace !== null, solids = earths(f.cfg.diskMass), usual = earths(SETTINGS.diskMass.default);
-  $('play').textContent = f.playing ? 'Pause' : 'Play';
-  $('auto').checked = isAuto;
-  showSpeed(f);
-  $('caption').textContent = [isAuto && `cycle ${f.cycle}`, `year ${Math.floor(f.t).toLocaleString('en')}`, `${f.n} bodies`,
-    `${+f.cfg.starMass.toPrecision(2)} x Sun`, `${solids} Earth masses of solids`, !f.playing ? 'paused' : `${span(f.actual)} per second`, `v${APP_VERSION}`].filter(Boolean).join('  \u00b7  ');
-  $('boost').hidden = solids <= 1.01 * usual;
-  $('boost').textContent = `BOOSTED RUN: ${solids} Earth masses of solids (default ${usual})`;
-  if (f.error) status(f.error);
-  const lines = [['t', `${f.t.toFixed(1)} yr`], ['bodies', f.n]];
-  lines.push(['mergers', d.mergers], ['bounces', d.hitRuns], ['broken', d.broken], ['into star', d.accreted], ['flung out', d.flung], ['star', `${d.starMass.toFixed(6)} Sun`], ['disk', `${(d.diskMass / EARTH).toPrecision(4)} Earth`],
-    ['ice', `${(100 * d.iceMass / d.diskMass).toFixed(1)}%`], ['gas', `${(d.gasMass / EARTH).toPrecision(3)} Earth`], ['gas left', `${(d.gasLeft / EARTH).toPrecision(3)} Earth`], ['gas fades', `in ${(+f.cfg.gasTau.toPrecision(2)).toLocaleString('en')} yr`],
-    ['giants', d.giants], ['moons', d.moons], ['largest', `${d.largestEarth.toPrecision(3)} Earth`], ['dE/E', d.dE.toExponential(1)], ['dL/L', d.dL.toExponential(1)], ['gravity', d.gravity]);
-  if (motion) lines.push(['drawn', smoothness()]);
-  $('diag').textContent = lines.map(([k, v]) => `${k.padEnd(11)} ${v}`).join('\n');
-  $('log').textContent = f.events.slice().reverse().map(e => `year ${e.t.toFixed(0)}: ${e.text}`).join('\n') || 'Nothing big yet';
-  histogram(f.m);
-}
-function histogram(m) { // mass bins relative to the lightest body: each covers 2x, or 4x, 8x... when the masses spread wider
-  const c = $('hist'), g = c.getContext('2d'), bins = new Array(12).fill(0);
-  let lo = Infinity, hi = 0;
-  for (const v of m) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
-  const wide = Math.floor(Math.log2(hi / lo) / 12) + 1, short = v => v < 1000 ? String(v) : v < 1e6 ? `${Math.floor(v / 1000)}k` : `${Math.floor(v / 1e6)}M`;
-  for (const v of m) bins[Math.min(11, Math.floor(Math.log2(v / lo) / wide + 1e-6))]++;
-  const top = Math.log(1 + Math.max(...bins));
-  g.clearRect(0, 0, c.width, c.height);
-  bins.forEach((n, k) => {
-    const h = n ? 60 * Math.log(1 + n) / top : 0;
-    g.fillStyle = '#9fd0ff'; g.fillRect(k * 19, 64 - h, 17, h);
-    g.fillStyle = '#aaa'; g.font = '9px monospace'; g.fillText(short(2 ** (k * wide)), k * 19, 76);
-  });
+  $('play').textContent = frame.playing ? 'Pause' : 'Play';
+  $('auto').checked = frame.pace !== null;
+  showSlider(frame);
+  if (frame.error) status(frame.error);
+  showReadouts(frame, motion && smoothness());
 }
 // Draws once per refresh of the screen, however often something changes. Drawing every picture that arrives could take longer than the time
 // until the next one, and then the page would fall behind and freeze.
@@ -131,7 +94,7 @@ function render() {
     if (frame) renderer.draw(frame, view);
   });
 }
-const drawings = []; // when, in the last few seconds; shown under Diagnostics, to tell a slow phone from a slow connection
+const drawings = []; // when, in the last few seconds; shown under All numbers, to tell a slow phone from a slow connection
 function smoothness() {
   while (drawings.length > 2 && drawings[0] < drawings.at(-1) - 5000) drawings.shift();
   if (drawings.length < 2) return '-';
@@ -219,20 +182,35 @@ $('import').onchange = async e => {
 };
 
 // ---- looking around: these stay on this page ----
-function select(id) { view.selected = id; if (id === null) detail.hide(); engine.send({ type: 'select', id }); render(); }
+function select(id) { view.selected = id; if (id === null) detail.hide(); else openMenu(false); engine.send({ type: 'select', id }); render(); }
 const detail = new DetailWindow($('detail'), { onClose: () => select(null), onSelect: select });
-// Full screen, with only the system and a caption. Esc leaves it. The computer is asked not to blank the screen meanwhile.
+// The menu and the details of a body share the right side, so opening one closes the other.
+function openMenu(open) {
+  if (open && view.selected !== null) select(null);
+  $('menu').hidden = !open; $('menuButton').setAttribute('aria-expanded', open);
+  if (frame) showRun(); // "All numbers" is only kept up to date while it can be seen
+}
+$('numbersSection').ontoggle = () => { if (frame) showRun(); };
+$('menuButton').onclick = () => openMenu($('menu').hidden);
+$('menu').querySelector('.close').onclick = () => openMenu(false);
+// Two of the readouts fold up. Each browser remembers how; at first they are open where there is room.
+for (const id of ['events', 'sizes']) {
+  const key = `solar-sim-${id}`;
+  $(id).open = (localStorage.getItem(key) ?? (innerWidth > 700 ? 'open' : 'folded')) === 'open';
+  $(id).ontoggle = () => localStorage.setItem(key, $(id).open ? 'open' : 'folded');
+}
+// Full screen, with only the system and a few numbers. Esc leaves it. The computer is asked not to blank the screen meanwhile.
 let wakeLock = null;
 async function keepAwake() {
   try { if (document.fullscreenElement && !document.hidden) wakeLock = await navigator.wakeLock.request('screen'); else await wakeLock?.release(); } catch { /* browsers may refuse */ }
 }
-$('planetsView').checked = view.planets;
-$('planetsView').onchange = e => { view.planets = e.target.checked; localStorage.setItem('solar-sim-planets-view', view.planets ? 'yes' : 'no'); render(); };
+$('planetsView').setAttribute('aria-pressed', view.planets);
+$('planetsView').onclick = () => { view.planets = !view.planets; $('planetsView').setAttribute('aria-pressed', view.planets); localStorage.setItem('solar-sim-planets-view', view.planets ? 'yes' : 'no'); render(); };
 $('screen').onclick = () => document.documentElement.requestFullscreen().catch(e => status(`Full screen failed: ${e.message}`));
 document.addEventListener('fullscreenchange', () => { document.body.classList.toggle('screen', !!document.fullscreenElement); if (frame) camera.fit(frame.cfg); render(); keepAwake(); });
 document.addEventListener('visibilitychange', keepAwake);
 window.addEventListener('resize', () => { if (frame && document.fullscreenElement) camera.fit(frame.cfg); render(); });
-window.addEventListener('keydown', e => { if (e.key === 'Escape') select(null); });
+window.addEventListener('keydown', e => { if (e.key === 'Escape') { select(null); openMenu(false); } });
 
 // Wheel or two fingers zoom, dragging moves the view, and a click picks a body.
 const zoom = factor => { camera.zoom(factor); render(); };

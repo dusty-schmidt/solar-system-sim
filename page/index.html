@@ -1,75 +1,77 @@
 <!doctype html>
+<html lang="en">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Solar system formation</title>
-<link rel="icon" href="data:,">
-<style>
-:root{color-scheme:dark}*{box-sizing:border-box}
-body{margin:0;display:flex;height:100vh;background:#05070d;color:#dde;font:13px monospace}
-#sky{flex:1;min-width:0;position:relative}#sky canvas{position:absolute;width:100%;height:100%}#view{touch-action:none}#names{pointer-events:none}aside{width:264px;padding:8px;overflow:hidden auto;background:#111522}
-input[type=number]{width:70px}select,input[type=file]{max-width:100%}pre{margin:4px 0;white-space:pre-wrap}h4{margin:10px 0 2px}#log{max-height:110px;overflow:auto;white-space:pre-wrap}
-@media (max-width:700px){body{flex-direction:column;height:100dvh}#sky{flex:none;width:100%;height:60dvh}aside{width:auto;flex:1;min-height:0}button,input[type=number]{min-height:36px}}
-#detail{position:fixed;left:12px;top:12px;width:390px;max-height:calc(100vh - 24px);overflow:auto;box-sizing:border-box;padding:0 14px 12px;background:#111522;border:1px solid #2c3450;border-radius:8px;box-shadow:0 8px 30px #000a;font-variant-numeric:tabular-nums}
-#detail[hidden],#detail [hidden]{display:none}#detail header{position:sticky;top:0;z-index:1;display:flex;justify-content:space-between;align-items:center;padding:8px 0;background:#111522;font-size:15px;cursor:move;touch-action:none}
-#detail button{background:none;border:0;color:inherit;font:inherit;cursor:pointer}#detail .close{font-size:22px;padding:0 8px;min-height:32px}#detail .link{padding:0;color:#8fc0f8;text-decoration:underline;min-height:0}
-#detail h4{margin:16px 0 6px}#detail p{margin:6px 0}#detail .note,#detail small,#detail .tiles span,#detail th{color:#9aa3bd;font-weight:normal}
-#detail .tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}#detail .tiles div{background:#1a2033;border-radius:6px;padding:6px 8px}#detail .tiles span,#detail .tiles strong{display:block}#detail .tiles strong{font-size:18px}#detail .tiles small{font-size:11px}
-#detail table{width:100%;border-collapse:collapse}#detail td,#detail th{padding:2px 0;text-align:left}#detail td:last-child,#detail th:last-child{text-align:right}
-#detail .bars td:first-child{width:96px}#detail .bars td:last-child{width:52px}.track{display:block;padding:4px 0}.track i{display:block;height:10px;background:#338ced;border-radius:0 4px 4px 0}
-.stack{display:flex;gap:2px;height:28px}.stack i{min-width:2px;border-radius:4px;font-style:normal;color:#0b0d14;line-height:28px;padding-left:0;text-indent:6px;white-space:nowrap}
-.legend{display:flex;flex-wrap:wrap;gap:4px 12px;margin:6px 0}.legend i,.key{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px}
-#detail svg{display:block;width:100%}#detail svg text{fill:#9aa3bd;font-size:11px}#detail path{fill:none;stroke:#338ced;stroke-width:2}#detail circle{fill:#338ced;stroke:#111522;stroke-width:2}.grid,#detail .orbit{stroke:#2c3450}#detail .orbit{fill:none;stroke:#4a5578}#detail .planet{fill:#c878ff}#detail circle[data-body]{cursor:pointer}#detail rect{fill:transparent}.cross{visibility:hidden}.cross line{stroke:#9aa3bd}#detail svg:hover .cross{visibility:visible}
-.tip{position:absolute;z-index:2;background:#2c3450;padding:3px 7px;border-radius:4px;pointer-events:none;white-space:nowrap}
-@media (max-width:700px){#detail{left:0!important;top:auto!important;bottom:0;width:100%;max-height:60dvh;border-radius:12px 12px 0 0}#detail header{cursor:auto}#detail .close{min-width:44px;min-height:44px}}
-#caption{display:none;position:fixed;left:12px;bottom:10px;color:#7d86a3;pointer-events:none;white-space:pre-wrap;max-width:calc(100vw - 24px)}
-body.watching .control,#viewOnlyLabel[hidden]{display:none}body.screen aside{display:none}body.screen #sky{width:100%;height:100%}body.screen #caption{display:block}
-#settings{margin:6px 0}summary{cursor:pointer;padding:4px 0}#settings label{display:flex;justify-content:space-between;align-items:center;margin:3px 0}#saveForm{display:flex;gap:4px;margin-top:8px}#presetName{flex:1;min-width:0}
-@media (max-width:700px){#preset,#presetName{min-height:36px}summary{padding:10px 0}}
-</style>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="style.css">
+<!-- The sky fills the window. Everything else floats on top of it: numbers at the top left, buttons at the top right, news, speed and sizes at
+     the bottom. What is needed less often is in the menu. Only devices that may control the run show what has the class "control". -->
 <div id="sky"><canvas id="view"></canvas><canvas id="names"></canvas></div>
-<div id="caption"></div>
-<div id="detail" role="dialog" aria-label="Body details" hidden></div>
-<aside>
-<div style="text-align:right;color:#9aa3bd;font-size:11px"><a id="code" href="https://github.com/dusty-schmidt/solar-system-sim" target="_blank" rel="noopener" style="color:#8fc0f8">GitHub</a> <span id="version"></span></div>
-<div id="boost" hidden style="background:#7a3b00;color:#fff;padding:4px;margin-bottom:4px"></div>
-<pre id="status"></pre>
-<div class="control">
-<button id="play">Play</button> <label><input id="auto" type="checkbox">auto mode (leave it running)</label>
-<div style="margin-top:6px">One second shows <strong id="speedv"></strong></div>
-<input id="speed" type="range" min="0" step="1" aria-label="Speed" style="width:100%">
-<div id="year" style="color:#9aa3bd"></div>
-<h4>New run</h4>
-<select id="preset" aria-label="Preset" style="width:100%"></select>
-<div id="summary" style="margin:4px 0;color:#9aa3bd"></div>
-<button id="restart">Start this run</button>
-<details id="settings"><summary>Change settings</summary>
-<label>bodies <input id="n" type="number" min="2" max="50000"></label>
-<label>solids, Earth masses <input id="diskMass" type="number" step="any"></label>
-<label>star, x Sun (0.1-3) <input id="starMass" type="number" min="0.1" max="3" step="0.1"></label>
-<label>heaviest / lightest body <input id="sizeRange" type="number" min="1" max="10000"></label>
-<label>seed <input id="seed" type="number"></label>
-<h4>Gravity and size</h4>
-<label title="How many times too wide the bodies are, from 50 (usual, fast) to 1 (real). The gas lasts longer to match.">growth speed-up (1 = real) <input id="radiusInflation" type="number" min="1" max="50" step="any"></label>
-<label title="How many times too wide gas giants are. Wide ones swallow what comes near, narrow ones fling it away. 1.3 is real, because gas takes more room than rock.">giants too wide by (1.3 = real) <input id="giantWidth" type="number" min="1" max="50" step="any"></label>
-<label title="How strongly the gas calms orbits. With less, what a giant has stirred up stays stirred up.">gas drag, x usual (0 = none) <input id="dragStrength" type="number" min="0" max="100" step="any"></label>
-<label title="Giants that pull in gas have a disk of it around them. It slows bodies down that fly through it, so the giant can keep them as moons. It also makes moons sink towards the planet.">gas around giants (100 = usual, 0 = none) <input id="moonGas" type="number" min="0" max="1000" step="any"></label>
-<label title="Fast hits break bodies. This is how many pieces can fly off at most in one hit. More pieces look better and take more work.">pieces per hit, at most (0 = never break) <input id="pieces" type="number" min="0" max="100"></label>
-<label title="Two bodies that are both lighter than this do not pull on each other. That saves work with very many bodies. 0 means that everything pulls on everything.">small ones ignore each other below, Earth masses <input id="pullsFrom" type="number" min="0" step="any"></label>
-<form id="saveForm"><input id="presetName" placeholder="name for these settings" aria-label="Preset name" maxlength="40" required> <button>Save preset</button></form>
-</details>
-<button id="deletePreset" hidden>Delete this preset</button>
-<div style="margin-top:8px"><button id="export">Export</button> <label>Import <input id="import" type="file" accept=".json"></label></div>
+
+<div id="now">
+  <div id="year"></div>
+  <div id="counts"></div>
+  <div id="boost" hidden></div>
+  <div id="status" role="status"></div>
 </div>
-<h4>View</h4>
-<button id="screen">Full screen</button> <label id="viewOnlyLabel" title="Hides the controls here, against accidental taps. Other devices keep theirs.">
-<input id="viewOnly" type="checkbox">view only on this device</label>
-<div><label title="Puts a name and mass on every planet, and dims everything else. Only on this device."><input id="planetsView" type="checkbox">planets view (names, the rest dimmer)</label></div>
-<div>Colour: where it formed</div>
-<div id="colors" style="height:8px;border-radius:4px;margin:4px 0"></div>
-<div style="display:flex;justify-content:space-between;color:#9aa3bd"><span>near: rock</span><span>far: with ice</span></div>
-<div><span style="color:#c878ff">&#9679; gas</span> (size = mass, planets shine)</div>
-<div>Click any body for its details.</div>
-<h4>What happened</h4><pre id="log"></pre>
-<h4>Diagnostics</h4><pre id="diag"></pre>
-<h4>Mass (x lightest)</h4><canvas id="hist" width="228" height="78" style="display:block;max-width:100%"></canvas>
-<small>Planetesimals, not dust. Bodies are wider than real ones, so that planets grow in thousands of years instead of millions. Ice line, gas and collision settings are assumptions; see README.</small>
+
+<div id="buttons">
+  <button id="planetsView" aria-pressed="false" title="Puts a name and mass on every planet, and dims everything else. Only on this device.">Planets</button>
+  <button id="screen" title="Only the system and a few numbers. Esc leaves it.">Full screen</button>
+  <button id="menuButton" aria-expanded="false" aria-controls="menu">Menu</button>
+</div>
+
+<div id="bottom">
+  <details id="events"><summary></summary><div id="log"></div></details>
+  <div id="speedBar" class="control">
+    <button id="play">Play</button>
+    <input id="speed" type="range" min="0" step="1" aria-label="Speed">
+    <label title="Leave it running: slow while bodies collide, faster when it is quiet, and a new system once this one has settled."><input id="auto" type="checkbox">auto</label>
+    <div>1 second = <strong id="speedv"></strong> <span id="yearTakes"></span></div>
+  </div>
+  <div id="caption"></div>
+  <details id="sizes"><summary>Where the mass is</summary>
+    <table><thead><tr><th>each body is</th><th>bodies</th><th colspan="2">share of mass</th></tr></thead><tbody></tbody></table>
+  </details>
+</div>
+
+<div id="detail" class="window" role="dialog" aria-label="Body details" hidden></div>
+
+<aside id="menu" class="window" aria-label="Menu" hidden>
+  <header><b>Menu</b> <span><a id="code" href="https://github.com/dusty-schmidt/solar-system-sim" target="_blank" rel="noopener">GitHub</a> <span id="version"></span></span>
+    <button class="close" aria-label="Close menu">&times;</button></header>
+  <!-- Sections with the same name: opening one closes the others, so the menu stays short. -->
+  <details name="menu" class="control" open><summary>New run</summary>
+    <select id="preset" aria-label="Preset"></select>
+    <p id="summary" class="note"></p>
+    <button id="restart">Start this run</button> <button id="deletePreset" hidden>Delete this preset</button>
+    <details id="settings"><summary>Change settings</summary>
+      <label>bodies <input id="n" type="number" min="2" max="50000"></label>
+      <label>solids, Earth masses <input id="diskMass" type="number" step="any"></label>
+      <label>star, x Sun (0.1-3) <input id="starMass" type="number" min="0.1" max="3" step="0.1"></label>
+      <label>heaviest / lightest body <input id="sizeRange" type="number" min="1" max="10000"></label>
+      <label>seed <input id="seed" type="number"></label>
+      <details><summary>Gravity and size</summary>
+        <label title="How many times too wide the bodies are, from 50 (usual, fast) to 1 (real). The gas lasts longer to match.">growth speed-up (1 = real) <input id="radiusInflation" type="number" min="1" max="50" step="any"></label>
+        <label title="How many times too wide gas giants are. Wide ones swallow what comes near, narrow ones fling it away. 1.3 is real, because gas takes more room than rock.">giants too wide by (1.3 = real) <input id="giantWidth" type="number" min="1" max="50" step="any"></label>
+        <label title="How strongly the gas calms orbits. With less, what a giant has stirred up stays stirred up.">gas drag, x usual (0 = none) <input id="dragStrength" type="number" min="0" max="100" step="any"></label>
+        <label title="Giants that pull in gas have a disk of it around them. It slows bodies down that fly through it, so the giant can keep them as moons. It also makes moons sink towards the planet.">gas around giants (100 = usual, 0 = none) <input id="moonGas" type="number" min="0" max="1000" step="any"></label>
+        <label title="Fast hits break bodies. This is how many pieces can fly off at most in one hit. More pieces look better and take more work.">pieces per hit, at most (0 = never break) <input id="pieces" type="number" min="0" max="100"></label>
+        <label title="Two bodies that are both lighter than this do not pull on each other. That saves work with very many bodies. 0 means that everything pulls on everything.">small ones ignore each other below, Earth masses <input id="pullsFrom" type="number" min="0" step="any"></label>
+      </details>
+      <form id="saveForm"><input id="presetName" placeholder="name for these settings" aria-label="Preset name" maxlength="40" required> <button>Save preset</button></form>
+    </details>
+  </details>
+  <details name="menu" id="numbersSection"><summary>All numbers</summary><table id="numbers"></table></details>
+  <details name="menu"><summary>Colours and help</summary>
+    <p>The colour shows where a body's material formed:</p>
+    <div id="colors"></div>
+    <div class="ends"><span>near: rock</span><span>far: with ice</span></div>
+    <p><span class="gas">&#9679; gas</span> (size = mass, planets shine)</p>
+    <p>Click any body for its details. Scroll or pinch to zoom, drag to move.</p>
+    <p class="note">Planetesimals, not dust. Bodies are wider than real ones, so that planets grow in thousands of years instead of millions. Ice line, gas and collision settings are assumptions; see README.</p>
+  </details>
+  <details name="menu" id="deviceSection"><summary>Files and this device</summary>
+    <p class="control"><button id="export">Export this run</button> <label class="button">Import a run<input id="import" type="file" accept=".json"></label></p>
+    <label id="viewOnlyLabel" title="Hides the controls here, against accidental taps. Other devices keep theirs."><input id="viewOnly" type="checkbox">view only on this device</label>
+  </details>
 </aside>
 <script type="module" src="js/main.js"></script>

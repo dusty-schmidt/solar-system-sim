@@ -1,0 +1,136 @@
+/* The look of the page. First the sky and what floats over it, then the windows (menu, details of a body), then phones. */
+:root { color-scheme: dark; --quiet: #9aa3bd; --panel: #111522; --line: #2c3450; --blue: #338ced; --link: #8fc0f8 }
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+body { margin: 0; height: 100vh; height: 100dvh; overflow: hidden; background: #05070d; color: #dde; font: 13px monospace }
+#sky, #sky canvas { position: absolute; inset: 0; width: 100%; height: 100% }
+#view { touch-action: none }
+#names { pointer-events: none }
+
+button, .button { padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; background: #1a2033; color: inherit; font: inherit; cursor: pointer }
+button:hover, .button:hover { background: var(--line) }
+button[aria-pressed=true], button[aria-expanded=true] { border-color: var(--link); color: var(--link) }
+.button input { display: none }
+a { color: var(--link) }
+summary { cursor: pointer }
+.note { color: var(--quiet) }
+
+/* Over the sky. The pointer goes through the text to the bodies behind it, except where there is something to press. */
+#now, #bottom { position: fixed; left: 12px; pointer-events: none; text-shadow: 0 0 3px #05070d, 0 0 6px #05070d; font-variant-numeric: tabular-nums }
+#now { top: 10px; max-width: calc(100vw - 280px); color: var(--quiet); line-height: 1.5 }
+#year { color: #dde; font-size: 20px }
+#boost { color: #ffb066 }
+#status { color: #dde }
+#buttons { position: fixed; top: 12px; right: 12px; display: flex; gap: 6px }
+#bottom { right: 12px; bottom: 10px; display: grid; grid-template-columns: 1fr minmax(0, 420px) 1fr; gap: 16px; align-items: end }
+#bottom summary, #bottom #log, #speedBar { pointer-events: auto }
+#events, #sizes { color: var(--quiet); max-width: 350px }
+#events[open] { display: flex; flex-direction: column }
+#events summary { color: #dde }
+#log { max-height: 90px; margin: 4px 0 0 14px; overflow: auto; white-space: pre-line; line-height: 1.4 }
+#sizes { justify-self: end }
+#sizes[open] { width: 100% }
+#speedBar { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 10px; align-items: center; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: #111522d9 }
+#speedBar div { grid-column: 1 / -1; min-height: 1.3em; color: var(--quiet) }
+#speedBar strong { color: #dde }
+#play { min-width: 64px }
+#speed { width: 100%; margin: 0 }
+#sizes table { width: 100%; margin-top: 4px; border-collapse: collapse }
+#sizes th { font-weight: normal; text-align: left; white-space: nowrap }
+#sizes td { padding: 1px 0; white-space: nowrap }
+#sizes :is(th, td):nth-child(2) { padding: 0 12px 0 8px; text-align: right }
+#sizes td:nth-child(-n+2) { width: 1% } /* as narrow as they can be; the bars get the rest */
+#sizes td:last-child { width: 40px; text-align: right; color: #dde }
+#sizes i { display: block; height: 8px; border-radius: 0 4px 4px 0; background: var(--blue) }
+
+/* Without controls, on devices that only watch and in full screen, one line takes the place of the speed bar. */
+#caption { display: none; color: #7d86a3 }
+body.watching .control, body.screen :is(#speedBar, #buttons, #events, #sizes, .window) { display: none !important }
+body:is(.watching, .screen) #caption { display: block }
+body.screen #bottom { display: block }
+
+/* Windows: the menu and the details of a body, both on the right, one at a time. */
+.window { position: fixed; right: 12px; top: 52px; width: 390px; max-height: calc(100vh - 205px); overflow: auto; padding: 0 14px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); box-shadow: 0 8px 30px #000a; font-variant-numeric: tabular-nums }
+.window header { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; align-items: center; padding: 8px 0; background: var(--panel) }
+.window header b { font-size: 15px }
+.window .close { min-height: 32px; padding: 0 8px; border: 0; background: none; font-size: 22px }
+
+#menu { width: 340px }
+#menu > details { border-top: 1px solid var(--line) }
+#menu > details > summary { padding: 8px 0; font-weight: bold }
+#menu > details[open] { padding-bottom: 10px }
+#menu p { margin: 6px 0 }
+#menu details details { margin-top: 8px }
+#settings label { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 4px 0 }
+#settings details { padding-left: 14px }
+input[type=number] { flex: none; width: 76px }
+#preset { width: 100% }
+#saveForm { display: flex; gap: 4px; margin-top: 8px }
+#presetName { flex: 1; min-width: 0 }
+#numbers { width: 100%; border-collapse: collapse }
+#numbers th { padding: 8px 0 2px; color: var(--quiet); font-weight: normal; text-align: left }
+#numbers tr:first-child th { padding-top: 0 }
+#numbers td { padding: 1px 0; vertical-align: top }
+#numbers td:last-child { padding-left: 12px; text-align: right }
+#colors { height: 8px; border-radius: 4px }
+.ends { display: flex; justify-content: space-between; color: var(--quiet) }
+.gas { color: #c878ff }
+
+#detail header { cursor: move; touch-action: none }
+#detail .link { padding: 0; border: 0; background: none; color: var(--link); text-decoration: underline }
+#detail h4 { margin: 16px 0 6px }
+#detail p { margin: 6px 0 }
+#detail :is(small, th, .tiles span) { color: var(--quiet); font-weight: normal }
+#detail .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
+#detail .tiles div { padding: 6px 8px; border-radius: 6px; background: #1a2033 }
+#detail .tiles :is(span, strong) { display: block }
+#detail .tiles strong { font-size: 18px }
+#detail .tiles small { font-size: 11px }
+#detail table { width: 100%; border-collapse: collapse }
+#detail :is(td, th) { padding: 2px 0; text-align: left }
+#detail :is(td, th):last-child { text-align: right }
+#detail .bars td:first-child { width: 96px }
+#detail .bars td:last-child { width: 52px }
+.track { display: block; padding: 4px 0 }
+.track i { display: block; height: 10px; border-radius: 0 4px 4px 0; background: var(--blue) }
+.stack { display: flex; gap: 2px; height: 28px }
+.stack i { min-width: 2px; border-radius: 4px; color: #0b0d14; font-style: normal; line-height: 28px; text-indent: 6px; white-space: nowrap }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 6px 0 }
+.legend i, .key { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 2px }
+#detail svg { display: block; width: 100% }
+#detail svg text { fill: var(--quiet); font-size: 11px }
+#detail path { fill: none; stroke: var(--blue); stroke-width: 2 }
+#detail circle { fill: var(--blue); stroke: var(--panel); stroke-width: 2 }
+#detail circle[data-body] { cursor: pointer }
+#detail .planet { fill: #c878ff }
+#detail .orbit { fill: none; stroke: #4a5578 }
+#detail rect { fill: transparent }
+.grid { stroke: var(--line) }
+.cross { visibility: hidden }
+.cross line { stroke: var(--quiet) }
+#detail svg:hover .cross { visibility: visible }
+.tip { position: absolute; z-index: 2; padding: 3px 7px; border-radius: 4px; background: var(--line); pointer-events: none; white-space: nowrap }
+
+/* Narrow windows: news and sizes share a row above the speed bar. */
+@media (max-width: 1100px) {
+  #bottom { grid-template-columns: 1fr 1fr; gap: 10px }
+  #speedBar, #caption { grid-column: 1 / -1; grid-row: 2; width: 100%; max-width: 520px; justify-self: center }
+  .window { max-height: calc(100vh - 64px) }
+}
+/* Phones: everything below each other, larger things to press, and windows that come up from the bottom edge. */
+@media (max-width: 700px) {
+  #bottom { grid-template-columns: minmax(0, 1fr); gap: 8px }
+  #speedBar, #caption { grid-row: auto }
+  #events, #sizes { max-width: none; justify-self: stretch }
+  #bottom summary { padding: 4px 0 }
+  #now { max-width: none; right: 12px; pointer-events: none }
+  #year { font-size: 18px }
+  #counts { margin-top: 14px }
+  button, .button, #preset, #presetName, input[type=number] { min-height: 36px }
+  .button { display: inline-flex; align-items: center }
+  #speed { height: 36px }
+  #menu > details > summary, #settings summary { padding: 10px 0 }
+  .window, #menu { left: 0 !important; right: 0; top: auto !important; bottom: 0; width: 100%; max-height: 60vh; max-height: 60dvh; border-radius: 12px 12px 0 0 }
+  #detail header { cursor: auto }
+  .window .close { min-width: 44px; min-height: 44px }
+}
