@@ -1,5 +1,6 @@
 //! Auto mode, for a screen that is left on. The pace follows the collisions, and a settled system makes way for a new one.
 //! The numbers are choices about viewing, not physics. One system takes two to three days.
+//! They are for the usual growth. With slower growth (`slowdown` in settings.rs) the years are longer and go by faster.
 use crate::disk::Random;
 use crate::history::Merger;
 use crate::settings::Settings;
@@ -29,7 +30,7 @@ pub struct Auto {
 impl Auto {
     pub fn around(s: &Settings) -> Auto {
         let base = json!({ "n": s.n, "sizeRange": s.size_range, "particles": s.particles, "particleShare": s.particle_share,
-            "diskMass": s.disk_mass, "starMass": s.star_mass });
+            "diskMass": s.disk_mass, "starMass": s.star_mass, "radiusInflation": s.radius_inflation });
         let Value::Object(base) = base else { unreachable!() };
         Auto { base, cycle: 1 }
     }
@@ -50,14 +51,14 @@ impl Auto {
 }
 
 /// Simulated years per second. Slow while collisions come quickly, faster when they stop.
-pub fn pace(year: f64, merges: &[Merger]) -> f64 {
+pub fn pace(year: f64, merges: &[Merger], slowdown: f64) -> f64 {
     let earlier = if merges.len() >= RECENT_MERGERS { merges[merges.len() - RECENT_MERGERS].year() } else { 0.0 };
-    ((year - earlier) / (RECENT_MERGERS as f64 * SECONDS_PER_MERGER)).clamp(SLOWEST, FASTEST)
+    ((year - earlier) / (RECENT_MERGERS as f64 * SECONDS_PER_MERGER)).clamp(SLOWEST * slowdown, FASTEST * slowdown)
 }
 
-pub fn settled(year: f64, merges: &[Merger]) -> bool {
-    let lately = merges.iter().rev().take_while(|m| m.year() > year - WINDOW).take(QUIET).count();
-    year >= MAX_YEARS || (year >= MIN_YEARS && lately < QUIET)
+pub fn settled(year: f64, merges: &[Merger], slowdown: f64) -> bool {
+    let lately = merges.iter().rev().take_while(|m| m.year() > year - WINDOW * slowdown).take(QUIET).count();
+    year >= MAX_YEARS * slowdown || (year >= MIN_YEARS * slowdown && lately < QUIET)
 }
 
 #[cfg(test)]
@@ -71,18 +72,19 @@ mod tests {
     #[test]
     fn the_pace_is_slow_while_collisions_come_quickly() {
         let busy = mergers_in((0..5).map(|k| 99.0 + 0.2 * k as f64));
-        assert_eq!(pace(0.0, &[]), SLOWEST);
-        assert_eq!(pace(100.0, &busy), SLOWEST);
-        assert!(pace(200.0, &busy) > pace(150.0, &busy));
-        assert_eq!(pace(30000.0, &busy), FASTEST);
+        assert_eq!(pace(0.0, &[], 1.0), SLOWEST);
+        assert_eq!(pace(100.0, &busy, 1.0), SLOWEST);
+        assert!(pace(200.0, &busy, 1.0) > pace(150.0, &busy, 1.0));
+        assert_eq!(pace(30000.0, &busy, 1.0), FASTEST);
     }
 
     #[test]
     fn a_system_has_settled_when_it_is_old_and_quiet_or_very_old() {
         let many = mergers_in((0..QUIET).map(|k| 6000.0 + k as f64));
-        assert!(!settled(MIN_YEARS - 1.0, &[]) && settled(MIN_YEARS, &[]));
-        assert!(!settled(7000.0, &many) && settled(7000.0, &many[1..]));
-        assert!(settled(MAX_YEARS, &many));
+        assert!(!settled(MIN_YEARS - 1.0, &[], 1.0) && settled(MIN_YEARS, &[], 1.0));
+        assert!(!settled(7000.0, &many, 1.0) && settled(7000.0, &many[1..], 1.0));
+        assert!(settled(MAX_YEARS, &many, 1.0));
+        assert!(!settled(MAX_YEARS, &many, 17.0), "slower growth gets more time");
     }
 
     #[test]

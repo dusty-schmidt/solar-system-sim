@@ -8,6 +8,7 @@
 //! This is the "Wisdom-Holman" method. It allows long steps without orbits slowly growing or shrinking.
 //! Between those come close passes, collisions and the gas, each in its own file.
 use crate::card::Card;
+use crate::close_passes::Touch;
 use crate::disk::make_disk;
 use crate::gas::Gas;
 use crate::history::History;
@@ -50,7 +51,8 @@ pub struct Sim {
     pub average_mass: f64, // of a body at the start
     pub grown_mass: f64,   // bodies heavier than this have clearly grown
     pub books: Books,
-    pub card: Option<Card>, // the graphics card, if it does the gravity
+    pub card: Option<Card>,                         // the graphics card, if it does the gravity
+    pub passes: Vec<(usize, usize, Option<Touch>)>, // close passes in this step, sorted, and whether the two touched
     pub orders: Orders,
     pub seconds: Seconds,
 }
@@ -120,6 +122,7 @@ impl Sim {
             grown_mass: settings.grown_mass(),
             books: Books::default(),
             card,
+            passes: Vec::new(),
             orders: Orders::default(),
             seconds: Seconds::default(),
             settings,

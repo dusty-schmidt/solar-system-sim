@@ -91,6 +91,9 @@ try {
   // Presets: pick one, change it, save it under a name, find it again after a restart of the engine, delete it.
   await main.choose('quick-giants');
   check((await main.value('n')) === '300' && (await main.value('diskMass')) === '400' && (await main.js('F.cfg.n')) === 2500, 'a preset fills in the settings and leaves the run alone');
+  await main.choose('slower');
+  check((await main.value('radiusInflation')) === '10' && (await main.text('#summary')).includes('10x too wide'), 'growth can be slowed down');
+  await main.choose('quick-giants');
   await main.type('particles', '300');
   check((await main.value('preset')) === 'custom', 'changed settings count as custom');
   await main.js("document.getElementById('presetName').value = 'My <b>test</b>'; document.getElementById('saveForm').requestSubmit()");

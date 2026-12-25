@@ -13,6 +13,17 @@ pub const EARTH: f64 = 1.0 / 332946.0;
 /// Mass of the gas over the mass of the solids in a young disk.
 const GAS_TO_SOLIDS: f64 = 100.0;
 
+/// How many times wider than real the bodies are in a usual run. Growth then goes about 1,000 times faster than in reality.
+const USUAL_INFLATION: f64 = 50.0;
+const USUAL_SPEEDUP: f64 = 1000.0;
+
+/// How many times slower than usual planets grow, if bodies are this many times wider than real. Wider bodies hit each other more often.
+/// Everything the gas does is slowed by the same factor (`follow` below). Otherwise the gas would be gone before there are planets.
+/// ASSUMPTION: growth speeds up as a fixed power of the width, the one that gives 1 for real sizes. PHYSICS.md says how well that holds.
+fn slowdown(inflation: f64) -> f64 {
+    (USUAL_INFLATION / inflation).powf(USUAL_SPEEDUP.ln() / USUAL_INFLATION.ln())
+}
+
 pub const LIST: &str = include_str!("../settings.json");
 
 /// Each field is the setting of the same name in settings.json, where its meaning is explained (`disk_mass` is `diskMass` there).
@@ -92,6 +103,7 @@ impl Settings {
             value.clamp(rule.min.unwrap(), rule.max.unwrap())
         };
         let star = number("starMass");
+        let (inflation, slower) = (number("radiusInflation"), slowdown(number("radiusInflation")));
         let follow = [
             // Light particles start where the bodies do.
             ("particleIn", number("rIn")),
@@ -101,6 +113,12 @@ impl Settings {
             ("iceLine", within_limits("iceLine", number("iceLine") * star * star)),
             // Everything goes round a heavier star faster. A shorter step keeps the number of steps per orbit.
             ("dt", number("dt") / star.max(1.0).sqrt()),
+            // Slower growth needs gas that lasts longer, slows bodies down less, and is pulled in more slowly.
+            ("gasTau", within_limits("gasTau", number("gasTau") * slower)),
+            ("stopTime0", within_limits("stopTime0", number("stopTime0") * slower)),
+            ("gasKH", within_limits("gasKH", number("gasKH") * slower)),
+            // Narrower bodies come closer before they touch, and must feel their full pull until then.
+            ("softening", within_limits("softening", number("softening") * inflation / USUAL_INFLATION)),
         ];
         for (name, value) in follow {
             if !given.contains_key(name) {
@@ -111,6 +129,11 @@ impl Settings {
             all[name] = Value::from(all[name].as_f64().unwrap() as u64);
         }
         serde_json::from_value(Value::Object(all)).map_err(|e| e.to_string())
+    }
+
+    /// How many times slower than usual planets grow in this run.
+    pub fn slowdown(&self) -> f64 {
+        slowdown(self.radius_inflation)
     }
 
     /// Average mass of a starting body: the solids that are not in light particles, over the number of bodies.

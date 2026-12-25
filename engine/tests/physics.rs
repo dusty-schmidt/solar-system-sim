@@ -118,6 +118,38 @@ fn wrong_settings_are_refused_and_others_follow() {
 }
 
 #[test]
+fn slower_growth_slows_the_gas_as_well() {
+    let (usual, slower, real) =
+        (settings(json!({})), settings(json!({ "radiusInflation": 10 })), settings(json!({ "radiusInflation": 1 })));
+    assert_eq!((usual.gas_tau, usual.stop_time0, usual.gas_kh, usual.softening), (3000.0, 2000.0, 500.0, 1e-4));
+    assert!((real.gas_tau / 3e6 - 1.0).abs() < 1e-9, "around a real star the gas lasts millions of years");
+    let factor = slower.slowdown();
+    assert!(factor > 17.0 && factor < 18.0);
+    for (slow, fast) in [(slower.gas_tau, usual.gas_tau), (slower.stop_time0, usual.stop_time0), (slower.gas_kh, usual.gas_kh)] {
+        assert!((slow / fast / factor - 1.0).abs() < 1e-12);
+    }
+    assert_eq!(settings(json!({ "radiusInflation": 10, "gasTau": 5000 })).gas_tau, 5000.0);
+}
+
+/// Two Earths of real size fall towards each other, 1 AU from the star. Without their own pull they would pass at the distance `aside`.
+fn meet(aside: f64) -> Sim {
+    let mut sim = Sim::empty(settings(json!({ "drag": false, "radiusInflation": 1 })), None);
+    for (id, side) in [(1, -0.5), (2, 0.5)] {
+        sim.add_body([1.0 + side * 0.004, 0.0, side * aside], [-side * 0.5, G.sqrt(), 0.0], EARTH, Matter::default(), id);
+    }
+    sim.find_pulls();
+    run(sim, 1)
+}
+
+#[test]
+fn hits_in_the_middle_of_a_step_are_seen() {
+    // Their pull bends the paths, so they hit although they were heading past each other at three times the touching distance.
+    let touching = 2.0 * meet(1.0).radius(EARTH);
+    assert_eq!(meet(3.0 * touching).mergers, 1);
+    assert_eq!(meet(10.0 * touching).mergers, 0);
+}
+
+#[test]
 fn a_seed_always_gives_the_same_disk() {
     let disk = |seed: u32| Sim::new(settings(json!({ "seed": seed, "n": 200, "particles": 100 })), None).save();
     assert!(disk(7) == disk(7) && disk(7) != disk(8));

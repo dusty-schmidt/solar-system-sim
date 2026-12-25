@@ -15,7 +15,7 @@ cargo test --release                            # is everything still right?
 neither, so those should stay tiny. If you change the physics and they jump, something broke.
 
 Things to change first, and what to look for:
-1. In `settings.json`, set the default of `radiusInflation` to 1. Bodies get their real size. How many mergers are left?
+1. Run `measure --n=300 --steps=20000` with `--radiusInflation=50`, `10` and `1`. At 1, bodies have their real size. How many mergers are left?
 2. In `gravity.rs`, make the pull fall with the distance instead of its square. Do orbits survive? What does `cargo test` say?
 3. In `collisions.rs`, let every hit bounce. Do planets still form?
 

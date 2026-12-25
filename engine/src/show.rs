@@ -322,7 +322,7 @@ impl Show {
         self.owed = self.owed.min(most);
         self.progress.update(self.sim.time);
 
-        if self.memory.auto.is_some() && settled(self.sim.time, &self.sim.history.merges) {
+        if self.memory.auto.is_some() && settled(self.sim.time, &self.sim.history.merges, self.sim.settings.slowdown()) {
             let since = *self.settled_since.get_or_insert_with(Instant::now);
             if since.elapsed().as_secs_f64() >= HOLD_SECONDS {
                 self.next_system();
@@ -340,7 +340,11 @@ impl Show {
     }
 
     fn pace(&self) -> f64 {
-        if self.memory.auto.is_some() { pace(self.sim.time, &self.sim.history.merges) } else { self.memory.speed }
+        if self.memory.auto.is_some() {
+            pace(self.sim.time, &self.sim.history.merges, self.sim.settings.slowdown())
+        } else {
+            self.memory.speed
+        }
     }
 
     /// The trip to the card and back takes time, so with few bodies the processor is faster. Where the line is depends on the
