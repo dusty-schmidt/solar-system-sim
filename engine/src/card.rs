@@ -103,8 +103,9 @@ impl Card {
         Card { name, most, device, queue, sum_parts, add_parts, connections, settings, bodies, pulls, copy_of_pulls }
     }
 
-    /// Fills `pull` with the pull of all other bodies on each one, without the close share that close_passes.rs handles.
-    pub fn find_pulls(&mut self, position: &[Vector], mass: &[f64], star_mass: f64, softening: f64, ranks: &Ranks, pull: &mut [Vector]) {
+    /// Lets the card work out the pull of all other bodies on each one, without the close share that close_passes.rs handles.
+    /// The processor is free until it needs the answer.
+    pub fn start(&mut self, position: &[Vector], mass: &[f64], star_mass: f64, softening: f64, ranks: &Ranks) {
         let bodies: Vec<Body> = ranks.order.iter().map(|&i| pack(position[i], mass[i], star_mass)).collect();
         let count = bodies.len() as u32;
         if bodies.len() > self.most {
@@ -123,12 +124,13 @@ impl Card {
         pass.set_pipeline(&self.add_parts);
         pass.dispatch_workgroups(count.div_ceil(WORKGROUP), 1, 1);
         drop(pass);
-        let bytes = 16 * count as u64;
-        orders.copy_buffer_to_buffer(&self.pulls, 0, &self.copy_of_pulls, 0, bytes);
+        orders.copy_buffer_to_buffer(&self.pulls, 0, &self.copy_of_pulls, 0, 16 * count as u64);
         self.queue.submit([orders.finish()]);
+    }
 
-        // Wait for the answer.
-        let answer = self.copy_of_pulls.slice(..bytes);
+    /// Waits for the answer and writes it into `pull`.
+    pub fn finish(&mut self, ranks: &Ranks, pull: &mut [Vector]) {
+        let answer = self.copy_of_pulls.slice(..16 * ranks.order.len() as u64);
         answer.map_async(wgpu::MapMode::Read, |result| result.expect("cannot read from the graphics card"));
         self.device.poll(wgpu::PollType::wait_indefinitely()).expect("the graphics card stopped responding");
         let numbers = answer.get_mapped_range().expect("cannot read from the graphics card");

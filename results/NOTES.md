@@ -173,6 +173,11 @@ Two systems, one run each, so only a first look:
 Steps of 0.01 years. Twice as long is fine for disks up to 60 Earth masses, but in two of six heavy runs of 30,000 years the energy error reached 0.2% and 0.7%.
 Short runs did not show this. The cause: a giant had thrown a planet onto a long orbit that passes the star at 0.14 AU, where it moves three times that distance in one step.
 
+## Fewer small steps in a close pass
+Since 1.13.1 a close pass is first tried as one small step, where it was always at least two. Its error limit is the same, and nearly all pass at once.
+In four runs of 600 years every pass was also followed in steps at least 50 times finer: all 602 hits came out the same. Six pairs of runs of 600 years
+had 972 mergers in all, against 989 before.
+
 ## Gravity on the graphics card
 Six pairs of runs on the card and on the processor: 417 and 424 mergers on average with 1,000 bodies, and 7 and 8 giants in all. Energy is kept equally well. Spin
 drifts 5 to 50 times more, but stays below 1e-8. Not yet tested: a bias too small for six pairs to show, and runs of 30,000 years.

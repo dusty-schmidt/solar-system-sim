@@ -84,17 +84,15 @@ impl Sim {
     /// a straight line from where each body was to where it is will do. Looking at the whole line keeps fast bodies from jumping
     /// over each other.
     fn find_hits(&mut self) -> Vec<(usize, usize, Touch)> {
-        let mut order = std::mem::take(&mut self.orders.touching);
         let (now, previous) = (&self.position, &self.previous);
         let radius: Vec<f64> = self.mass.par_iter().with_min_len(1024).map(|&m| self.radius(m)).collect();
         let path = |i: usize| Box2::around([previous[i][0], previous[i][1]], [now[i][0], now[i][1]], radius[i]);
         let boxes: Vec<Box2> = (0..self.count()).map(path).collect();
-        let mut hits = find_pairs(&boxes, &mut order, |i, j| {
+        let mut hits = find_pairs(&boxes, |i, j| {
             let (start, end) = (subtract(previous[j], previous[i]), subtract(now[j], now[i]));
             let passed_close = || self.passes.binary_search_by_key(&(i, j), |pass| (pass.0, pass.1)).is_ok();
             (touched(start, end, radius[i] + radius[j]) && !passed_close()).then_some((start, end))
         });
-        self.orders.touching = order;
         hits.extend(self.passes.iter().filter_map(|&(i, j, touch)| Some((i, j, touch?))));
         hits.sort_unstable_by_key(|&(i, j, _)| (i, j));
         hits

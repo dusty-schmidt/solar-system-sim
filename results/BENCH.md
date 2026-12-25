@@ -13,12 +13,15 @@ Measured with `solar-engine measure --steps=1000 --n=...`. Add a row for every c
 | One kind of particle, narrow giants (1.6.0) | 0.56 | 2.13 | 5.5 | 18.0 |
 | Moons, planets view (1.8.1) | 0.44 | 2.23 | - | - |
 | Planets near the star in small steps (1.10.1) | 0.50 | 2.27 | - | - |
+| Grid search, during the card's work (1.13.1) | 0.36 | 1.44 | 4.0 | - |
 | 1.6.0 with `pullsFrom` = 1e-8 | - | - | 4.5 | 11.6 |
 
 - For 1.10.1 the version before was timed in the same hour: 0.57 at 2,500 bodies and 2.13 at 10,000. So it is about 6% slower at 10,000, all of it in the close passes.
+- For 1.13.1 the version before (1.13.0) was timed in the same minutes, both on the 8 fast cores: 0.46, 2.05 and 5.33. A heavy disk (5,000 bodies, 500 Earth masses,
+  1.3 Suns) went from 1.25 to 1.01. At 10,000 bodies, close passes now take 0.26, gravity 0.59, collisions 0.25, gas 0.20 and orbits 0.08.
 - The two trials were pinned to the 8 fast cores (`taskset -c 0-7`), and the last row was not, with more other programs running. So the last step up is not a like-for-like comparison.
 - With `pullsFrom` there were fewer mergers in the 10 years measured: 29 instead of 34, and 57 instead of 76. One short run each cannot show whether that is more than chance.
-- Of the 2.05 ms at 10,000 bodies, close passes take 0.72, gravity 0.61, collisions 0.37, gas 0.15 and orbits 0.13.
+- In 0.9.21, of the 2.05 ms at 10,000 bodies, close passes take 0.72, gravity 0.61, collisions 0.37, gas 0.15 and orbits 0.13.
 - The whole page at 10,000 bodies and the highest speed: 4.5 simulated years per second, against 0.77 before. It gets 19 pictures per second.
 
 ## What the parts are for
@@ -31,6 +34,8 @@ A graphics card has thousands of small workers. With one sum per body, 10,000 bo
 | 50,000 | 22.0 | 19.2 | 17.8 | 17.0 | 16.9 | 16.6 |
 
 ## Tried and not used
+- **Longer steps for light bodies far from the star:** 8 times as long made a young disk about 2 times faster, but a disk with giants only 1.15 times (both against 1.11.0),
+  because everything near a giant needs the short steps. While several giants grew, the energy error was about 3 times larger. The trial is in pull request 29.
 - **All cores instead of the 8 fast ones:** 4.1 instead of 3.9 in the trial. The fast ones wait for the slow ones.
 - **Gravity on the processor:** 12.7 at 10,000 bodies.
 - **Gravity on the card with 16 digits instead of 7:** 15.5 at 10,000 bodies and 320 at 50,000, slower than on the processor.
