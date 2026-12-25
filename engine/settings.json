@@ -4,6 +4,7 @@
   {"name":"sizeRange","default":100,"min":1,"max":1000000,"unit":"x","kind":"assumption","about":"mass of the heaviest starting body over the lightest; 1 = all equal"},
   {"name":"sizeSlope","default":1.6,"min":0,"max":4,"kind":"assumption","about":"number of starting bodies per unit of mass falls as mass^-sizeSlope"},
   {"name":"pullsFrom","default":0,"min":0,"max":1,"unit":"Msun","kind":"numerical","about":"two bodies that are both lighter than this do not pull on each other, which saves work; 0 = everything pulls on everything"},
+  {"name":"lightPullsEvery","default":4,"min":1,"max":100,"unit":"steps","kind":"numerical","about":"how often the pull between two light bodies that are not close is worked out; 1 = in every step. Light are the lightest nine in ten at the start"},
   {"name":"starMass","default":1,"min":0.05,"max":20,"unit":"Msun","kind":"setup","about":"initial star mass"},
   {"name":"diskMass","default":0.0000901047016633328,"min":1e-9,"max":0.05,"unit":"Msun","kind":"assumption","about":"total solid mass"},
   {"name":"diskSlope","default":1.5,"min":0,"max":3,"kind":"assumption","about":"how strongly the solids are packed towards the star: solids per area fall as distance^-diskSlope. 1.5 is the usual estimate for our solar system"},

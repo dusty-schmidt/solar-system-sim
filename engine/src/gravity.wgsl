@@ -7,8 +7,9 @@
 
 const PARTS = 16u; // must match card.rs
 
-// The first `heavy` of the `count` bodies feel all others. The light ones after them only feel the heavy ones.
-struct Settings { count: u32, heavy: u32, G: f32, softening_squared: f32 }
+// Of the `count` bodies, the first are heavy and feel all others. The pull between two that are not heavy counts `light_weight` times, which is
+// 0 in most steps. Those from `pulling` on never pull on each other (Ranks in gravity.rs).
+struct Settings { count: u32, heavy: u32, pulling: u32, unused: u32, G: f32, softening_squared: f32, light_weight: f32 }
 struct Body {
   cell: vec3<i32>,
   near: f32,      // its part in the distance at which a pass counts as close
@@ -29,14 +30,17 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
   let me = bodies[i];
   let part = id.y;
   var sum = vec3<f32>(0.0);
-  let others = select(settings.heavy, settings.count, i < settings.heavy);
+  var others = settings.heavy;
+  if (i < settings.heavy || (settings.light_weight > 0.0 && i < settings.pulling)) { others = settings.count; }
+  else if (settings.light_weight > 0.0) { others = settings.pulling; }
+  let weight = select(settings.light_weight, 1.0, i < settings.heavy);
   for (var j = part * others / PARTS; j < (part + 1u) * others / PARTS; j++) {
     let other = bodies[j];
     let apart = vec3<f32>(other.cell - me.cell) / 1024.0 + (other.rest - me.rest);
     let squared = dot(apart, apart);
     let softened = squared + settings.softening_squared;
     // Newton: mass / distance^2. It is distance^3 here because `apart` is itself as long as the distance.
-    var strength = other.mass / (softened * sqrt(softened));
+    var strength = select(weight, 1.0, j < settings.heavy) * other.mass / (softened * sqrt(softened));
 
     let from_star = me.from_star + other.from_star;
     let at_most = (me.near + other.near) * from_star; // quick to work out, and never less than the close distance

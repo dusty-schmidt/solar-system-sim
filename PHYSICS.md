@@ -21,6 +21,9 @@ of 0.01 yr is too long to work out orbit and star one after the other. So:
 - All sizes at once: dN/dm ~ m^-1.6 (`sizeSlope`), the slope that simulations of planetesimals forming in clumps of pebbles give
   (Simon et al. 2016, arXiv:1512.00009: 1.6 +- 0.1). So most bodies are small and most of the mass is in the big ones.
 - The heaviest is 100 times the lightest (`sizeRange`, an ASSUMPTION; a real disk spans far more). Size does not depend on distance.
+- Not every pull is worked out in every step (engine/src/gravity.rs). Two bodies that pass close are followed in many small steps. A heavy body, one in ten at the start,
+  pulls and is pulled in every step. Two light bodies farther apart, by far the most pairs, pull on each other every 4th step (`lightPullsEvery`), and then 4 times as strongly.
+  A push every few steps is how the method works anyway (Saha & Tremaine 1994, AJ 108, 1962). Checks: results/NOTES.md. Runs from before version 1.15 go on with every pull in every step.
 - One kind of body, whatever its size: the same rules for gravity, collisions, gas and drag. The mass alone decides how hard it pulls. The one exception is
   a setting that saves work, `pullsFrom` (off by default): two bodies that are both lighter than that do not pull on each other. A light and a heavy one
   always do, both ways, so nothing gets a push without giving one back.

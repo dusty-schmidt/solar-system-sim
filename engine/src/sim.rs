@@ -48,6 +48,7 @@ pub struct Sim {
 
     pub average_mass: f64, // of a body at the start
     pub lightest: f64,     // starting body
+    pub heavy_mass: f64,   // one in ten starting bodies is heavier than this
     pub grown_mass: f64,   // bodies heavier than this have clearly grown
     pub books: Books,
     pub card: Option<Card>,                         // the graphics card, if it does the gravity
@@ -108,6 +109,7 @@ impl Sim {
             history: History::default(),
             average_mass: settings.average_mass(),
             lightest: *settings.starting_masses().last().unwrap(),
+            heavy_mass: 1.001 * settings.starting_masses()[settings.n / 10], // if all are equal, none of them is heavy
             grown_mass: settings.grown_mass(),
             books: Books::default(),
             card,

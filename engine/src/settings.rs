@@ -35,6 +35,7 @@ pub struct Settings {
     pub size_range: f64,
     pub size_slope: f64,
     pub pulls_from: f64,
+    pub light_pulls_every: usize,
     pub star_mass: f64,
     pub disk_mass: f64,
     pub disk_slope: f64,
@@ -124,7 +125,9 @@ impl Settings {
                 all.insert(name.to_string(), Value::from(value));
             }
         }
-        all["n"] = Value::from(all["n"].as_f64().unwrap() as u64);
+        for whole in ["n", "lightPullsEvery"] {
+            all[whole] = Value::from(all[whole].as_f64().unwrap() as u64);
+        }
         serde_json::from_value(Value::Object(all)).map_err(|e| e.to_string())
     }
 

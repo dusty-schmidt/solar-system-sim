@@ -125,6 +125,24 @@ fn only_the_pull_between_two_light_bodies_can_be_left_out() {
 }
 
 #[test]
+fn pulls_that_are_worked_out_less_often_add_up_to_the_same() {
+    for pulls_from in [0.0, 0.1 * EARTH] {
+        let mut sim = Sim::new(crowd(pulls_from), None);
+        let mut sum = vec![[0.0; 3]; sim.count()];
+        for _ in 0..4 {
+            sim.find_pulls();
+            sum.iter_mut().zip(&sim.pull).for_each(|(sum, pull)| *sum = along(*sum, 0.25, *pull));
+            sim.steps += 1; // but nothing moves
+        }
+        sim.settings.light_pulls_every = 1;
+        sim.find_pulls();
+        for (often, rarely) in sim.pull.iter().zip(&sum) {
+            assert!(length(subtract(*often, *rarely)) < 1e-9 * length(*often), "{rarely:?} instead of {often:?}");
+        }
+    }
+}
+
+#[test]
 fn the_search_for_pairs_misses_none() {
     let mut random = solar_engine::disk::Random::new(3.0);
     // From boxes as large as the disk to small ones, with one far outside and one that covers everything.

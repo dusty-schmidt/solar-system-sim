@@ -85,7 +85,7 @@ impl Card {
         let reserve = |bytes: usize, usage| {
             device.create_buffer(&wgpu::BufferDescriptor { label: None, size: bytes as u64, usage, mapped_at_creation: false })
         };
-        let settings = reserve(16, Use::UNIFORM | Use::COPY_DST);
+        let settings = reserve(32, Use::UNIFORM | Use::COPY_DST);
         let bodies = reserve(most * size_of::<Body>(), Use::STORAGE | Use::COPY_DST);
         let pulls = reserve(most * 16, Use::STORAGE | Use::COPY_SRC);
         let copy_of_pulls = reserve(most * 16, Use::MAP_READ | Use::COPY_DST);
@@ -111,7 +111,8 @@ impl Card {
         if bodies.len() > self.most {
             *self = Card::with_room_for(2 * bodies.len(), self.name.clone(), self.device.clone(), self.queue.clone());
         }
-        let settings = [count, ranks.heavy as u32, (G as f32).to_bits(), ((softening * softening) as f32).to_bits()];
+        let numbers = [G as f32, (softening * softening) as f32, ranks.light_weight as f32, 0.0].map(f32::to_bits);
+        let settings = [[count, ranks.heavy as u32, ranks.pulling as u32, 0], numbers];
         self.queue.write_buffer(&self.settings, 0, bytemuck::cast_slice(&settings));
         self.queue.write_buffer(&self.bodies, 0, bytemuck::cast_slice(&bodies));
 

@@ -359,10 +359,15 @@ impl Show {
         self.compared_at = count;
         let mut card = self.sim.card.take().or(self.card.take());
         let mut fastest = [f64::INFINITY; 2];
+        let every = self.sim.settings.light_pulls_every; // some steps have more pulls than others, so time a whole round
         for _ in 0..5 {
             for time in &mut fastest {
                 let clock = Instant::now();
-                self.sim.find_pulls();
+                for _ in 0..every {
+                    self.sim.steps += 1;
+                    self.sim.find_pulls();
+                }
+                self.sim.steps -= every;
                 *time = time.min(clock.elapsed().as_secs_f64());
                 std::mem::swap(&mut self.sim.card, &mut card); // the other one's turn
             }
