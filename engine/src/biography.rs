@@ -1,6 +1,6 @@
 //! Everything the page shows about one body, worked out from its state and its history.
 use crate::disk::outer_end;
-use crate::history::Birth;
+use crate::history::{Birth, Break, Change};
 use crate::materials::*;
 use crate::settings::*;
 use crate::sim::Sim;
@@ -71,14 +71,21 @@ impl Sim {
         }
     }
 
-    /// All bodies that ended up in this one, itself included. Going back in time finds the ones that merged into those, too.
+    /// All starting bodies that this one was built from. Going back in time finds the ones that merged into those, too.
     fn ancestors(&self, id: u32) -> HashSet<u32> {
         let mut family = HashSet::from([id]);
-        for merger in self.history.merges.iter().rev() {
-            if family.contains(&merger.kept()) {
-                family.insert(merger.lost());
+        for change in self.history.changes().iter().rev() {
+            match change {
+                Change::Merged(merger) if family.contains(&merger.kept()) => {
+                    family.insert(merger.lost());
+                }
+                Change::Broke(one) if (one.first..one.first + one.count).any(|piece| family.contains(&piece)) => {
+                    family.insert(one.body);
+                }
+                _ => {}
             }
         }
+        family.retain(|one| self.history.born.contains_key(one));
         family
     }
 
@@ -89,23 +96,22 @@ impl Sim {
         // Where the solids came from: the mass that started in each zone of the disk.
         let width = (outer_end(s, s.r_in, s.r_out) - s.r_in) / ZONES as f64;
         let zone = |distance: f64| (((distance - s.r_in) / width).max(0.0) as usize).min(ZONES - 1);
-        let mut zones = [0.0; ZONES];
-        let mut known = false;
-        for one in &family {
-            if let Some(&Birth(from, mass)) = h.born.get(one) {
-                zones[zone(from)] += mass / EARTH;
-                known = true;
-            }
-        }
-        let zone_list = |k: usize| json!({ "from": s.r_in + k as f64 * width, "to": s.r_in + (k + 1) as f64 * width, "mass": zones[k] });
+        let in_zones = h.built_from(|&Birth(from, mass)| std::array::from_fn(|k| if k == zone(from) { mass / EARTH } else { 0.0 }));
+        let zones: Option<&[f64; ZONES]> = in_zones.get(&id);
+        let zone_list =
+            |k: usize| json!({ "from": s.r_in + k as f64 * width, "to": s.r_in + (k + 1) as f64 * width, "mass": zones.map(|all| all[k]) });
 
         // Its mass over time, from the first year on record to now.
         let mut own: Vec<_> = h.merges.iter().filter(|m| m.kept() == id).collect();
         let samples = h.growth.get(&id).cloned().unwrap_or_default();
         let (born, first_mass) = h.born.get(&id).map(|birth| (birth.0, birth.1)).unzip();
         let first_mass = first_mass.or(own.first().map(|m| m.mass_kept())).or(samples.first().map(|p| p.1)).unwrap_or(mass);
-        let mut growth = vec![(h.since, first_mass)];
+        let piece_of = h.breaks.iter().find(|b| (b.first..b.first + b.count).contains(&id));
+        let first = piece_of.map_or((h.since, first_mass), |b| (b.year, (b.before - b.left) / b.count as f64));
+        let breaks: Vec<&Break> = h.breaks.iter().filter(|b| b.body == id).collect();
+        let mut growth = vec![first];
         growth.extend(own.iter().map(|m| (m.year(), m.mass_kept() + m.mass_lost())));
+        growth.extend(breaks.iter().map(|b| (b.year, b.left)));
         growth.extend(samples);
         growth.push((self.time, mass));
         growth.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -135,7 +141,7 @@ impl Sim {
         let bound = orbit.size > 0.0;
         let (materials, elements) = shares(mass, &self.matter[i]);
         json!({
-            "id": id, "kind": self.kind(i), "mass": mass / EARTH, "t": self.time, "since": h.since, "estimated": h.estimated,
+            "id": id, "kind": self.kind(i), "mass": mass / EARTH, "t": self.time, "since": first.0, "estimated": h.estimated,
             "orbit": {
                 "a": orbit.size, "e": orbit.stretch, "inc": orbit.tilt, "r": length(self.position[around_star]),
                 "years": bound.then(|| orbit.years(self.star_mass)),
@@ -143,8 +149,9 @@ impl Sim {
             },
             "moonOf": moon_of, "moons": moons,
             "materials": materials, "elements": elements,
-            "born": born, "zones": known.then(|| (0..ZONES).map(zone_list).collect::<Vec<_>>()),
+            "born": born, "zones": zones.map(|_| (0..ZONES).map(zone_list).collect::<Vec<_>>()),
             "bodies": family.len(), "bounces": h.bounces.get(&id).unwrap_or(&0),
+            "pieceOf": piece_of.map(|b| json!({ "id": b.body, "t": b.year })), "breaks": breaks.len(),
             "growth": growth, "impacts": impacts, "mergers": mergers,
         })
     }

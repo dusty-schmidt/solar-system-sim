@@ -12,6 +12,7 @@ export const BOXES = {
   giantWidth: { max: 50 },
   dragStrength: { max: 100 },
   moonGas: { max: 1000 },
+  pieces: { whole: true },
   pullsFrom: { scale: EARTH },
   seed: { whole: true },
 };

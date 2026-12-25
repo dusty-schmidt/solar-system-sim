@@ -11,7 +11,8 @@ Measured with `solar-engine measure --steps=1000 --n=...`. Add a row for every c
 | Rust, each sum on the card split into 16 parts | 0.38 | 1.75 | 5.1 | 16.9 |
 | Complete engine (0.9.21) | 0.44 | 2.05 | - | 19.1 |
 | One kind of particle, narrow giants (1.6.0) | 0.56 | 2.13 | 5.5 | 18.0 |
-| The same with `pullsFrom` = 1e-8 | - | - | 4.5 | 11.6 |
+| Moons, planets view (1.8.1) | 0.44 | 2.23 | - | - |
+| 1.6.0 with `pullsFrom` = 1e-8 | - | - | 4.5 | 11.6 |
 
 - The two trials were pinned to the 8 fast cores (`taskset -c 0-7`), and the last row was not, with more other programs running. So the last step up is not a like-for-like comparison.
 - With `pullsFrom` there were fewer mergers in the 10 years measured: 29 instead of 34, and 57 instead of 76. One short run each cannot show whether that is more than chance.

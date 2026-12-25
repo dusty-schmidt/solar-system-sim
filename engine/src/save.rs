@@ -200,6 +200,10 @@ impl Sim {
         if file["cfg"]["moonGas"].is_null() {
             file["cfg"]["moonGas"] = json!(0);
         }
+        // And before version 1.9 bodies did not break.
+        if file["cfg"]["pieces"].is_null() {
+            file["cfg"]["pieces"] = json!(0);
+        }
         let mut save: Save = serde_json::from_value(file).map_err(|e| format!("Damaged file: {e}"))?;
         let n = save.bodies.m.len();
         if !save.bodies.complete() || save.id.len() != n {

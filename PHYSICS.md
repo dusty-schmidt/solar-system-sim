@@ -53,13 +53,24 @@ A planet's pull alone cannot keep a visitor: what a body gains in speed on the w
 - Moons are as much too wide as other small bodies (`radiusInflation`), so they hit each other and their planet too easily. And with a few thousand
   bodies even the lightest is about as heavy as a large moon.
 
+## Bodies that break (engine/src/breaking.rs)
+- What a hit does depends on its energy per kilogram, compared with the energy it takes to throw off half of the mass. The formulas come from computer simulations of single collisions
+  (Leinhardt & Stewart 2012, arXiv:1106.6084), in the short form of Childs & Steffen (2022, arXiv:2201.05714): strength 1.8, and energy going with speed squared.
+- Hits that graze (the centre of the smaller body misses the larger one) and are fast enough bounce; the speed that takes is about 1.1 to 1.6 escape speeds, depending on the angle and the two masses
+  (Genda et al. 2012, arXiv:1003.4384). The larger body stays whole, the smaller one may break. All other hits merge into what is left of both, and the rest flies off.
+- Speeds are those that bodies of real size would hit with. They are fifty times too wide, so they touch earlier, but gain the missing speed in the sum.
+- The rest flies off as equal pieces, evenly spread on a circle in the plane of the hit, 1.1 times faster than they need to escape, as in those papers. Each has the average mix of what broke:
+  that a metal core holds together better than the rock around it is left out.
+- ASSUMPTIONS: no piece is lighter than the lightest starting body, and there are at most `pieces` (12) of them, so a run does not drown in rubble. So the lightest bodies never break, and no dust is made.
+  Pieces cannot carry off more energy than the two bodies came with, so after a slow hit everything falls back.
+- Bodies with gas never break: the formulas are for rock and ice.
+
 ## Approximations
 - Starts with planetesimals, not micron dust.
 - Close encounters: a pair that comes close is moved in many small steps (Chambers 1999, engine/src/close_passes.rs).
   Hits during such a pass are looked for in every one of those steps, because the pair bends its own path; for all others, along a straight line from
   where each body was to where it is. Bodies inside 0.1 AU are absorbed by the star.
-- Collisions either merge or hit-and-run (see engine/src/collisions.rs for the rule, its sources and the assumed threshold).
-  No fragmentation or spin. A bounce is an impulse along the line of centres with restitution 0.5 (assumed).
+- Bodies do not spin. A bounce is an impulse along the line of centres with restitution 0.5 (assumed).
 - Drag (times `dragStrength`) is a parametrised stopping time toward (1-eta) v_K, ~r^1.5 (radial density profile) and growing as the gas fades, exp(t/gasTau).
   It is not derived from a gas model. The gas has no gravity. Around giants it is different: see Moons.
 - Reported drift excludes bookkept drag, merger and star-accretion changes.

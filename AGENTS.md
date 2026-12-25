@@ -9,6 +9,8 @@ Planet formation simulator: an engine in Rust (engine/) and a page that shows it
   1.0.x for small tweaks and fixes, 1.x.0 for new features, x.0.0 for big overhauls. The pre-commit hook takes the small step
   by itself; for the other two, set the number by hand. In a fresh clone run `git config core.hooksPath .githooks` first, and
   `git fetch origin main` before starting an update. Tell the owner the number they should see.
+- After an update that changes how the simulation behaves, start a new run on the owner's computer, with the settings of the current one, and save the
+  old one to a file first (owner, 2026-12-25). After an update of the look only, the run goes on.
 - Every new version on `main` is built and published for download by .github/workflows/build.yml. Macs are only tested there, not
   in pull requests: after merging, check that the release has all three files, and fix or run again what failed. Until then people
   get the version before. People who only have the README must be able to run it: keep the download a single file that needs

@@ -1,6 +1,7 @@
 //! The planet formation engine. GUIDE.md, one folder up, says where to start reading.
 pub mod auto;
 pub mod biography;
+pub mod breaking;
 pub mod card;
 pub mod close_passes;
 pub mod collisions;
