@@ -89,8 +89,28 @@ In our solar system Jupiter is thought to have done that to the asteroid belt. H
 - Closer in it does more: a sixth to a quarter of the belt is gone within 20,000 years, and many bodies break. But the largest ones are not clearly smaller.
 - With no giant the belt is not one planet after 20,000 years either, but still some hundred bodies. So this does not show how the two would end.
 - Bodies 10 instead of 50 times too wide (two seeds, up to 20,000 years): 22 and 16 mergers without the giant, 21 and 6 with it. Too few to tell.
-- Untested, but likely: bodies 50 times too wide meet so often that the stirring cannot stop them from merging, and the real belt had millions of years to be emptied. The gas here
-  has no gravity either. In reality the places where a giant stirs most move through the belt while the gas disappears.
+
+Since version 1.11 the gas has a pull of its own (PHYSICS.md). First that alone: 25 bodies of 0.01 Earth masses and real size between 2 and 3.5 AU, next to a Jupiter that starts on an orbit stretched by 0.05.
+
+| gas | gas fades in | years | orbits of the bodies stretched by |
+|---|---|---|---|
+| does not pull | 30,000 yr | 120,000 | 0.04 |
+| pulls | 30,000 yr | 120,000 | 0.08 |
+| pulls | 100,000 yr | 120,000 | 0.11 |
+
+So the gas's pull at least doubles the stirring, and more so when it fades slowly. In reality it takes some 3 million years. If the giant's own orbit is made round by the gas, much of this is lost
+(0.07, only in a few narrow places), which is why it matters how giants in a gap are treated. Then the belt test again, now with this gas (as heavy as in a usual disk, 3,000 Earth masses):
+
+| bodies too wide by | gas | runs of each kind | years | mergers without / with giant | orbits stretched by, without / with | mass lost with giant |
+|---|---|---|---|---|---|---|
+| 50x (200 bodies) | pulls | 4 | 20,000 | 98 / 97 | 0.03 / 0.09 | 0 |
+| 10x (100 bodies) | does not | 3 | 42,500 | 15 / 10 | 0.03 / 0.08 | 2% |
+| 10x (100 bodies) | pulls | 3 | 42,500 | 14 / 11 | 0.03 / 0.11 | 3% |
+
+- With the usual wide bodies the giant still does not slow the merging down at all.
+- With bodies 10 times too wide there are about a quarter fewer mergers next to a giant (6 runs of each kind: 8 to 15 against 11 to 19). That fits the idea that wide bodies merge before the
+  stirring can stop them, but it is a hint and no proof, with so few runs. The pull of the gas adds stirring, but no visible difference in mergers.
+- Nowhere is the belt emptied. The real one had millions of years, and bodies of real size.
 
 ## Moons
 300 bodies, 400 Earth masses. Counted: how often a body stayed bound to a planet for more than 100 years. This is the experiment behind the default of `moonGas`:

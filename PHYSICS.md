@@ -47,6 +47,20 @@ This is a common trick, though research uses about 6 (Wallace & Quinn 2019, arXi
   the mass at which planets start to pull in gas (10 Earths) to ten times that, they shrink gradually to 1.3 times the width of rock, which is
   Jupiter's real size. How gradually is an ASSUMPTION. Smaller planets stay wide, so they still fling less than real ones.
 
+## The pull of the gas (engine/src/gas_pull.rs)
+The setting `gasPull` (1) makes it stronger or weaker; 0 switches it off. Runs from before version 1.11 go on without it.
+- All of the gas together pulls bodies inwards. It thins out as 1 / distance, and for such a disk the answer is simple: the gas closer to the star pulls as if it were in the star, the
+  rest not at all (Mestel 1963). Long orbits slowly turn from this, less and less as the gas fades. When a small body's orbit turns as fast as that of a giant, the giant's
+  pushes add up. While the gas fades, the place where that happens moves through the disk ("sweeping secular resonances", Thommes et al. 2008, arXiv:0802.0541).
+- A planet makes waves in the gas near it, and those pull back. They make its orbit rounder and flatter, and carry it inwards much more slowly. The formulas are fits to computer simulations of
+  planets in gas (Tanaka & Ward 2004, ApJ 602, 388; Cresswell & Nelson 2008, arXiv:0811.4322). For 10 Earth masses at 5 AU: rounder within about 2,000 years, inwards within some 200,000.
+- A heavy planet clears a gap in the gas and makes weaker waves (Kanagawa et al. 2018, arXiv:1805.11101). In a deep gap the waves do not make an orbit any rounder once it
+  is less stretched than the gas is thick, about 0.05 (after Duffell & Chiang 2015, arXiv:1507.08667, simplified).
+- ASSUMPTIONS: the gas starts 0.5 AU from the star, is 0.033 times as thick as its distance at 1 AU, growing as distance^(1/4), and stirred with alpha = 0.001. The gap does not change the pull of the gas
+  as a whole. Gas that would push planets outwards in some places (corotation) is left out.
+- This works at its real pace, because gravity does. But growth is sped up, and so the gas is gone after 3,000 years instead of 3 million. In a usual run planets therefore hardly
+  move inwards, and the giant's stirring has little time. Slower growth (`radiusInflation` 10 or less) shows more of both.
+
 ## Flung out (engine/src/escapes.rs)
 A body too fast for the star to hold, and 20 times farther out than the edge of the disk, is taken off the lists. Its energy and spin are booked.
 
@@ -82,7 +96,7 @@ A planet's pull alone cannot keep a visitor: what a body gains in speed on the w
   where each body was to where it is. Bodies inside 0.1 AU are absorbed by the star.
 - Bodies do not spin. A bounce is an impulse along the line of centres with restitution 0.5 (assumed).
 - Drag (times `dragStrength`) is a parametrised stopping time toward (1-eta) v_K, ~r^1.5 (radial density profile) and growing as the gas fades, exp(t/gasTau).
-  It is not derived from a gas model. The gas has no gravity. Around giants it is different: see Moons.
+  It is not derived from a gas model. Around giants it is different: see Moons.
 - Reported drift excludes bookkept drag, merger and star-accretion changes.
 
 ## Snow line and gas accretion (ASSUMPTIONS, all in engine/settings.json)

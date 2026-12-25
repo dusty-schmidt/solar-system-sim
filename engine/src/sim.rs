@@ -189,10 +189,11 @@ impl Sim {
         self.seconds.close_passes += clock.elapsed().as_secs_f64();
     }
 
-    /// Changes the velocities by what the pulls do in `years`.
+    /// Changes the velocities by what the pulls of all bodies and of the gas do in `years`.
     fn push(&mut self, years: f64) {
-        for (velocity, pull) in self.velocity.iter_mut().zip(&self.pull) {
-            *velocity = along(*velocity, years, *pull);
+        for i in 0..self.count() {
+            let pull = along(self.pull[i], 1.0, self.gas_pull(self.position[i]));
+            self.velocity[i] = along(self.velocity[i], years, pull);
         }
     }
 

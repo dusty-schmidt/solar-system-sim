@@ -10,6 +10,7 @@ pub mod drag;
 pub mod energy;
 pub mod escapes;
 pub mod gas;
+pub mod gas_pull;
 pub mod gravity;
 pub mod history;
 pub mod launch;

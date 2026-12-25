@@ -1,6 +1,6 @@
 //! The gas around a young star. It goes round slightly slower than the bodies, so they have a constant headwind.
 //! A planet that pulls in gas has a small disk of its own, in which the gas goes round the planet (moons.rs).
-//! PHYSICS.md says what is assumed.
+//! Heavy bodies also feel the waves they make in the gas (gas_pull.rs). PHYSICS.md says what is assumed.
 use crate::sim::{BATCH, Sim};
 use crate::vectors::*;
 use rayon::prelude::*;
@@ -8,7 +8,7 @@ use rayon::prelude::*;
 impl Sim {
     pub fn drag(&mut self, years: f64) {
         let gas_left = (-self.time / self.settings.gas_tau).exp();
-        if !self.settings.drag || self.settings.drag_strength == 0.0 || gas_left < 1e-8 {
+        if !self.settings.drag || gas_left < 1e-8 {
             return;
         }
         let momentum = self.momentum();
@@ -18,14 +18,16 @@ impl Sim {
         let slowed = |i: usize| {
             // Heavy bodies are slowed down less, and there is less gas far from the star.
             let s = &self.settings;
-            let (thinner, gas_velocity) = match moon_disks.iter().find(|disk| disk.holds(self, i)) {
+            let moon_disk = moon_disks.iter().find(|disk| disk.holds(self, i));
+            let (thinner, gas_velocity) = match moon_disk {
                 Some(disk) => (disk.thinner(self, i), disk.gas_velocity(self, i)),
                 None => (length(self.position[i]).powf(s.gas_power), self.gas_velocity(self.position[i], star_velocity)),
             };
             let stopping_time = s.stop_time0 / s.drag_strength * (self.mass[i] / self.average_mass).cbrt() * thinner / gas_left;
             // Share of the difference that disappears in this step: 1 - exp(-years / stopping_time), without rounding.
             let share = -(-years / stopping_time).exp_m1();
-            along(self.velocity[i], share, subtract(gas_velocity, self.velocity[i]))
+            let velocity = along(self.velocity[i], share, subtract(gas_velocity, self.velocity[i]));
+            if moon_disk.is_some() { velocity } else { self.after_waves(i, velocity, star_velocity, years) }
         };
         let velocity: Vec<Vector> = (0..self.count()).into_par_iter().with_min_len(BATCH).map(slowed).collect();
         self.velocity = velocity;

@@ -30,7 +30,7 @@ impl Sim {
     /// change to the bodies on the list gives the same difference, with far fewer pairs to work out.
     pub fn energy_and_spin_of(&self, list: &[usize]) -> [f64; 4] {
         let momentum = self.momentum();
-        let mut energy = dot(momentum, momentum) / (2.0 * self.star_mass); // of the star itself
+        let mut energy = dot(momentum, momentum) / (2.0 * self.star_mass) + self.gas_energy(); // the first part is that of the star itself
         let mut spin = [0.0; 3];
         for i in 0..self.count() {
             let (position, velocity, mass) = (self.position[i], self.velocity[i], self.mass[i]);

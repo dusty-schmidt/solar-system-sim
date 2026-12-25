@@ -37,6 +37,7 @@ Everything is in `engine/src/`. Start with `settings.rs` and `sim.rs`; the other
 | `disk.rs` | the bodies at the start |
 | `escapes.rs` | bodies flung out of the system |
 | `drag.rs`, `gas.rs` | the headwind from the gas; heavy bodies pulling gas in |
+| `gas_pull.rs` | the gravity of the gas, which turns orbits, makes them rounder and moves planets |
 | `moons.rs` | the gas around giants, with which they catch moons; who is a moon of whom |
 | `pairs.rs` | finding bodies near each other without looking at every pair |
 | `close_passes.rs` | bodies that pass so close to each other or the star that one step is too long |
