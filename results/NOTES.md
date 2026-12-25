@@ -193,6 +193,18 @@ Since 1.13.1 a close pass is first tried as one small step, where it was always 
 In four runs of 600 years every pass was also followed in steps at least 50 times finer: all 602 hits came out the same. Six pairs of runs of 600 years
 had 972 mergers in all, against 989 before.
 
+## Light bodies pull every 4th step
+Since 1.15.0 (`lightPullsEvery`). Twelve pairs of runs of 500 to 600 years, four of each kind, every pull in every step against light pairs every 4th step:
+
+| | mergers | orbits stretched by | largest energy error in each run |
+|---|---|---|---|
+| 1,000 bodies, 30 Earth masses | 301 / 304 | 0.016 / 0.017 | 3e-9 to 2e-8 / 1e-8 to 6e-8 |
+| 700 bodies, 133 Earth masses between 0.3 and 3 AU | 1,998 / 2,036 | 0.079 / 0.082 | 2e-6 to 6e-6 / 1e-6 to 3e-5 |
+| 600 bodies, 300 Earth masses, 0.03 Suns of gas, with giants | 679 / 666 | 0.088 / 0.085 | 4e-8 to 3e-7 / 8e-8 to 5e-7 |
+
+- In a quiet disk the energy error is about three times larger, but still far below what giants cause.
+- In a first trial with 800 bodies every 8th and every 16th step gave errors up to 10 and 40 times larger in the quiet disk, and 6 times in the inner one. Hence 4.
+
 ## Gravity on the graphics card
 Six pairs of runs on the card and on the processor: 417 and 424 mergers on average with 1,000 bodies, and 7 and 8 giants in all. Energy is kept equally well. Spin
 drifts 5 to 50 times more, but stays below 1e-8. Not yet tested: a bias too small for six pairs to show, and runs of 30,000 years.

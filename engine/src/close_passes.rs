@@ -46,41 +46,49 @@ impl Sim {
         3.0 * ((self.mass[i] + self.mass[j]) / (3.0 * self.star_mass)).cbrt() * from_star
     }
 
-    /// A box for each body, wide enough that two boxes overlap if the bodies may get within `scale` times their close
-    /// distance during the next `years`. With `room` for each body the sum is always enough:
+    /// A box for each body, wide enough that two boxes overlap if the bodies may get within `LOOK_AHEAD` times their close distance
+    /// during the next `years`, and at least `room` wide on every side. With `reach` for each body the sum is always enough:
     /// the close distance depends on the masses and distances of both, and one body cannot be much farther out than the other.
-    pub fn reach_boxes(&self, scale: f64, years: f64) -> Vec<Box2> {
-        let hill = |mass: f64| scale * 3.0 * (mass / (3.0 * self.star_mass)).cbrt();
+    fn reach_boxes(&self, years: f64, room: &[f64]) -> Vec<Box2> {
+        let hill = |mass: f64| LOOK_AHEAD * 3.0 * (mass / (3.0 * self.star_mass)).cbrt();
         let widest = hill(self.mass.iter().copied().fold(0.0, f64::max));
         let one = |i: usize| {
             let (p, v) = (self.position[i], self.velocity[i]);
-            let room = (1.0 + 1e-9) * (hill(self.mass[i]) * length(p) + widest * years * length(v)) / (1.0 - widest);
-            Box2::around([p[0], p[1]], [p[0] + years * v[0], p[1] + years * v[1]], if widest < 0.9 { room } else { 1e300 })
+            let reach = (1.0 + 1e-9) * (hill(self.mass[i]) * length(p) + widest * years * length(v)) / (1.0 - widest);
+            let wide = if widest < 0.9 { reach.max(room[i]) } else { 1e300 };
+            Box2::around([p[0], p[1]], [p[0] + years * v[0], p[1] + years * v[1]], wide)
         };
         (0..self.count()).into_par_iter().with_min_len(BATCH).map(one).collect()
     }
 
-    /// Whether two bodies may get within `scale` times their close distance during the next `years`.
-    fn may_come_near(&self, i: usize, j: usize, scale: f64, years: f64) -> bool {
+    /// The shortest distance between two bodies during the next `years`, if both go straight on.
+    fn closest(&self, i: usize, j: usize, years: f64) -> f64 {
         let apart = subtract(self.position[j], self.position[i]);
         let speed = subtract(self.velocity[j], self.velocity[i]);
-        length(closest_approach(apart, speed, years)) < scale * self.close_distance(i, j)
+        length(closest_approach(apart, speed, years))
     }
 
-    /// Lists the pairs that may pass close to each other in the next step. Until then, the pulls and the gas still change the
-    /// velocities and masses a little, so this looks somewhat wider than `find_groups`, which then picks from this list.
+    /// Lists the pairs that may pass close to each other or touch in the next step. Until then, the pulls and the gas still change the
+    /// velocities and masses a little, so this looks somewhat wider than `find_groups` and `find_hits`, which then pick from this list.
     pub fn find_nearby(&mut self) {
         let years = self.settings.dt;
-        let boxes = self.reach_boxes(LOOK_AHEAD, years);
-        let near = |i, j| self.pull_on_each_other(i, j) && self.may_come_near(i, j, LOOK_AHEAD, years);
-        self.nearby = find_pairs(&boxes, |i, j| near(i, j).then_some(())).into_iter().map(|(i, j, _)| (i, j)).collect();
+        // For this moment the bodies are taken to go straight on. In truth their orbits bend, and near the star that is a lot: by this much.
+        let bend = |i: usize| G * self.star_mass / dot(self.position[i], self.position[i]) * years * years / 2.0;
+        let room: Vec<f64> =
+            (0..self.count()).into_par_iter().with_min_len(BATCH).map(|i| LOOK_AHEAD * (self.radius(self.mass[i]) + bend(i))).collect();
+        let boxes = self.reach_boxes(years, &room);
+        self.nearby = find_pairs(&boxes, |i, j| {
+            let closest = self.closest(i, j, years);
+            closest < room[i] + room[j] || closest < LOOK_AHEAD * self.close_distance(i, j)
+        });
     }
 
     /// Finds all bodies that a step along an orbit is not good enough for. At most one group is near the star: all heavy planets
     /// there are in it, because each of them moves the star, and so the others.
     pub fn find_groups(&self, years: f64) -> Vec<Group> {
-        let passes: Vec<(usize, usize)> =
-            self.nearby.par_iter().with_min_len(BATCH).copied().filter(|&(i, j)| self.may_come_near(i, j, MARGIN, years)).collect();
+        let near =
+            |&(i, j): &(usize, usize)| self.pull_on_each_other(i, j) && self.closest(i, j, years) < MARGIN * self.close_distance(i, j);
+        let passes: Vec<(usize, usize)> = self.nearby.par_iter().with_min_len(BATCH).copied().filter(near).collect();
 
         let heavy = HEAVY * self.star_mass;
         let near_star = (0..self.count()).filter(|&i| self.mass[i] > heavy && length(self.position[i]) < NEAR_STAR).collect();

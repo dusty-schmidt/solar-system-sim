@@ -2,7 +2,9 @@
 //! It uses wgpu, a library that works with cards of any make, through Vulkan or, on a Mac, Metal.
 use crate::gravity::Ranks;
 use crate::settings::*;
+use crate::sim::BATCH;
 use crate::vectors::*;
+use rayon::prelude::*;
 use wgpu::BufferUsages as Use;
 
 /// Must match gravity.wgsl: cells per AU, bodies worked out as one group, and parts of each sum.
@@ -85,7 +87,7 @@ impl Card {
         let reserve = |bytes: usize, usage| {
             device.create_buffer(&wgpu::BufferDescriptor { label: None, size: bytes as u64, usage, mapped_at_creation: false })
         };
-        let settings = reserve(16, Use::UNIFORM | Use::COPY_DST);
+        let settings = reserve(32, Use::UNIFORM | Use::COPY_DST);
         let bodies = reserve(most * size_of::<Body>(), Use::STORAGE | Use::COPY_DST);
         let pulls = reserve(most * 16, Use::STORAGE | Use::COPY_SRC);
         let copy_of_pulls = reserve(most * 16, Use::MAP_READ | Use::COPY_DST);
@@ -106,12 +108,14 @@ impl Card {
     /// Lets the card work out the pull of all other bodies on each one, without the close share that close_passes.rs handles.
     /// The processor is free until it needs the answer.
     pub fn start(&mut self, position: &[Vector], mass: &[f64], star_mass: f64, softening: f64, ranks: &Ranks) {
-        let bodies: Vec<Body> = ranks.order.iter().map(|&i| pack(position[i], mass[i], star_mass)).collect();
+        let one = |&i: &usize| pack(position[i], mass[i], star_mass);
+        let bodies: Vec<Body> = ranks.order.par_iter().with_min_len(BATCH).map(one).collect();
         let count = bodies.len() as u32;
         if bodies.len() > self.most {
             *self = Card::with_room_for(2 * bodies.len(), self.name.clone(), self.device.clone(), self.queue.clone());
         }
-        let settings = [count, ranks.heavy as u32, (G as f32).to_bits(), ((softening * softening) as f32).to_bits()];
+        let numbers = [G as f32, (softening * softening) as f32, ranks.light_weight as f32, 0.0].map(f32::to_bits);
+        let settings = [[count, ranks.heavy as u32, ranks.pulling as u32, 0], numbers];
         self.queue.write_buffer(&self.settings, 0, bytemuck::cast_slice(&settings));
         self.queue.write_buffer(&self.bodies, 0, bytemuck::cast_slice(&bodies));
 
