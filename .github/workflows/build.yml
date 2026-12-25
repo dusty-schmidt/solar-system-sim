@@ -84,11 +84,24 @@ jobs:
             windows) 7z a ../solar-system-sim-windows.zip * ;;
             mac) zip ../solar-system-sim-mac.zip * ;;
           esac
-      - name: Start it like someone who double-clicks it
+      - name: Install it with the command from the README, update it, and start it by name
         run: |
-          download/solar-system-sim &
+          $(command -v python || command -v python3) -m http.server 9000 --bind 127.0.0.1 &
+          sleep 3
+          export SOLAR_SIM_FROM=http://127.0.0.1:9000 # the download that was just packed, not the published one
+          for time in first second; do
+            case ${{ matrix.system }} in
+              windows) powershell -Command "irm $SOLAR_SIM_FROM/install.ps1 | iex; (Get-Command solar-system-sim).Source" ;;
+              *) curl -fsSL $SOLAR_SIM_FROM/install.sh | sh ;;
+            esac
+          done
+          case ${{ matrix.system }} in
+            windows) PATH="$(cygpath "$LOCALAPPDATA")/Programs/solar-system-sim:$PATH" ;;
+            *) PATH="$HOME/.local/bin:$PATH" ;;
+          esac
+          solar-system-sim &
           for i in $(seq 60); do curl -fs http://127.0.0.1:8765/version.js && break; sleep 1; done
-          download/solar-system-sim | grep 'already running'
+          solar-system-sim | grep 'already running'
           kill $!
       - name: Try the page in a browser
         run: node tools/browser-check.mjs
@@ -104,11 +117,13 @@ jobs:
         run: |
           version=v$(sed -n "s/^export const APP_VERSION = '\(.*\)';$/\1/p" page/version.js)
           # Whichever system is ready first creates the page for this version. For the others this fails, which is fine.
-          gh release create "$version" --target "$GITHUB_SHA" --title "$version" --generate-notes \
-            --notes "Download the file for your system below. How to start it: https://github.com/$GITHUB_REPOSITORY#run-it" || true
+          # It starts as a "prerelease": people keep getting the version before it until the downloads for all three systems are there.
+          gh release create "$version" --prerelease --target "$GITHUB_SHA" --title "$version" --generate-notes \
+            --notes "How to install it: https://github.com/$GITHUB_REPOSITORY#run-it" || true
           file=$(ls solar-system-sim-*)
-          if gh release view "$version" --json assets --jq '.assets[].name' | grep -qx "$file"; then echo "already out"; exit 0; fi
-          gh release upload "$version" "$file"
+          if gh release view "$version" --json assets --jq '.assets[].name' | grep -qx "$file"; then echo "already out"
+          else gh release upload "$version" "$file"; fi
+          if [ "$(gh release view "$version" --json assets --jq '.assets | length')" = 3 ]; then gh release edit "$version" --prerelease=false --latest; fi
         env:
           GH_TOKEN: ${{ github.token }}
 

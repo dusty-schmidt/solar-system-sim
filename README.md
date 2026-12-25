@@ -9,26 +9,26 @@ The code is meant to be learned from: [GUIDE.md](GUIDE.md) is the way in.
 
 ## Run it
 
-There is nothing to install. Download the file for your computer:
+One command in a terminal installs it. Nothing else is needed. On a Mac or Linux:
 
-**[Windows](https://github.com/dusty-schmidt/solar-system-sim/releases/latest/download/solar-system-sim-windows.zip)** ·
-**[Mac](https://github.com/dusty-schmidt/solar-system-sim/releases/latest/download/solar-system-sim-mac.zip)** ·
-**[Linux](https://github.com/dusty-schmidt/solar-system-sim/releases/latest/download/solar-system-sim-linux.tar.gz)**
+    curl -fsSL https://raw.githubusercontent.com/dusty-schmidt/solar-system-sim/main/install.sh | sh
 
-Unpack it and start `solar-system-sim`. A window with text opens, and then the simulator in your browser. Press **Play**.
+On Windows, in PowerShell:
 
-The first time, your computer may warn that it does not know who made this. That is because the program is not signed, which costs money every year.
-- **Windows:** click **More info**, then **Run anyway**.
-- **Mac:** close the warning. Open **System Settings > Privacy & Security**, scroll down to **Security**, click **Open Anyway** and confirm.
-- **Linux:** no warning, but start it from a terminal: `./solar-system-sim`. It needs a system from about 2022 or newer (Ubuntu 22.04, for example).
+    irm https://raw.githubusercontent.com/dusty-schmidt/solar-system-sim/main/install.ps1 | iex
 
-Keep the window with text open while you use the simulator. To stop, press Ctrl+C in it: that saves the run, and the next start goes on from there.
-If you just close it on Windows, you can lose up to the last 5 minutes.
+Then type `solar-system-sim`. It opens in your browser: press **Play**. Keep the terminal open while you use it. To stop, press Ctrl+C there: that saves
+the run, and the next start goes on from it. (If you just close the window on Windows, you can lose up to the last 5 minutes.)
 
-To update, download it again. Your run and your presets are kept. The version is in the top corner of the side panel, next to a link to this repository.
+To update, stop it and run the same command again. Your run and your presets are kept. The version is in the top corner of the side panel, next to a link
+to this repository.
 
-The downloads are for ordinary 64-bit computers: PCs with an Intel or AMD processor, and all Macs with macOS 11 or newer.
-For anything else, such as a Raspberry Pi, build it yourself.
+It works on PCs with an Intel or AMD processor and on all Macs. The system has to be Windows 10, macOS 11, or a Linux from about 2022 (such as Ubuntu 22.04),
+or newer. For anything else, such as a Raspberry Pi, build it yourself.
+
+To see what the commands do first, read [install.sh](install.sh) or [install.ps1](install.ps1). You can also download the program by hand, for
+[Windows](https://github.com/dusty-schmidt/solar-system-sim/releases/latest/download/solar-system-sim-windows.zip), [Mac](https://github.com/dusty-schmidt/solar-system-sim/releases/latest/download/solar-system-sim-mac.zip) or [Linux](https://github.com/dusty-schmidt/solar-system-sim/releases/latest/download/solar-system-sim-linux.tar.gz). Windows and Mac then
+warn about an unknown developer: click **More info > Run anyway**, or **System Settings > Privacy & Security > Open Anyway**.
 
 ## Build it yourself
 
@@ -109,8 +109,9 @@ in our tests. The rest is simplified, so enjoy the patterns but do not trust the
 - Any graphics card with Vulkan will do, and so will the one in a Mac. Without one the processor does everything: fine up to a few thousand bodies. With few bodies the processor is faster
   anyway, so the engine times both and picks. **Diagnostics** shows which one is at work (`gravity`).
 - Runs on the processor are the same to the last digit every time. Runs on the card keep energy as well, but are not repeatable.
-- To remove everything, delete the program and the folder `.local/share/solar-system-sim` in your home folder, where the run and your presets are kept.
-- If another program uses port 8765, the simulator takes the next free one. The window with text shows the address.
+- To remove everything, delete the program (`~/.local/bin/solar-system-sim`, on Windows the folder `%LOCALAPPDATA%\Programs\solar-system-sim`) and the
+  folder `.local/share/solar-system-sim` in your home folder, where the run and your presets are kept.
+- If another program uses port 8765, the simulator takes the next free one. The terminal shows the address.
 
 ## For developers
 
