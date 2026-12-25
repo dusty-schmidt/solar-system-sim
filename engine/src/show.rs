@@ -228,6 +228,7 @@ impl Show {
             }),
             Request::Play { value } => {
                 self.memory.playing = value;
+                self.diagnostics_next = Instant::now(); // no newer ones come during a pause, so these have to be right
                 self.save();
                 Ok(())
             }
@@ -501,6 +502,18 @@ mod tests {
         std::fs::remove_dir_all(&folder).unwrap();
         assert!(again.memory.playing && again.memory.auto.unwrap().cycle == 2);
         assert_eq!(again.sim.settings.seed, show.sim.settings.seed);
+    }
+
+    #[test]
+    fn pausing_brings_the_diagnostics_up_to_date() {
+        let folder = std::env::temp_dir().join(format!("solar-engine-pause-{}", std::process::id()));
+        let mut show = show_in(&folder);
+        show.make_picture();
+        show.sim.mergers += 1;
+        show.answer(Message { viewer: 0, request: Request::Play { value: false }, answer: channel().0 });
+        show.make_picture();
+        std::fs::remove_dir_all(&folder).unwrap();
+        assert_eq!(show.diagnostics["mergers"], show.sim.mergers);
     }
 
     #[test]
