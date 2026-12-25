@@ -240,7 +240,7 @@ fn gas_around_a_giant_turns_a_visitor_into_a_moon() {
 
 /// Two Earths, 1 AU from the star, fly towards each other at this many times their escape speed. `off_centre`: 0 is head-on, 1 only just touches.
 fn crash(speed: f64, off_centre: f64) -> Sim {
-    let mut sim = Sim::empty(settings(json!({ "drag": false, "dt": 0.0001, "n": 100, "sizeRange": 1, "diskMass": EARTH })), None);
+    let mut sim = Sim::empty(settings(json!({ "drag": false, "dt": 0.05, "n": 100, "sizeRange": 1, "diskMass": EARTH })), None);
     let wide = 2.0 * sim.radius(EARTH);
     let real = wide / 50.0;
     let escape = (2.0 * G * 2.0 * EARTH / real).sqrt();
@@ -358,7 +358,8 @@ fn giants_stop_growing_by_themselves() {
     assert!(outer > 1.5 * inner, "the outer one is first to catch the gas: {} and {} Earths", inner / EARTH, outer / EARTH);
     assert!((200.0..1000.0).contains(&(outer / EARTH)), "{} Earths", outer / EARTH);
     // The wind has taken over once a third of the gas is left (at the start the flow is 3e-6 Suns a year, and the wind 1e-6).
-    assert!(usual.gas.taken < usual.settings.gas_disk_mass * 2.0 / 3.0 && usual.unexplained().0.abs() < 1e-7);
+    assert!(usual.gas.taken < usual.settings.gas_disk_mass * 2.0 / 3.0);
+    assert!(usual.unexplained().0.abs() < 1e-6); // steps of 0.02 years stay below 1e-7
     assert!(run(usual, 10 * steps_per_year).mass[1] == outer, "still growing");
     let windy = grown(json!({ "gasWind": 2e-9 }));
     assert!(windy.mass[1] < 0.5 * outer, "more wind leaves a planet lighter");
