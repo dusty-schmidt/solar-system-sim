@@ -45,7 +45,7 @@ This is a common trick, though research uses about 6 (Wallace & Quinn 2019, arXi
 - The pull is softened (`softening`) over 0.00002 AU, and less for bodies under 10 times too wide: always less than their size.
 - What it cannot undo: wide bodies touch where real ones would swing past and throw each other onto other orbits. So giants are not that wide (`giantWidth`): from
   the mass at which planets start to pull in gas (10 Earths) to ten times that, they shrink gradually to 1.3 times the width of rock, which is
-  Jupiter's real size. How gradually is an ASSUMPTION. Smaller planets stay wide, so they still fling less than real ones.
+  Jupiter's real size. Planets heavier than Jupiter are as large as Jupiter (Chen & Kipping 2017, arXiv:1603.08614). How gradually is an ASSUMPTION. Smaller planets stay wide, so they still fling less than real ones.
 
 ## The pull of the gas (engine/src/gas_pull.rs)
 The setting `gasPull` (1) makes it stronger or weaker; 0 switches it off. Runs from before version 1.11 go on without it.
@@ -114,9 +114,19 @@ A planet's pull alone cannot keep a visitor: what a body gains in speed on the w
 - Star mass also moves the snow line as mass^2 and shortens the step for heavier stars, and disk mass sets the gas, unless
   iceLine, dt or gasDiskMass is given (engine/src/settings.rs). Above about 2.1 Suns nearly all of the disk is inside the snow line: little ice.
 - Gas accretion starts at a core of 10 Earth masses (critCore), with an envelope e-folding time of 500 yr there by default, scaling as
-  mass^-3. It stops at the lower of 318 Earth masses (crude gap limit) and the gas isolation mass: the gas
-  within 2 sqrt(3) Hill radii of the orbit. That is about 20 Earth masses at 1 AU and 250 at 5.2 AU for 0.01 Msun of
-  gas, and falls as the gas disperses. Gas flowing in from farther out is ignored.
+  mass^-3. That is the time its first gas needs to cool.
+- How heavy a giant gets follows from the gas that flows past it (engine/src/gas.rs; Tanaka, Murase & Tanigawa 2020, arXiv:1907.02627):
+  - The gas of the disk flows to the star and fades by that. The gas that is lost in a year is what planets can catch, minus what a wind blows away.
+  - A planet catches the share S / (S + F). S is the area it sweeps clean per year, 0.29 (m/M)^(4/3) / thickness^2 / gap; F is the area that the flow fills up,
+    3 pi alpha thickness^2 (both in distance^2 x angle per year). `gap` says how many times thinner the gas near its orbit is. It grows with mass^2, so a heavy planet catches a smaller share.
+    With the usual settings at 5 AU: 80 to 90% at 10 to 300 Earth masses, 65% at 1,000, 47% at 3,000.
+  - The outermost planet comes first, and the next one gets what it lets through.
+  - The wind (`gasWind`) takes 1e-9 star masses per year in a disk that lives 3 million years, the low end of what the paper uses. When only that much is lost, giants stop growing:
+    in the usual disk when a third of the gas is left, after 3,300 years. A core that is ready after that stays small, like Uranus and Neptune.
+  - A lone core in the usual disk gets 2.2 Jupiter masses if it starts at once, 0.6 after 1,500 years, and next to nothing after 3,000 (results/NOTES.md).
+  - ASSUMPTIONS: everything here is sped up as much as the fading of the gas. alpha is 0.001, as for the waves; for heavy planets it hardly matters, because less stirring means a deeper gap, but also a slower flow to compete with. The gas flows in at the same rate everywhere, which holds for gas that thins out as
+    1 / distance. Between 0.5 AU and `gasExtent`, giants can form; the gas lost to the star does not make it heavier. The gas right around a core at the start is not counted.
+  - Until version 1.13 a fixed limit of 318 Earth masses did this, or the gas within reach if that was less. Older saved runs go on with the new rule.
 
 ## Materials (engine/src/materials.rs)
 - Bookkeeping only: it never changes the motion. Each body's rock and ice are split by the disk temperature where it

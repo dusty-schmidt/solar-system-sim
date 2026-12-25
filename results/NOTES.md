@@ -16,6 +16,21 @@ Runs are chaotic: single planets differ after the smallest change, so only avera
 - Giants keep the orbit they formed on to within about 15%, unless they hit or scatter each other (12 runs of 40,000 years).
 - Radii are inflated and the gas rules are simple, so read these as trends and not as measurements.
 
+## How heavy giants get
+The table above is from before version 1.14, when gas growth stopped at 318 Earth masses. Since then the gas flow and the gap decide (PHYSICS.md). One core of 12 Earth masses alone, at 5 AU:
+
+| gas at the start (Suns) | core ready at once | after 1,500 years | after 3,000 years |
+|---|---|---|---|
+| 0.009 (usual disk) | 2.2 Jupiters | 0.6 | 0.05 |
+| 0.02 | 7.2 | 3.6 | 1.4 |
+| 0.03 | 11 | 6.4 | 3.1 |
+| 0.1 | 33 | 22 | 14 |
+
+- That is up to about 35% of the gas there was. The model behind it (Tanaka et al. 2020) gives at most about 20%, because there the gas fades in another way. So the heaviest ones here are probably too heavy.
+- Whole systems of 300 bodies, year 5,000 to 6,000, giants from the inside out in Jupiters. 240 Earth masses with the usual gas: 11, 30, 5.6 and 6.1, 16, 26. Under the old rule every one had 0.8 to 1.1.
+  The same solids with 0.03 Suns of gas: 2.1, 6.8, 9.9. 133 Earth masses: one of 6.5. Up to 120 Earth masses (4 systems): none, because no core gets heavy enough in time.
+- These heavy giants throw far more out: about 100 of the 300 bodies left in each of the first two systems, against 3 and 5 under the old rule. The energy error is larger too: 7e-3 and 2e-4, against 2e-4 and 1e-5.
+
 ## Packed towards the star
 Does a disk with more material close in (`diskSlope` 1.5 instead of 1) grow more rocky planets? Version 1.12.0. "Rocky" means less than a quarter ice and less than half gas.
 

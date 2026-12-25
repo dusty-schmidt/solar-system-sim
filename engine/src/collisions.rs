@@ -20,10 +20,14 @@ struct Broken {
     ways: [Vector; 2],
 }
 
+/// Mass of Jupiter, in Suns.
+const JUPITER: f64 = 9.55e-4;
+
 impl Sim {
-    /// Radius in AU, made wider than real (`width`).
+    /// Radius in AU, made wider than real (`width`). A planet heavier than Jupiter is not larger: its gas is only packed tighter
+    /// (Chen & Kipping 2017, arXiv:1603.08614).
     pub fn radius(&self, mass: f64) -> f64 {
-        self.width(mass) * rock_radius(mass)
+        self.width(mass) * rock_radius(mass.min(JUPITER))
     }
 
     /// How many times wider than a ball of rock a body is. Small ones are far too wide, so that they meet often enough to grow. A giant that

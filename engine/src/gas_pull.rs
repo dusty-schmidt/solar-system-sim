@@ -17,7 +17,7 @@ const INNER_EDGE: f64 = 0.5;
 /// Thickness of the gas over the distance from the star, at 1 AU and growing as distance^(1/4) (Hayashi 1981).
 const THICKNESS: f64 = 0.033;
 /// How strongly the gas is stirred, "alpha" in the literature. ASSUMPTION: disks seem to have 0.0001 to 0.01.
-const STIRRING: f64 = 0.001;
+pub const STIRRING: f64 = 0.001;
 /// Bodies whose orbit would get rounder by less than one part in this many over the whole life of the gas are left alone, which saves work.
 const TOO_SLOW: f64 = 30.0;
 
@@ -28,7 +28,23 @@ struct Times {
     inwards: f64,
 }
 
+/// Thickness of the gas at this distance from the star, over that distance.
+pub fn thickness(distance: f64) -> f64 {
+    THICKNESS * distance.sqrt().sqrt()
+}
+
+/// A heavy planet clears a gap: the gas near its orbit is this many times thinner than without it (Kanagawa et al. 2018,
+/// arXiv:1805.11101). `ratio` is the planet's mass over that of the star.
+pub fn gap(ratio: f64, thickness: f64) -> f64 {
+    1.0 + 0.04 * ratio * ratio / thickness.powi(5) / STIRRING
+}
+
 impl Sim {
+    /// Whether the disk has gas at this distance from the star.
+    pub fn has_gas_at(&self, distance: f64) -> bool {
+        (INNER_EDGE..self.settings.gas_extent).contains(&distance)
+    }
+
     /// Mass per AU of distance, in Suns, as far as it pulls. The gas thins out as 1 / distance, so every ring of the same width has the same mass.
     fn gas_per_ring(&self) -> f64 {
         let width = self.settings.gas_extent - INNER_EDGE;
@@ -88,10 +104,9 @@ impl Sim {
         let per_ring = self.gas_per_ring();
         let wave_time = |distance: f64| {
             let ratio = self.mass[i] / self.star_mass;
-            let thickness = THICKNESS * distance.sqrt().sqrt();
+            let thickness = thickness(distance);
             let gas_nearby = per_ring * distance / (2.0 * PI) / self.star_mass; // mass per area times distance^2
-            // A heavy planet clears a gap in the gas, and so has less gas to make waves in (Kanagawa et al. 2018, arXiv:1805.11101).
-            let gap = 1.0 + 0.04 * ratio * ratio / thickness.powi(5) / STIRRING;
+            let gap = gap(ratio, thickness); // less gas to make waves in
             let radians_per_year = (G * self.star_mass / distance.powi(3)).sqrt();
             (thickness, gap, gap * thickness.powi(4) / (ratio * gas_nearby * radians_per_year))
         };
@@ -100,7 +115,7 @@ impl Sim {
             return None;
         }
         let orbit = Orbit::new(self.position[i], seen, self.star_mass + self.mass[i]);
-        if !(INNER_EDGE..self.settings.gas_extent).contains(&orbit.size) {
+        if !self.has_gas_at(orbit.size) {
             return None;
         }
         let (thickness, gap, time) = wave_time(orbit.size);
