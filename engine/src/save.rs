@@ -2,6 +2,7 @@
 use crate::card::Card;
 use crate::gas::Gas;
 use crate::history::History;
+use crate::late::Late;
 use crate::materials::Matter;
 use crate::settings::Settings;
 use crate::sim::{Books, Sim};
@@ -20,6 +21,8 @@ struct Save {
     cfg: Map<String, Value>,
     t: f64,
     steps: usize,
+    #[serde(default)]
+    late: Option<Late>, // runs from before version 1.21 begin the late stage when they next look for it
     #[serde(rename = "M")]
     star_mass: f64,
     m0: f64,
@@ -184,6 +187,7 @@ impl Sim {
             cfg,
             t: self.time,
             steps: self.steps,
+            late: self.late,
             star_mass: self.star_mass,
             m0: self.average_mass,
             mergers: self.mergers,
@@ -246,6 +250,7 @@ impl Sim {
         sim.average_mass = save.m0;
         sim.time = save.t;
         sim.steps = save.steps;
+        sim.late = save.late;
         sim.mergers = save.mergers;
         sim.bounces = save.state.collisions.bounces;
         sim.fallen = save.accreted;

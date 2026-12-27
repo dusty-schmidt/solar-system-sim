@@ -16,7 +16,7 @@ const LOOK_AHEAD: f64 = 1.3;
 type Numbers = [f64; 6];
 
 /// A planet heavier than this many star masses (one Earth) and within this many AU of the star is moved in small steps too, together
-/// with the star's own motion. PHYSICS.md explains why ("Close to the star").
+/// with the star's own motion. PHYSICS.md explains why ("Close to the star"). In the late stage steps are longer, and so this reaches farther.
 const HEAVY: f64 = 3e-6;
 const NEAR_STAR: f64 = 0.6;
 
@@ -49,16 +49,17 @@ impl Sim {
     /// A box for each body, wide enough that two boxes overlap if the bodies may get within `LOOK_AHEAD` times their close distance
     /// during the next `years`, and at least `room` wide on every side. With `reach` for each body the sum is always enough:
     /// the close distance depends on the masses and distances of both, and one body cannot be much farther out than the other.
-    /// Two bodies too light to pull on each other (`pullsFrom`) only matter if they touch. So such a body gets just its `room`, and the
+    /// Two bodies too light to pull on each other (`pulls_from`) only matter if they touch. So such a body gets just its `room`, and the
     /// others get enough reach for both. That keeps the many small boxes small.
     fn reach_boxes(&self, years: f64, room: &[f64]) -> Vec<Box2> {
         let hill = |mass: f64| LOOK_AHEAD * 3.0 * (mass / (3.0 * self.star_mass)).cbrt();
         let widest = hill(self.mass.iter().copied().fold(0.0, f64::max));
-        let lightest = self.settings.pulls_from;
+        let lightest = self.pulls_from();
         let one = |i: usize| {
             let (p, v) = (self.position[i], self.velocity[i]);
             let hills = if self.mass[i] < lightest { 0.0 } else { hill(self.mass[i]) + hill(lightest) };
-            let reach = if hills == 0.0 { 0.0 } else { (1.0 + 1e-9) * (hills * length(p) + 2.0 * widest * years * length(v)) / (1.0 - widest) };
+            let reach =
+                if hills == 0.0 { 0.0 } else { (1.0 + 1e-9) * (hills * length(p) + 2.0 * widest * years * length(v)) / (1.0 - widest) };
             let wide = if widest < 0.9 { reach.max(room[i]) } else { 1e300 };
             Box2::around([p[0], p[1]], [p[0] + years * v[0], p[1] + years * v[1]], wide)
         };
@@ -75,7 +76,7 @@ impl Sim {
     /// Lists the pairs that may pass close to each other or touch in the next step. Until then, the pulls and the gas still change the
     /// velocities and masses a little, so this looks somewhat wider than `find_groups` and `find_hits`, which then pick from this list.
     pub fn find_nearby(&mut self) {
-        let years = self.settings.dt;
+        let years = self.step_length();
         // For this moment the bodies are taken to go straight on. In truth their orbits bend, and near the star that is a lot: by this much.
         let bend = |i: usize| G * self.star_mass / dot(self.position[i], self.position[i]) * years * years / 2.0;
         let room: Vec<f64> =
@@ -95,7 +96,9 @@ impl Sim {
         let passes: Vec<(usize, usize)> = self.nearby.par_iter().with_min_len(BATCH).copied().filter(near).collect();
 
         let heavy = HEAVY * self.star_mass;
-        let near_star = (0..self.count()).filter(|&i| self.mass[i] > heavy && length(self.position[i]) < NEAR_STAR).collect();
+        // As many steps per round as before: a round takes distance^1.5.
+        let near = NEAR_STAR * (years / self.settings.dt).powf(2.0 / 3.0);
+        let near_star = (0..self.count()).filter(|&i| self.mass[i] > heavy && length(self.position[i]) < near).collect();
         self.make_groups(&passes, near_star)
     }
 

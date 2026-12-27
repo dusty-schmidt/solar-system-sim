@@ -12,6 +12,7 @@ use crate::close_passes::{Group, Touch};
 use crate::disk::make_disk;
 use crate::gas::Gas;
 use crate::history::History;
+use crate::late::Late;
 use crate::materials::Matter;
 use crate::settings::*;
 use crate::vectors::*;
@@ -39,6 +40,7 @@ pub struct Sim {
     pub gas: Gas,
     pub time: f64,
     pub steps: usize,
+    pub late: Option<Late>, // once the late stage has begun
 
     pub mergers: usize,
     pub bounces: usize,
@@ -104,6 +106,7 @@ impl Sim {
             gas: Gas { left: settings.gas_disk_mass, ..Gas::default() },
             time: 0.0,
             steps: 0,
+            late: None,
             mergers: 0,
             bounces: 0,
             fallen: 0,
@@ -128,12 +131,12 @@ impl Sim {
     }
 
     pub fn steps_per_year(&self) -> usize {
-        (1.0 / self.settings.dt).round().max(1.0) as usize
+        (1.0 / self.step_length()).round().max(1.0) as usize
     }
 
     /// Moves everything forward by one step.
     pub fn step(&mut self) {
-        let step = self.settings.dt;
+        let step = self.step_length();
         self.previous.clone_from(&self.position);
         self.push(step / 2.0);
         self.move_all(step);
@@ -158,6 +161,7 @@ impl Sim {
         self.cool();
         self.record_growth();
         self.record_moons();
+        self.look_for_late_stage();
     }
 
     /// Moves every body: most along their orbits, and the difficult ones in small steps.

@@ -31,6 +31,42 @@ fn a_planet_stays_on_its_orbit() {
     assert!((length(sim.position[0]) - 1.0).abs() < 1e-4, "{:?}", sim.position[0]);
 }
 
+/// Five planets among small bodies, and no gas any more.
+fn grown_up_system() -> Sim {
+    let mut sim = Sim::empty(settings(json!({ "rOut": 3 })), None);
+    sim.gas.left = 0.0;
+    let mut add = |distance: f64, angle: f64, mass: f64, id: u32| {
+        let ((sin, cos), speed) = (angle.sin_cos(), (G / distance).sqrt());
+        sim.add_body([distance * cos, distance * sin, 0.0], [-speed * sin, speed * cos, 0.01 * angle.sin()], mass, Matter::default(), id);
+    };
+    for k in 0..5 {
+        add(0.8 + 0.12 * k as f64, 2.0 * k as f64, EARTH, k + 1);
+    }
+    for k in 0..200 {
+        add(0.7 + 0.004 * k as f64, 2.4 * k as f64, 0.01 * EARTH, k + 6);
+    }
+    sim.find_pulls();
+    sim.books.start = sim.energy_and_spin();
+    sim
+}
+
+#[test]
+fn the_late_stage_begins_by_itself_and_loses_nothing() {
+    let sim = run(grown_up_system(), 100 * 100);
+    let late = sim.late.expect("the gas is gone and planets hold most of the solids");
+    assert!(late.step > sim.settings.dt && late.step < 0.72 / 18.0, "step {}", late.step);
+    let sim = run(sim, 50_000);
+    let (energy, spin) = sim.unexplained();
+    assert!(sim.mergers > 10 && energy.abs() < 1e-5 && spin.abs() < 1e-6, "{} mergers, energy {energy}, spin {spin}", sim.mergers);
+    // A run saved in the late stage goes on in it.
+    let again = run(Sim::load(&sim.save(), None).unwrap(), 100);
+    assert_eq!(again.position, run(sim, 100).position);
+
+    let mut young = grown_up_system();
+    young.gas.left = young.settings.gas_disk_mass;
+    assert!(run(young, 100 * 100).late.is_none(), "not while there is gas");
+}
+
 /// Two giants: one dives to 0.15 AU from the star, where a step is too long, and the other moves the star meanwhile.
 #[test]
 fn a_giant_thrown_close_to_the_star_keeps_its_energy() {
