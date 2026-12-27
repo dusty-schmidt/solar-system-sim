@@ -96,7 +96,8 @@ impl Sim {
         // Where the solids came from: the mass that started in each zone of the disk.
         let width = (outer_end(s, s.r_in, s.r_out) - s.r_in) / ZONES as f64;
         let zone = |distance: f64| (((distance - s.r_in) / width).max(0.0) as usize).min(ZONES - 1);
-        let in_zones = h.built_from(|&Birth(from, mass)| std::array::from_fn(|k| if k == zone(from) { self.millionths(mass) } else { 0.0 }));
+        let in_zones =
+            h.built_from(|&Birth(from, mass)| std::array::from_fn(|k| if k == zone(from) { self.millionths(mass) } else { 0.0 }));
         let zones: Option<&[f64; ZONES]> = in_zones.get(&id);
         let zone_list =
             |k: usize| json!({ "from": s.r_in + k as f64 * width, "to": s.r_in + (k + 1) as f64 * width, "mass": zones.map(|all| all[k]) });
