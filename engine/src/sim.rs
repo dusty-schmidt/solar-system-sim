@@ -89,6 +89,7 @@ impl Sim {
             sim.add_body(position, velocity, mass, matter, k as u32 + 1);
         }
         sim.start_hot();
+        sim.work_out_climates();
         sim.record_births();
         sim.find_pulls();
         sim.books.start = sim.energy_and_spin();
@@ -132,6 +133,11 @@ impl Sim {
         }
     }
 
+    /// A body counts as a planet once it has grown and has about the mass of Mercury.
+    pub fn planet_mass(&self) -> f64 {
+        self.grown_mass.max(0.05 * EARTH)
+    }
+
     pub fn count(&self) -> usize {
         self.position.len()
     }
@@ -165,8 +171,8 @@ impl Sim {
         self.gas(step);
         self.seconds.gas += clock.elapsed().as_secs_f64();
         self.cool();
-        self.breathe();
         self.work_out_climates();
+        self.breathe();
         self.record_growth();
         self.record_moons();
         self.look_for_late_stage();

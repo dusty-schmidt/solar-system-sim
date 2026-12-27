@@ -20,7 +20,7 @@ impl Sim {
                 moons.entry(moon.planet).or_default().push(self.moon_orbit(planet, i));
             }
         }
-        let least = self.settings.planet_mass();
+        let least = self.planet_mass();
         let is_moon = |i: usize| self.history.moons.get(&self.id[i]).is_some_and(|moon| moon.lasting(self.time));
         let mut planets: Vec<(f64, usize)> = (0..self.count())
             .filter(|&i| self.mass[i] >= least && !is_moon(i))

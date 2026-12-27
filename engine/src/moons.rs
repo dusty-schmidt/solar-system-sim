@@ -99,7 +99,7 @@ impl Sim {
             return;
         }
         let year = self.steps_per_year() as f64 * self.step_length(); // about one: since the last look
-        let least = self.settings.planet_mass(); // takes a moment to work out, so only once
+        let least = self.planet_mass(); // takes a moment to work out, so only once
         let planets: Vec<usize> = (0..self.count()).filter(|&i| self.mass[i] >= least).collect();
         let before = std::mem::take(&mut self.history.moons);
         for i in 0..self.count() {

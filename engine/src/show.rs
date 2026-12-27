@@ -411,7 +411,7 @@ impl Show {
         if changed || Instant::now() >= self.looks_next {
             self.looks_next = Instant::now() + LOOKS_EVERY;
             let (origins, star) = (&self.origins, sim.star_velocity());
-            let large = 0.1 * sim.settings.planet_mass();
+            let large = 0.1 * sim.planet_mass();
             let body = |i: usize| {
                 let id = sim.id[i];
                 // A body from an old save without a record: where it is now is the best guess.
@@ -434,7 +434,7 @@ impl Show {
         let events: Vec<Value> = sim.events.iter().rev().take(12).rev().map(|(t, text)| json!({ "t": t, "text": text })).collect();
         let header = json!({
             "type": "frame", "t": sim.time, "shown": sim.time + ahead, "n": sim.count(), "cfg": sim.settings,
-            "planet": sim.settings.planet_mass(), "diag": self.diagnostics, "events": events, "error": self.error,
+            "planet": sim.planet_mass(), "diag": self.diagnostics, "events": events, "error": self.error,
             "playing": self.memory.playing, "speed": self.memory.speed, "pace": self.memory.auto.as_ref().map(|_| self.pace()),
             "fastest": 1.0 / self.year_takes, "actual": self.progress.speed.unwrap_or(f64::INFINITY).min(self.pace()).min(1.0 / self.year_takes),
             "cycle": self.memory.auto.as_ref().map(|a| a.cycle),

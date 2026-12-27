@@ -82,10 +82,10 @@ impl Sim {
 
     /// Once the ground has cooled. The temperature of a giant is that of its clouds. ASSUMPTION: they are as warm as a black ball.
     pub fn surface(&self, i: usize, star_velocity: Vector) -> Surface {
-        let calm = Surface::new(&self.climate(i, star_velocity));
         if !self.has_ground(i) {
-            return Surface { temperature: self.light(i, star_velocity), air: 1.0, ..calm };
+            return Surface { temperature: self.light(i, star_velocity), air: 1.0, sea: 0.0, ice: 0.0 };
         }
+        let calm = Surface::new(&self.climate(i, star_velocity));
         // On hot rock water is steam. It rains down once the ground has cooled.
         let cooled = 1.0 - rise(self.heat_on_top(i), 20.0, STEAMS);
         Surface { sea: cooled * calm.sea, ice: cooled * calm.ice, ..calm }

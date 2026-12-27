@@ -7,6 +7,7 @@ use crate::climate_fits::{COLDEST, RADIATES, heat_out, thrown_back};
 use crate::settings::EARTH;
 use crate::sim::Sim;
 use crate::vectors::*;
+use serde::{Deserialize, Serialize};
 
 /// Part of the light that is thrown back by ground and clouds together. The first is for the equator, and chosen so that the Earth gets its 15 degrees Celsius,
 /// because clouds cannot be worked out here. Where the star stands low it is this much more, for each step of the curve below. Ice: seen from satellites
@@ -42,7 +43,7 @@ pub struct Place {
 }
 
 /// The temperature of the ground in kelvin, what the air above each piece of it weighs in bar, and the parts of the ground under sea and ice.
-#[derive(Clone, Copy, Default, PartialEq, Debug)]
+#[derive(Clone, Copy, Default, PartialEq, Debug, Serialize, Deserialize)]
 pub struct Climate {
     pub temperature: f64,
     pub carbon: f64,
@@ -180,17 +181,18 @@ impl Place {
 }
 
 /// How often it is worked out, in simulated years.
-const EVERY: usize = 10;
+const EVERY: usize = 50;
 
 impl Sim {
-    /// Planets change slowly, so this is done every ten years and then kept.
+    /// Planets change slowly, so this is done every 50 years, and right after a hit. They take turns, or everything would stand still for a moment.
     pub fn work_out_climates(&mut self) {
-        if self.steps % (EVERY * self.steps_per_year()) != 0 {
-            return;
-        }
+        let all_turns = EVERY * self.steps_per_year();
         let star_velocity = self.star_velocity();
         for i in 0..self.count() {
-            self.climate[i] = self.can_have_air(i).then(|| self.place(i, star_velocity).climate());
+            let its_turn = self.id[i] as usize % all_turns == self.steps as usize % all_turns;
+            if its_turn || self.climate[i].is_none() {
+                self.climate[i] = self.can_have_air(i).then(|| self.place(i, star_velocity).climate());
+            }
         }
     }
 

@@ -140,7 +140,7 @@ Bookkeeping only: it never changes the motion. Followed for planets with ground 
   (same paper). ASSUMPTION: other planets have the same kind of ground. So 0.023% of water on the ground covers 71% of an Earth.
 
 ## Climate (engine/src/climate.rs, climate_fits.rs)
-How warm the ground is, and what of the water is sea, ice or steam. Worked out every ten years for each planet.
+How warm the ground is, and what of the water is sea, ice or steam. Worked out every 50 years for each planet, and right after every hit.
 - With water and air: what comes in equals what goes out. How much heat gets out and how much light is thrown back comes from formulas that Williams & Kasting (1997, Icarus 129, 254) fitted to a detailed model of moist air.
   They hold for 190 to 370 K and up to 10 bar of carbon dioxide.
 - ASSUMPTION: clouds cannot be worked out here, so every planet with seas has those of the Earth. One number, how much light ground and clouds throw back (0.3355), is chosen so that the Earth gets its 15 degrees Celsius.

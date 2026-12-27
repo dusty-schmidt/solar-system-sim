@@ -90,7 +90,7 @@ fn blown_off(punch: f64) -> f64 {
 impl Sim {
     /// Smaller bodies are not followed: what comes out of them is lost at once, or stays inside until they end up in a planet.
     pub fn can_have_air(&self, i: usize) -> bool {
-        self.mass[i] >= 0.1 * self.settings.planet_mass() && self.has_ground(i)
+        self.mass[i] >= 0.1 * self.planet_mass() && self.has_ground(i)
     }
 
     /// Carbon dioxide and nitrogen that have come out, in bar.

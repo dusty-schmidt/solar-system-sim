@@ -187,7 +187,7 @@ impl Sim {
         let (mass, m) = (self.mass[i], &self.matter[i]);
         if self.planet_of(i).is_some() {
             "Moon"
-        } else if mass < self.settings.planet_mass() {
+        } else if mass < self.planet_mass() {
             "Small body"
         } else if m.gas >= 0.5 * mass {
             "Gas giant"
