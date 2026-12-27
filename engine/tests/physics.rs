@@ -252,6 +252,12 @@ fn gas_around_a_giant_turns_a_visitor_into_a_moon() {
     assert_eq!(with.planet_of(1).map(|(planet, _)| planet), Some(0));
     let orbit = with.orbit_around(0, 1);
     assert!(orbit.size < 0.4 * with.hill_radius(0) && orbit.stretch < 0.2, "size {}, stretch {}", orbit.size, orbit.stretch);
+    let (list, half_round) = (with.planet_list(), orbit.years(with.mass[0]) / 2.0);
+    assert!(list.len() == 1 && list[0]["moons"][0]["id"] == 2, "the page lists it with its planet: {list:?}");
+    let mut drawn = with.position.clone();
+    with.turn_moons(&mut drawn, half_round);
+    let (before, after) = (subtract(with.position[1], with.position[0]), subtract(drawn[1], drawn[0]));
+    assert!(dot(before, after) < -0.9 * length(before) * length(after), "between two steps it is drawn on its way round");
     let (energy, spin) = with.unexplained();
     assert!(energy.abs() < 1e-5 && spin.abs() < 1e-9, "energy {energy}, spin {spin}");
 }

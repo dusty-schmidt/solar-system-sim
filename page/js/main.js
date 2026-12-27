@@ -8,12 +8,13 @@ import { DetailWindow } from './detail.js';
 import { Engine } from './engine.js';
 import { Motion } from './motion.js';
 import { Renderer } from './renderer.js';
+import { PlanetList } from './planets.js';
 import { FULL_SPEED, STEPS, showReadouts } from './readouts.js';
-import { BOXES, PRESETS, SETTINGS, complete, earths, sameConfig } from './settings.js';
+import { BOXES, PRESETS, SETTINGS, complete, millionths, num, sameConfig } from './settings.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('view'), camera = new Camera(canvas);
-const view = { camera, selected: null, planets: localStorage.getItem('solar-sim-planets-view') === 'yes' }; // planets: names on them, the rest dimmer
+const view = { camera, selected: null, planets: localStorage.getItem('solar-sim-planets-view') === 'yes', following: false }; // planets: names on them, the rest dimmer; following: keep the selected one in the middle
 let frame = null, arrived = null; // the picture on screen, and the newest one
 let motion = null; // only on other devices, which get fewer pictures
 let edited = false; // whether someone here is preparing a new run
@@ -79,6 +80,7 @@ function showRun() {
   $('auto').checked = frame.pace !== null;
   showSlider(frame);
   if (frame.error) status(frame.error);
+  list.show(frame, view.selected);
   showReadouts(frame, motion && smoothness());
 }
 // Draws once per refresh of the screen, however often something changes. Drawing every picture that arrives could take longer than the time
@@ -91,8 +93,13 @@ function render() {
     planned = false;
     if (motion) return showMotion();
     if (arrived !== frame) showPicture(arrived);
-    if (frame) renderer.draw(frame, view);
+    if (frame) draw();
   });
+}
+function draw() {
+  if (view.following) camera.centre(frame, view.selected);
+  $('whole').hidden = !camera.moved;
+  renderer.draw(frame, view);
 }
 const drawings = []; // when, in the last few seconds; shown under All numbers, to tell a slow phone from a slow connection
 function smoothness() {
@@ -110,7 +117,7 @@ function showMotion() {
   drawings.push(now); drawn = now;
   const next = motion.at(now);
   if (next.from !== shown) { shown = next.from; showPicture(next); } else frame = next;
-  renderer.draw(frame, view);
+  draw();
   if (frame.playing) render();
 }
 function showPicture(next) {
@@ -133,21 +140,23 @@ function listPresets() {
 }
 function showConfig(cfg) { // fills the boxes, and names the preset they belong to
   const all = complete(cfg);
-  for (const [k, { scale = 1 }] of Object.entries(BOXES)) $(k).value = tidy(all[k] / scale);
+  for (const [k, { ofStar }] of Object.entries(BOXES)) $(k).value = ofStar ? +millionths(all[k], all.starMass).toPrecision(4) : tidy(all[k]);
   showPreset(cfg);
 }
 function showPreset(cfg, id = [...Object.keys(frame?.presets ?? {}).map(name => `my:${name}`), ...Object.keys(PRESETS)].find(k => sameConfig(cfg, presetConfig(k))) ?? 'custom') {
   const c = complete(cfg);
   $('preset').value = id; $('deletePreset').hidden = !id.startsWith('my:');
   $('summary').textContent = [`${c.n.toLocaleString('en')} bodies`, c.sizeRange === 1 ? 'all equal' : c.sizeRange !== SETTINGS.sizeRange.default && `the biggest ${tidy(c.sizeRange).toLocaleString('en')}x as heavy as the smallest`, c.giantWidth !== SETTINGS.giantWidth.default && `giants ${tidy(c.giantWidth)}x too wide`, c.dragStrength !== 1 && `gas drag x ${tidy(c.dragStrength)}`, c.pieces !== SETTINGS.pieces.default && (c.pieces ? `up to ${c.pieces} pieces per hit` : 'bodies never break'), c.moonGas !== SETTINGS.moonGas.default && `gas around giants ${tidy(c.moonGas)}`, c.gasPull !== SETTINGS.gasPull.default && (c.gasPull ? `pull of the gas x ${tidy(c.gasPull)}` : 'gas without gravity'),
-    c.pullsFrom && `below ${earths(c.pullsFrom)} Earth masses they ignore each other`,
-    `${earths(c.diskMass)} Earth masses of solids`, c.diskSlope !== SETTINGS.diskSlope.default && `packed towards the star: ${tidy(c.diskSlope)}`, `${tidy(c.starMass)} x Sun`, c.radiusInflation !== SETTINGS.radiusInflation.default && `slower growth (bodies ${tidy(c.radiusInflation)}x too wide)`, `seed ${c.seed}`].filter(Boolean).join(', ');
+    c.pullsFrom && `below ${num(millionths(c.pullsFrom, c.starMass))} they ignore each other`,
+    `solids of ${num(millionths(c.diskMass, c.starMass))} millionths of the star`, c.diskSlope !== SETTINGS.diskSlope.default && `packed towards the star: ${tidy(c.diskSlope)}`, c.starMass !== 1 && `star of ${tidy(c.starMass)} x the usual mass`, c.radiusInflation !== SETTINGS.radiusInflation.default && `slower growth (bodies ${tidy(c.radiusInflation)}x too wide)`, `seed ${c.seed}`].filter(Boolean).join(', ');
 }
 function readBoxes() { // kept within their limits; an empty box means its default
-  return Object.fromEntries(Object.entries(BOXES).map(([k, { scale = 1, whole, min, max }]) => {
+  const read = (k, { whole, min, max }, scale = 1) => {
     const s = SETTINGS[k], v = $(k).value === '' ? s.default : Math.min(max ?? s.max, Math.max(min ?? s.min, $(k).value * scale));
-    return [k, whole ? Math.round(v) : v];
-  }));
+    return whole ? Math.round(v) : v;
+  };
+  const star = read('starMass', BOXES.starMass);
+  return Object.fromEntries(Object.entries(BOXES).map(([k, box]) => [k, read(k, box, box.ofStar ? 1e-6 * star : 1)]));
 }
 $('preset').onchange = () => {
   const cfg = presetConfig($('preset').value);
@@ -166,7 +175,7 @@ $('deletePreset').onclick = () => {
   if (confirm(`Delete your preset "${name}"?`)) { engine.send({ type: 'deletePreset', name }); status(`Preset "${name}" deleted`); }
 };
 $('restart').onclick = () => {
-  if (confirm('Start a new run? It replaces the one that is running now.')) { status(''); edited = false; engine.send({ type: 'new', cfg: readBoxes() }); }
+  if (confirm('Start a new run? It replaces the one that is running now.')) { status(''); edited = false; engine.send({ type: 'new', cfg: presetConfig($('preset').value) ?? readBoxes() }); } // a preset is exact, the boxes are rounded
 };
 
 // ---- controls of the run ----
@@ -182,21 +191,31 @@ $('import').onchange = async e => {
 };
 
 // ---- looking around: these stay on this page ----
-function select(id) { view.selected = id; if (id === null) detail.hide(); else openMenu(false); engine.send({ type: 'select', id }); render(); }
-const detail = new DetailWindow($('detail'), { onClose: () => select(null), onSelect: select });
-// The menu and the details of a body share the right side, so opening one closes the other.
+function select(id) {
+  view.selected = id;
+  if (id === null) { detail.hide(); follow(false); } else openMenu(false);
+  engine.send({ type: 'select', id });
+  if (frame) list.show(frame, id);
+  render();
+}
+function follow(on) { view.following = on; detail.follow.setAttribute('aria-pressed', on); render(); }
+const list = new PlanetList($('planetRows'), id => select(id));
+const detail = new DetailWindow($('detail'), {
+  onClose: () => select(null), onSelect: select, onFollow: () => follow(!view.following),
+  onMoons: moons => { camera.show(Math.max(...moons.map(moon => moon.a * (1 + moon.e)))); follow(true); },
+});
+$('whole').onclick = () => { follow(false); camera.fit(frame.cfg); render(); };
 function openMenu(open) {
-  if (open && view.selected !== null) select(null);
   $('menu').hidden = !open; $('menuButton').setAttribute('aria-expanded', open);
   if (frame) showRun(); // "All numbers" is only kept up to date while it can be seen
 }
 $('numbersSection').ontoggle = () => { if (frame) showRun(); };
 $('menuButton').onclick = () => openMenu($('menu').hidden);
 $('menu').querySelector('.close').onclick = () => openMenu(false);
-// Two of the readouts unfold. Each browser remembers which are open.
-for (const id of ['events', 'sizes']) {
+// Three of the readouts unfold. Each browser remembers which are open. The list of planets starts open where there is room for it.
+for (const [id, usual] of [['planets', innerWidth > 700 ? 'yes' : 'no'], ['events', 'no'], ['sizes', 'no']]) {
   const key = `solar-sim-${id}-open`;
-  $(id).open = localStorage.getItem(key) === 'yes';
+  $(id).open = (localStorage.getItem(key) ?? usual) === 'yes';
   $(id).ontoggle = () => localStorage.setItem(key, $(id).open ? 'yes' : 'no');
 }
 // Full screen, with only the system and a few numbers. Esc leaves it. The computer is asked not to blank the screen meanwhile.
@@ -205,12 +224,17 @@ async function keepAwake() {
   try { if (document.fullscreenElement && !document.hidden) wakeLock = await navigator.wakeLock.request('screen'); else await wakeLock?.release(); } catch { /* browsers may refuse */ }
 }
 $('planetsView').setAttribute('aria-pressed', view.planets);
-$('planetsView').onclick = () => { view.planets = !view.planets; $('planetsView').setAttribute('aria-pressed', view.planets); localStorage.setItem('solar-sim-planets-view', view.planets ? 'yes' : 'no'); render(); };
+$('planetsView').onclick = () => {
+  view.planets = view.selected !== null || !view.planets; // coming from a single planet, always show all
+  select(null);
+  $('planetsView').setAttribute('aria-pressed', view.planets); localStorage.setItem('solar-sim-planets-view', view.planets ? 'yes' : 'no');
+  render();
+};
 $('screen').onclick = () => document.documentElement.requestFullscreen().catch(e => status(`Full screen failed: ${e.message}`));
-document.addEventListener('fullscreenchange', () => { document.body.classList.toggle('screen', !!document.fullscreenElement); if (frame) camera.fit(frame.cfg); render(); keepAwake(); });
+document.addEventListener('fullscreenchange', () => { document.body.classList.toggle('screen', !!document.fullscreenElement); if (frame && !view.following) camera.fit(frame.cfg); render(); keepAwake(); });
 document.addEventListener('visibilitychange', keepAwake);
-window.addEventListener('resize', () => { if (frame && document.fullscreenElement) camera.fit(frame.cfg); render(); });
-window.addEventListener('keydown', e => { if (e.key === 'Escape') { select(null); openMenu(false); } });
+window.addEventListener('resize', () => { if (frame && !camera.moved) camera.fit(frame.cfg); render(); });
+window.addEventListener('keydown', e => { if (e.key === 'Escape') { if ($('menu').hidden) select(null); else openMenu(false); } });
 
 // Wheel or two fingers zoom, dragging moves the view, and a click picks a body.
 const zoom = factor => { camera.zoom(factor); render(); };
@@ -232,6 +256,7 @@ canvas.onpointermove = e => {
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
   if (!drag.moved && Math.hypot(dx, dy) < 4) return;
   drag = { x: e.clientX, y: e.clientY, moved: true };
+  if (view.following) follow(false);
   camera.pan(dx, dy); render();
 };
 canvas.onpointercancel = e => { touches.delete(e.pointerId); drag = null; };

@@ -1,12 +1,15 @@
 // The settings a run can start with. The list with defaults and limits comes from the engine (engine/settings.json).
 export const EARTH = 1 / 332946; // mass of the Earth, in Suns
-export const earths = m => +(m / EARTH).toPrecision(3); // a mass in Suns, as a number to show
+// The page compares masses with the star, because that means something in every system: one is a millionth of the star's mass.
+export const millionths = (mass, star) => 1e6 * mass / star;
+// A number with three digits: 0.0123, 45.6, 7,890.
+export const num = v => v >= 1000 ? Math.round(v).toLocaleString('en') : String(+v.toPrecision(3));
 export const SETTINGS = Object.fromEntries((await (await fetch('/settings.json')).json()).map(s => [s.name, s]));
 
-// Those that have a box on the page. `scale` turns the number in the box into the engine's units; the page has narrower limits.
+// Those that have a box on the page, with narrower limits than the engine's. Masses `ofStar` are in millionths of the star in the box.
 export const BOXES = {
   n: { max: 50000, whole: true },
-  diskMass: { scale: EARTH },
+  diskMass: { ofStar: true },
   diskSlope: {},
   starMass: { min: 0.1, max: 3 },
   sizeRange: { max: 10000 },
@@ -16,7 +19,7 @@ export const BOXES = {
   moonGas: { max: 1000 },
   gasPull: { max: 10 },
   pieces: { whole: true },
-  pullsFrom: { scale: EARTH },
+  pullsFrom: { ofStar: true },
   seed: { whole: true },
 };
 
@@ -29,15 +32,15 @@ export const PRESETS = {
   giants: { label: 'Gas giants', config: { diskMass: 240 * EARTH, diskSlope: 1 } },
   'quick-giants': { label: 'Gas giants, quick (300 bodies)', config: { n: 300, diskMass: 400 * EARTH, diskSlope: 1 } },
   slower: { label: 'Slower growth, closer to real', config: { radiusInflation: 10 } },
-  'small-star': { label: 'Small star (half the Sun)', config: { starMass: 0.5 } },
-  'big-star': { label: 'Big star (twice the Sun)', config: { starMass: 2 } },
+  'small-star': { label: 'Small star (half the usual mass)', config: { starMass: 0.5 } },
+  'big-star': { label: 'Big star (twice the usual mass)', config: { starMass: 2 } },
 };
 
 // The settings that have a box, with defaults for those that are not given.
 export const complete = config => Object.fromEntries(Object.keys(BOXES).map(k => [k, config[k] ?? SETTINGS[k].default]));
 
-// Whether two runs start the same, apart from rounding.
+// Whether two runs start the same, apart from rounding. The boxes show masses with four digits.
 export function sameConfig(a, b) {
   const [p, q] = [complete(a), complete(b)];
-  return Object.keys(BOXES).every(k => Math.abs(p[k] - q[k]) <= 1e-6 * Math.abs(q[k]));
+  return Object.keys(BOXES).every(k => Math.abs(p[k] - q[k]) <= (BOXES[k].ofStar ? 1e-3 : 1e-6) * Math.abs(q[k]));
 }

@@ -5,7 +5,7 @@ they collide, merge and grow, and the biggest can pull in gas and become giants.
 An engine written in Rust does the calculating, with gravity on the graphics card if there is one. You watch in a browser, on as many devices as you like.
 The code is meant to be learned from: [GUIDE.md](GUIDE.md) is the way in.
 
-![A gas giant and its details window, with other giants (violet) around the star, and the numbers that float over the sky](docs/screenshot.png)
+![A gas giant and its details window, with its moons on their orbits, and the list of planets at the left](docs/screenshot.png)
 
 ## Run it
 
@@ -67,32 +67,34 @@ can only watch.
 Open the **Menu**, pick a preset under **New run** and press **Start this run**, then **Play**. To make your own, open **Change settings**, set what you want,
 type a name and press **Save preset**. Your presets are listed first. Saving under the same name replaces one.
 
-- **Make gas giants.** Pick the preset Gas giants, quick (400 Earth masses, 300 bodies) and tap the speed at the bottom, and turn it all the way up. The first
-  giants usually appear after a few hundred simulated years. The preset Gas giants (240 Earth masses, 2,500 bodies) makes fewer, and takes 2,000 to 3,000.
+- **Make gas giants.** Pick the preset Gas giants, quick (300 bodies), tap the speed at the top right, and turn it all the way up. The first
+  giants usually appear after a few hundred simulated years. The preset Gas giants (2,500 bodies in a lighter disk) makes fewer, and takes 2,000 to 3,000.
 - **Play with gravity.** Under Change settings, **Gravity and size** holds how wide bodies and giants are, how strongly the gas calms orbits, and which bodies pull on each
   other. Giants near their real size swallow about half as much as wide ones, and stir up the rest. **All numbers** in the menu counts what is flung out for good.
 - **Catch moons.** Giants that pull in gas have a disk of it around them. It slows down bodies that fly through, so a giant can keep some as moons. Start Gas giants, quick, and watch
-  for "is now a moon of" in the news at the bottom left, where a click shows the earlier ones. Click the giant to see its moons on their orbits. With more **gas around giants** (Gravity and size) they catch more, but moons also sink faster.
+  for "is now a moon of" in the news at the bottom left, where a click shows the earlier ones. Click the giant and press **Zoom to its moons** to see them go around it. With more **gas around giants** (Gravity and size) they catch more, but moons also sink faster.
 - **Break things.** A hit that is fast enough breaks bodies, and the pieces go on as bodies of their own. It takes giants that stir up the others. **All numbers** in the menu counts the bodies that broke, and the details of a
   piece say where it came from. **Pieces per hit** (Gravity and size) set to 0 turns it off.
-- **Grow Earths.** The default disk has 30 Earth masses of solids, about what the young solar system had out to 12 AU. It
-  makes rocky and icy worlds up to about Earth's mass, no giants.
+- **Grow small planets.** The default disk has solids of 90 millionths of the star's mass, about what the young solar system had out to 12 AU. It
+  makes rocky and icy worlds of up to about 3 millionths, which is what the Earth weighs, and no giants.
 - **Move material towards the star.** Under Change settings, change **packed towards the star**. The usual 1.5 is the estimate for our own solar system. With 1, less than half as much
   starts inside 1.5 AU, where rocky planets grow. In a heavy disk, more material there mostly makes giants.
 - **Grow planets more slowly.** Bodies are 50 times too wide, which makes planets grow about 1,000 times faster than in reality. The
   Slower growth preset makes them 10 times too wide instead, and the gas lasts 17 times longer to match. Give them an hour or more at full speed.
-- **Change the star.** Try the Small star and Big star presets. Around 0.5 Suns the ice line, and the giants, sit much closer in. Around 2 Suns only the outer edge is icy.
+- **Change the star.** Try the Small star and Big star presets. Around half the usual mass the ice line, and the giants, sit much closer in. Around twice that mass only the outer edge is icy.
+- **Follow a planet.** Click it in the list at the left, or in the sky, and everything else dims. Press **Follow** and zoom in: it stays in the middle while it goes around the star.
+  Dragging the view lets go of it, and the round button at the top right brings the whole system back.
 - **Click any body** to see what it is made of, how it grew, where its material came from and what hit it.
-- **Leave it on a screen.** Tap the speed at the bottom and tick **auto**, then press the full screen button at the top right (Esc leaves it). The pace follows the action: down to
-  one Earth year every 17 minutes while bodies collide, up to one every 10 seconds when it is quiet. After two to three days,
+- **Leave it on a screen.** Tap the speed at the top right and tick **auto**, then press the full screen button at the top right (Esc leaves it). The pace follows the action: down to
+  one year every 17 minutes while bodies collide, up to one every 10 seconds when it is quiet. After two to three days,
   once the system has settled, a new one starts, with the solids and star varied around the settings you began with. It
   goes on without a page open, and carries on where it was when you start the engine again. The speed slider
   goes even slower: 6 hours per second.
 - **Change the mix of sizes.** The biggest starting body has 100 times the mass of the smallest. Under Change settings, 1 makes them all equal, and
   a higher number gives a few big ones among rubble. Small bodies pull too, only more weakly.
-- **Grow every planet from scratch.** In the preset Everything starts small all 10,000 bodies are lighter than the Moon. **Where the mass is**, at the bottom left, shows how it moves
+- **Grow every planet from scratch.** In the preset Everything starts small all 10,000 bodies start light. **Masses**, at the bottom right, shows how the mass moves
   into larger bodies.
-- **Give some a head start.** The preset Big bodies among rubble has 5,000 bodies, and the biggest has 10,000 times the mass of the smallest: about an Earth. All follow the same
+- **Give some a head start.** The preset Big bodies among rubble has 5,000 bodies, and the biggest has 10,000 times the mass of the smallest. All follow the same
   rules: they pull on each other, collide and grow, and the heavier ones pull harder. With tens of thousands of bodies you can save work by
   letting the small ones ignore each other: under Change settings, fill in below which mass.
 - **Change the seed** for a different starting disk. The same settings and seed start the same system.
@@ -101,9 +103,12 @@ type a name and press **Save preset**. Your presets are listed first. Saving und
 Colours show where a body's material formed: red and orange close to the star, where it is all rock, through pale around the ice line, to blue
 far out, where half of it is ice. Bodies that merge get a colour in between, so an odd one out has travelled. Violet is gas. Small differences
 between neighbours are only there to look natural. Planets shine a little.
-Press the planet at the top right to put a name and mass on each (Me = Earth masses) and dim everything else.
 
-**Where the mass is**, at the bottom right, unfolds into a table that sorts all bodies by weight and shows which share of the total mass each group holds. At the start
+**Planets**, at the left, lists every planet from the star outwards, with its mass, its distance and its number of moons. **Show all** names them all in the sky and dims everything else.
+Masses are compared with the star, because that means something in any system: 1 is a millionth of the star's mass. In our own solar system the Earth is 3 and Jupiter nearly 1,000.
+Distances are in AU: 1 is as far as the Earth is from the Sun. A year is one of ours.
+
+**Masses**, at the bottom right, unfolds into a small table that sorts all bodies by mass and shows which share of the total mass each group holds. At the start
 nearly everything is in small bodies. As they merge, the bars move down to the heavy groups.
 
 ## How realistic is it?

@@ -103,7 +103,7 @@ try {
 
   // Presets: pick one, change it, save it under a name, find it again after a restart of the engine, delete it.
   await main.choose('quick-giants');
-  check((await main.value('n')) === '300' && (await main.value('diskMass')) === '400' && (await main.js('F.cfg.n')) === 2500, 'a preset fills in the settings and leaves the run alone');
+  check((await main.value('n')) === '300' && (await main.value('diskMass')) === '1201' && (await main.js('F.cfg.n')) === 2500, 'a preset fills in the settings and leaves the run alone');
   await main.choose('small');
   check((await main.value('sizeRange')) === '10' && (await main.text('#summary')).includes('the biggest 10x as heavy as the smallest'), 'the mix of sizes is one number');
   await main.choose('slower');
@@ -114,7 +114,7 @@ try {
   await main.js("document.getElementById('presetName').value = 'My <b>test</b>'; document.getElementById('saveForm').requestSubmit()");
   check(await main.until("document.getElementById('preset').value === 'my:My <b>test</b>'"), 'settings can be saved as a preset');
   await main.press('restart'); await main.type('speed', '99');
-  check(await main.until('F.cfg.n === 300 && F.diag.mergers > 20 && F.n < 300 && F.t > 20', 40), 'a run with 400 Earth masses plays, and bodies merge');
+  check(await main.until('F.cfg.n === 300 && F.diag.mergers > 20 && F.n < 300 && F.t > 20', 40), 'a run with a heavy disk plays, and bodies merge');
   await main.js("document.getElementById('speed').blur()");
   check(await main.until("document.getElementById('yearTakes').textContent.startsWith('As fast as it can.') && F.actual < 100 && Math.abs(F.actual / F.fastest - 1) < 0.5"), 'the page shows the speed that is really reached');
 
@@ -134,7 +134,7 @@ try {
   const own = await openTab(TAILSCALE, true), hidden = "document.getElementById('play').offsetParent === null";
   check(await own.until("document.getElementById('play').offsetParent && document.getElementById('play').ariaLabel === 'Play'"), "the owner's phone has the controls");
   check(await own.js("document.documentElement.scrollWidth <= innerWidth && document.getElementById('menu').scrollWidth <= innerWidth"), 'and they fit on its screen');
-  check(await own.js("{ const year = document.getElementById('year'), before = year.innerText; year.innerText = 'Year 1,234,567'; document.body.style.zoom = 1.4; const fits = year.scrollWidth <= year.clientWidth && year.getBoundingClientRect().right <= document.getElementById('planetsView').getBoundingClientRect().left; document.body.style.zoom = ''; year.innerText = before; fits; }"), 'a long year does not end up behind the buttons, also with large letters');
+  check(await own.js("{ const year = document.getElementById('year'), before = year.innerText; year.innerText = 'Year 1,234,567'; document.body.style.zoom = 1.4; const fits = year.scrollWidth <= year.clientWidth && year.getBoundingClientRect().right <= document.getElementById('icons').getBoundingClientRect().left; document.body.style.zoom = ''; year.innerText = before; fits; }"), 'a long year does not end up behind the buttons, also with large letters');
   check(await own.js("{ const box = document.getElementById('speedBox'), slider = document.getElementById('speed'), away = !slider.checkVisibility({ contentVisibilityAuto: true }); box.open = true; const r = document.querySelector('.popup').getBoundingClientRect(); const fits = r.left >= 0 && r.right <= innerWidth && r.height > 0; box.open = false; away && fits; }"), 'the speed slider is tucked away, and fits when it is opened');
   await own.press('menuButton');
   check(await own.js("[...document.querySelectorAll('#menu > details')].every(e => { e.open = true; const m = document.getElementById('menu'); return m.offsetParent === null && m.offsetHeight > 0 && m.scrollWidth <= innerWidth && document.querySelectorAll('#menu > details[open]').length === 1; })"), 'the menu fits on it too, with one section open at a time');
@@ -185,6 +185,33 @@ try {
   await main.press('planetsView');
   check(await main.until(`!${named}`), 'and they go away again');
 
+  // The list of planets: choosing one there, following it, and going back.
+  const row = "document.querySelector('#planetRows button')", planet = await main.js('F.diag.planets[0]?.id');
+  check(await main.js("F.diag.planets.length > 0 && document.querySelectorAll('#planetRows button').length === F.diag.planets.length"), 'every planet is in the list');
+  await main.js(`${row}.click()`);
+  check(await main.until(`document.querySelector('#detail b').innerText.startsWith('#${planet} ') && ${row}.ariaPressed === 'true' && ${named}`), 'a click in the list opens the details of that planet and marks it in the sky');
+  check(await main.js(`import('/js/labels.js').then(({ highlighted }) => { const f = { ...F, id: [${planet}] }, lit = highlighted(f, { selected: ${planet}, planets: false }); return lit.has(${planet}) && lit.size < F.n && highlighted(f, { selected: null, planets: false }) === null; })`), 'only that planet stands out from the rest');
+  // Where the red ring around the chosen planet is, compared with the middle of the sky, in pixels.
+  const offCentre = `(() => { const names = document.getElementById('names'), copy = new OffscreenCanvas(names.width, names.height).getContext('2d');
+    copy.drawImage(names, 0, 0); const { data } = copy.getImageData(0, 0, names.width, names.height), xs = [], ys = [];
+    for (let i = 0; i < data.length; i += 4) if (data[i] > 200 && data[i + 1] < 120 && data[i + 3] > 200) { xs.push(i / 4 % names.width); ys.push(Math.floor(i / 4 / names.width)); }
+    return Math.hypot((Math.min(...xs) + Math.max(...xs) - names.width) / 2, (Math.min(...ys) + Math.max(...ys) - names.height) / 2); })()`;
+  check((await main.js(offCentre)) > 5, 'at first it is somewhere beside the star');
+  await main.js("[...document.querySelectorAll('#detail button')].find(b => b.innerText === 'Follow').click()");
+  const year = await main.js('F.t');
+  await main.press('play'); await main.until(`F.t > ${year} + 1`); await main.press('play'); await main.until('!F.playing');
+  check(await main.until(`${offCentre} < 3`), 'followed, it stays in the middle while it goes around the star');
+  await main.press('whole');
+  check(await main.until(`document.getElementById('whole').hidden && ${offCentre} > 5`), 'one button brings the whole system back');
+  await main.js(`${row}.click()`);
+  check(await main.until(`document.getElementById('detail').hidden && !${named}`), 'a second click in the list lets go of the planet');
+  // Moons take long to catch, so this one is made up: its orbit appears only from close by.
+  check(await main.js(`Promise.all([import('/js/labels.js'), import('/js/camera.js')]).then(([{ drawLabels }, { Camera }]) => {
+    const f = { id: [1, 2], m: [9, 1], pos: [0, 0, 0.01, 0], diag: { planets: [{ id: 1, moons: [{ id: 2, a: 0.01, e: 0, nearest: 0 }] }] } };
+    const drawn = scale => { const g = new OffscreenCanvas(200, 200).getContext('2d'), camera = new Camera({ clientWidth: 200, clientHeight: 200 }); camera.scale = scale;
+      drawLabels(g, f, { camera, selected: null, planets: false }, 200, 200, () => 5, null); return g.getImageData(100, 100 - 0.01 * scale - 1, 1, 3).data.some(v => v); };
+    return drawn(5000) && !drawn(100); })`), 'the orbits of moons show up once the view is close enough');
+
   // The details of a body.
   await main.js("document.getElementById('settings').open = false");
   const heaviest = `(() => { const v = document.getElementById('view'), s = Math.min(v.clientWidth, v.clientHeight) / (2.6 * F.cfg.rOut);
@@ -199,8 +226,8 @@ try {
     const big = JSON.parse(await tab.js(heaviest));
     check(await tab.js('E.bodies.origin.length === E.bodies.m.length && E.bodies.origin.every(d => d >= F.cfg.rIn && d <= F.cfg.rOut * F.cfg.blur)'), 'every body has a place where it formed, for its colour');
     await tab.click(big.x, big.y);
-    check(await tab.until(`document.querySelector('#detail b').innerText.startsWith('#${big.id} ')`), `clicking a body on ${name} opens its details`);
-    check(await tab.js("document.getElementById('menu').hidden"), 'and closes the menu');
+    check(await tab.until(`!document.getElementById('detail').hidden && document.querySelector('#detail b').innerText.startsWith('#${big.id} ')`), `clicking a body on ${name} opens its details`);
+    check(await tab.js("document.getElementById('menu').hidden = false; const away = document.getElementById('detail').offsetHeight === 0; document.getElementById('menu').hidden = true; away && document.getElementById('detail').offsetHeight > 0"), 'the menu goes before them, and they come back');
     check(await tab.js('Math.abs(D.materials.reduce((a, m) => a + m.share, 0) - 1) < 1e-9 && D.mergers > 0'), 'materials add up and mergers are listed');
     check(await tab.js("document.getElementById('detail').scrollWidth <= innerWidth && document.querySelectorAll('#detail svg path').length === 1"), 'the growth chart is drawn and everything fits');
     // Catching a moon and breaking a body take long, so these are made up.
@@ -239,7 +266,7 @@ try {
   check(await main.until("document.getElementById('speed').disabled && F.playing && F.pace <= 0.1"), 'auto mode plays at its own pace');
   const button = JSON.parse(await main.js("{ const b = document.getElementById('screen'); JSON.stringify(b.getBoundingClientRect()) }"));
   await main.click(button.x + button.width / 2, button.y + button.height / 2);
-  check(await main.until("['pace', 'menuButton', 'events', 'sizes'].every(id => getComputedStyle(document.getElementById(id)).display === 'none') && document.getElementById('caption').innerText.startsWith('cycle 1') && document.getElementById('year').offsetHeight > 0"), 'full screen shows the system, the year and a caption');
+  check(await main.until("['pace', 'icons', 'planets', 'events', 'sizes'].every(id => getComputedStyle(document.getElementById(id)).display === 'none') && document.getElementById('caption').innerText.startsWith('cycle 1') && document.getElementById('year').offsetHeight > 0"), 'full screen shows the system, the year and a caption');
   await main.js('document.exitFullscreen()'); await main.press('auto');
   check(await main.until("!document.getElementById('speed').disabled && F.pace === null"), 'auto mode switches off');
   check(errors.length === 0, `no page errors${errors.length ? `: ${errors.join(' | ')}` : ''}`);

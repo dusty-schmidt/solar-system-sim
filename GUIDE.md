@@ -38,6 +38,7 @@ Everything is in `engine/src/`. Start with `settings.rs` and `sim.rs`; the other
 | `escapes.rs` | bodies flung out of the system |
 | `drag.rs`, `gas.rs` | the headwind from the gas; heavy bodies pulling gas in |
 | `gas_pull.rs` | the gravity of the gas, which turns orbits, makes them rounder and moves planets |
+| `planets.rs` | the list of planets for the page, and how moons move between two steps |
 | `moons.rs` | the gas around giants, with which they catch moons; who is a moon of whom |
 | `pairs.rs` | finding bodies near each other without looking at every pair |
 | `close_passes.rs` | bodies that pass so close to each other or the star that one step is too long |
@@ -78,11 +79,13 @@ The engine sends a picture 20 times a second to a browser on the same computer, 
 | `readouts.js` | every number and line of text about the run |
 | `settings.js` | the settings with a box on the page, and the built-in presets |
 | `camera.js`, `renderer.js` | from AU to pixels and back; the drawing |
+| `labels.js` | what is drawn over the bodies: names, the ring around the chosen one, orbits of moons |
+| `planets.js` | the list of planets |
 | `colors.js` | the colour of a body |
 | `motion.js` | smooth motion between pictures, on other devices |
 | `detail.js` | the window about one body |
 
-For a 3D view, replace `camera.js` and `renderer.js`; nothing else knows how a body gets drawn, apart from its colour.
+For a 3D view, replace `camera.js`, `renderer.js` and `labels.js`; nothing else knows how a body gets drawn, apart from its colour.
 The engine leaves out the height of the bodies above the disk, because the page does not show it; put it back in `make_picture` (`show.rs`).
 
 Everyone can watch. Changing something takes a browser on the computer itself, or a device that comes in through Tailscale. The engine checks this (`server.rs`). "View only" just hides the buttons on one device.

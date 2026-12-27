@@ -160,8 +160,8 @@ impl Sim {
     fn merge(&mut self, big: usize, small: usize) {
         let mass = self.mass[big] + self.mass[small];
         if self.has_grown(small) {
-            let earths = in_earths(mass);
-            self.event(format!("Big impact: #{} merged into #{}, now {earths} Earth masses", self.id[small], self.id[big]));
+            let gain = (100.0 * self.mass[small] / self.mass[big]).max(1.0);
+            self.event(format!("Big impact: #{} merged into #{} and made it {gain:.0}% heavier", self.id[small], self.id[big]));
         }
         self.history.merges.push(Merger(self.time, self.id[big], self.id[small], self.mass[big], self.mass[small]));
         let share = self.mass[small] / mass;
@@ -233,11 +233,4 @@ fn across(direction: Vector, sideways: Vector) -> Vector {
 pub fn rock_radius(mass: f64) -> f64 {
     let suns_per_cubic_au = 3000.0 * 1.495978707e11f64.powi(3) / 1.98892e30;
     (3.0 * mass / (4.0 * PI * suns_per_cubic_au)).cbrt()
-}
-
-/// Two digits are enough for a message: 0.31, 5.2 or 320.
-fn in_earths(mass: f64) -> f64 {
-    let earths = mass / EARTH;
-    let digits = 10f64.powf(1.0 - earths.log10().floor());
-    (earths * digits).round() / digits
 }
