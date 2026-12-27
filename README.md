@@ -67,11 +67,11 @@ can only watch.
 Open the **Menu**, pick a preset under **New run** and press **Start this run**, then **Play**. To make your own, open **Change settings**, set what you want,
 type a name and press **Save preset**. Your presets are listed first. Saving under the same name replaces one.
 
-- **Make gas giants.** Pick the Quick giants preset (400 Earth masses, 300 bodies) and tap the speed at the bottom, and turn it all the way up. The first
-  giants usually appear after a few hundred simulated years. The Heavy disk preset (240) makes fewer, and takes 2,000 to 3,000.
+- **Make gas giants.** Pick the preset Gas giants, quick (400 Earth masses, 300 bodies) and tap the speed at the bottom, and turn it all the way up. The first
+  giants usually appear after a few hundred simulated years. The preset Gas giants (240 Earth masses, 2,500 bodies) makes fewer, and takes 2,000 to 3,000.
 - **Play with gravity.** Under Change settings, **Gravity and size** holds how wide bodies and giants are, how strongly the gas calms orbits, and which bodies pull on each
   other. Giants near their real size swallow about half as much as wide ones, and stir up the rest. **All numbers** in the menu counts what is flung out for good.
-- **Catch moons.** Giants that pull in gas have a disk of it around them. It slows down bodies that fly through, so a giant can keep some as moons. Start Quick giants, and watch
+- **Catch moons.** Giants that pull in gas have a disk of it around them. It slows down bodies that fly through, so a giant can keep some as moons. Start Gas giants, quick, and watch
   for "is now a moon of" in the news at the bottom left, where a click shows the earlier ones. Click the giant to see its moons on their orbits. With more **gas around giants** (Gravity and size) they catch more, but moons also sink faster.
 - **Break things.** A hit that is fast enough breaks bodies, and the pieces go on as bodies of their own. It takes giants that stir up the others. **All numbers** in the menu counts the bodies that broke, and the details of a
   piece say where it came from. **Pieces per hit** (Gravity and size) set to 0 turns it off.
@@ -79,8 +79,8 @@ type a name and press **Save preset**. Your presets are listed first. Saving und
   makes rocky and icy worlds up to about Earth's mass, no giants.
 - **Move material towards the star.** Under Change settings, change **packed towards the star**. The usual 1.5 is the estimate for our own solar system. With 1, less than half as much
   starts inside 1.5 AU, where rocky planets grow. In a heavy disk, more material there mostly makes giants.
-- **Grow planets more slowly.** Bodies are 50 times too wide, which makes planets grow about 1,000 times faster than in reality. The two
-  Slower growth presets make them 10 times too wide instead, and the gas lasts 17 times longer to match. Give them an hour or more at full speed.
+- **Grow planets more slowly.** Bodies are 50 times too wide, which makes planets grow about 1,000 times faster than in reality. The
+  Slower growth preset makes them 10 times too wide instead, and the gas lasts 17 times longer to match. Give them an hour or more at full speed.
 - **Change the star.** Try the Small star and Big star presets. Around 0.5 Suns the ice line, and the giants, sit much closer in. Around 2 Suns only the outer edge is icy.
 - **Click any body** to see what it is made of, how it grew, where its material came from and what hit it.
 - **Leave it on a screen.** Tap the speed at the bottom and tick **auto**, then press the full screen button at the top right (Esc leaves it). The pace follows the action: down to
@@ -88,9 +88,11 @@ type a name and press **Save preset**. Your presets are listed first. Saving und
   once the system has settled, a new one starts, with the solids and star varied around the settings you began with. It
   goes on without a page open, and carries on where it was when you start the engine again. The speed slider
   goes even slower: 6 hours per second.
-- **Change the mix of sizes.** The heaviest starting body has 100 times the mass of the lightest. The Equal bodies preset makes them all the same; set it
-  higher for a few big ones among rubble. Small bodies pull too, only more weakly.
-- **Grow planets among rubble.** That preset starts with 5,000 bodies, and the heaviest has 10,000 times the mass of the lightest. All follow the same
+- **Change the mix of sizes.** The biggest starting body has 100 times the mass of the smallest. Under Change settings, 1 makes them all equal, and
+  a higher number gives a few big ones among rubble. Small bodies pull too, only more weakly.
+- **Grow every planet from scratch.** In the preset Everything starts small all 10,000 bodies are lighter than the Moon. **Where the mass is**, at the bottom left, shows how it moves
+  into larger bodies.
+- **Give some a head start.** The preset Big bodies among rubble has 5,000 bodies, and the biggest has 10,000 times the mass of the smallest: about an Earth. All follow the same
   rules: they pull on each other, collide and grow, and the heavier ones pull harder. With tens of thousands of bodies you can save work by
   letting the small ones ignore each other: under Change settings, fill in below which mass.
 - **Change the seed** for a different starting disk. The same settings and seed start the same system.

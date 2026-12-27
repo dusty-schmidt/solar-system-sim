@@ -9,7 +9,7 @@ Runs are chaotic: single planets differ after the smallest change, so only avera
 | Earth masses of solids | giants | where (AU) | their mass (Earths) | first one (year) | largest energy error |
 |---|---|---|---|---|---|
 | 30 (default) | 0 | | largest planet 1.1 to 1.3 | | 7e-9 |
-| 240 (Heavy disk) | 1 to 2 | 2.8 to 6.1 | 293 to 354 | 1754 to 3384 | 2.5e-5 |
+| 240 (preset Gas giants) | 1 to 2 | 2.8 to 6.1 | 293 to 354 | 1754 to 3384 | 2.5e-5 |
 | 400 | 2 to 4 | 1.6 to 10.2 | 186 to 693 | 323 to 516 | 6.7e-5 |
 
 - Around 0.5 Suns giants form at 1.0 to 3.3 AU, around 2 Suns at 1.9 to 6.4 AU, later and lighter (240 Earth masses, 10,000 years, two seeds).
