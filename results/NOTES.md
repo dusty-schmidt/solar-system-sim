@@ -24,7 +24,7 @@ Version 1.27: stars and disks drawn from measurements (PHYSICS.md, Drawing a new
 | 500 | 58 | 5 (seeds 5, 37, 38, 40, 53), all within 10 AU | 0.5 to 19 |
 | 1,500 | 24 (seeds 1 to 24) | 0; one of these had a giant with 500 bodies | 0.4 to 6.6 |
 
-- The disks with giants had 201 to 883 Earth masses of solids. None grew in the 47 disks with less than 200.
+- The disks with giants had 201 to 883 Earth masses of solids. Of the 8 disks with more than 200, 5 made giants, and of the 50 with less none.
 - About a third of stars like the Sun have a giant between 1 and 10 AU (Winn & Petigura 2024, arXiv:2401.16451), so giants are too rare here. The study that the recipe comes from gets 18%, with much smaller
   building blocks (Emsenhuber et al. 2021). Here most cores are too light when the gas goes.
 - With fewer bodies each one starts heavier, and that is a head start. So compare systems only at the same number of bodies.
