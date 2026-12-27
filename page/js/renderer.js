@@ -35,7 +35,7 @@ const DULL = 0.65; // brightness of the small bodies
 const DIM = 0.3; // brightness of all others while some bodies are highlighted
 const planetLike = (mass, planet) => { const t = Math.min(1, Math.max(0, 1 + Math.log10(mass / planet))); return t * t * (3 - 2 * t); };
 const bodyRadius = mass => JUPITER * Math.min(1, (mass / JUPITER_MASS) ** FLATTER);
-const LOOKS = ['m', 'gas', 'origin', 'glow', 'warmth', 'air', 'sea', 'ice']; // a body with the same of all these looks the same
+const LOOKS = ['m', 'gas', 'origin', 'glow', 'temperature', 'air', 'sea', 'ice']; // a body with the same of all these looks the same
 const SKY = [5, 7, 13].map(v => v / 255); // the background
 const SHARPEST = 2; // screen pixels per page pixel; phones often have 3, but the eye hardly sees that
 
@@ -188,7 +188,7 @@ export class Renderer {
         lists.body.set([bodyRadius(f.m[i]), planet], 2 * i);
         lists.land.set(land, 3 * i); lists.color.set(all, 3 * i);
         lists.look.set([f.glow[i], f.air[i], f.sea[i], f.ice[i]], 4 * i);
-        lists.sort.set([gassy(f.gas[i] / f.m[i]), veiled(f.air[i] / 255, 10 * f.warmth[i]), chance(f.id[i], 5)].map(v => 255 * v), 3 * i); // the last makes its pattern its own
+        lists.sort.set([gassy(f.gas[i] / f.m[i]), veiled(f.air[i] / 255, 10 * f.temperature[i]), chance(f.id[i], 5)].map(v => 255 * v), 3 * i); // the last makes its pattern its own
       }
       (f.m[i] > 0.1 * f.planet ? large : small).push(i);
     }

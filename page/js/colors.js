@@ -23,7 +23,7 @@ const LAND = [[112, 104, 70], [168, 132, 88]]; // thick air
 const VEIL = [[206, 160, 92], [232, 212, 168]]; // hot and under clouds that never open: Venus
 const HAZE = [[196, 128, 58], [222, 168, 88]]; // thick air where it is very cold: Titan
 export const SEA = [22, 66, 122], ICE = [226, 236, 246], DIRTY_ICE = [172, 138, 114]; // clean as on Europa, or covered in tar as on Pluto
-// Clouds of giants, by the warmth from the star in kelvin (Sudarsky et al. 2000): methane haze, ammonia, water, none, and dark hot gas.
+// Clouds of giants, by their temperature in kelvin (Sudarsky et al. 2000): methane haze, ammonia, water, none, and dark hot gas.
 const CLOUDS = [[60, [86, 130, 214]], [78, [150, 190, 208]], [95, [222, 200, 152]], [130, [212, 160, 112]], [180, [228, 206, 178]], [230, [232, 234, 238]], [320, [196, 212, 234]], [450, [62, 104, 186]], [900, [66, 60, 92]]];
 const SMALL_GIANT = [[72, 118, 206], [142, 206, 214]]; // less gas than rock and ice, and cold: Neptune and Uranus
 
@@ -43,19 +43,19 @@ export const chance = (id, which) => { const v = Math.sin(id * 12.9898 + which *
 
 // How much of a body is gas to look at: a little is enough to hide the ground.
 export const gassy = share => rise(share, 0.01, 0.05);
-// How far the clouds have closed: over hot, dry ground (sea water boils away at the same warmth, engine/src/surface.rs), or as haze where it is very cold.
-const hazy = warmth => 1 - rise(warmth, 95, 135);
-export const veiled = (air, warmth) => rise(air, 0.6, 1) * Math.max(rise(warmth, 280, 300), hazy(warmth));
+// How far the clouds have closed: over ground so hot that the seas have boiled away, or as haze where it is very cold.
+const hazy = temperature => 1 - rise(temperature, 95, 135);
+export const veiled = (air, temperature) => rise(air, 0.6, 1) * Math.max(rise(temperature, 340, 420), hazy(temperature));
 // How much tar is on the ice, from 0 to 1. `own` is the number that makes a planet's pattern its own.
 export const dirt = own => (own * 13.7) % 1;
 
 // The ground of a planet, or the clouds if it is a giant, without sea, ice and glow.
-function ground(id, gas, warmth, air) {
+function ground(id, gas, temperature, air) {
   const own = chance(id, 4);
-  const cold = 1 - rise(warmth, 100, 180);
-  const clouds = blend(along(CLOUDS, warmth * (0.9 + 0.2 * own)), blend(...SMALL_GIANT, own), cold * (1 - rise(gas, 0.4, 0.6)));
+  const cold = 1 - rise(temperature, 100, 180);
+  const clouds = blend(along(CLOUDS, temperature * (0.9 + 0.2 * own)), blend(...SMALL_GIANT, own), cold * (1 - rise(gas, 0.4, 0.6)));
   const dry = blend(blend(...BARE, own), blend(...DESERT, own), rise(air, 0.05, 0.3));
-  const land = blend(blend(dry, blend(...LAND, own), rise(air, 0.5, 0.9)), blend(blend(...VEIL, own), blend(...HAZE, own), hazy(warmth)), veiled(air, warmth));
+  const land = blend(blend(dry, blend(...LAND, own), rise(air, 0.5, 0.9)), blend(blend(...VEIL, own), blend(...HAZE, own), hazy(temperature)), veiled(air, temperature));
   return blend(land, clouds, gassy(gas));
 }
 
@@ -65,9 +65,9 @@ export function bodyColors(f, i, planet) {
   const id = f.id[i], gas = f.gas[i] / f.m[i], [air, sea, ice] = [f.air[i] / 255, f.sea[i] / 255, f.ice[i] / 255], glow = 100 * f.glow[i];
   const shift = (1 + SHIFT) ** (chance(id, 1) + chance(id, 2) - 1); // two chances added up: small differences are the most common
   const small = along(DISK, f.origin[i] / f.cfg.iceLine * shift).map(v => v * (1 - DIM * chance(id, 3)));
-  const land = planet > 0 ? blend(small, ground(id, gas, 10 * f.warmth[i], air), planet) : small;
+  const land = planet > 0 ? blend(small, ground(id, gas, 10 * f.temperature[i], air), planet) : small;
   const cover = planet * (1 - gassy(gas));
-  const seen = cover * (1 - veiled(air, 10 * f.warmth[i])), frozen = blend(ICE, DIRTY_ICE, 0.6 * dirt(chance(id, 5)));
+  const seen = cover * (1 - veiled(air, 10 * f.temperature[i])), frozen = blend(ICE, DIRTY_ICE, 0.6 * dirt(chance(id, 5)));
   const cool = blend(blend(blend(land, SEA, 0.8 * sea * seen), [255, 255, 255], 0.25 * sea * seen), frozen, 0.85 * ice * seen); // white for the clouds over the sea
   return { land, all: blend(cool, along(HOT, Math.max(1, glow)), rise(glow, ...GLOWS)) };
 }

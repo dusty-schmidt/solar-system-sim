@@ -262,7 +262,7 @@ try {
     await tab.js(peek);
     const big = JSON.parse(await tab.js(heaviest));
     check(await tab.js('E.bodies.origin.length === E.bodies.m.length && E.bodies.origin.every(d => d >= F.cfg.rIn && d <= F.cfg.rOut * F.cfg.blur)'), 'every body has a place where it formed, for its colour');
-    check(await tab.js("['glow', 'warmth', 'air', 'sea', 'ice'].every(k => E.bodies[k].length === E.bodies.m.length) && E.bodies.glow.some(v => v > 0)"), 'the engine tells how hot bodies are and what their surface is like');
+    check(await tab.js("['glow', 'temperature', 'air', 'sea', 'ice'].every(k => E.bodies[k].length === E.bodies.m.length) && E.bodies.glow.some(v => v > 0)"), 'the engine tells how hot bodies are and what their surface is like');
     await tab.click(big.x, big.y);
     check(await tab.until(`!document.getElementById('detail').hidden && document.querySelector('#detail b').innerText.startsWith('#${big.id} ')`), `clicking a body on ${name} opens its details`);
     check(await tab.js("document.getElementById('menuButton').click(); const away = document.getElementById('detail').offsetHeight === 0; document.getElementById('menuButton').click(); away && document.getElementById('detail').offsetHeight > 0"), 'the menu goes before them, and they come back');

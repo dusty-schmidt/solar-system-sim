@@ -10,7 +10,7 @@ use std::ops::AddAssign;
 /// The ice and gas in a body, and those materials that cannot be worked out from the rest. Masses in Suns.
 #[derive(Clone, Copy, Default, PartialEq, Debug, Serialize, Deserialize)]
 pub struct Matter {
-    pub ice: f64, // all ices together
+    pub ice: f64, // water, frozen or not, and all other ices together
     pub gas: f64,
     pub metal: f64,
     pub sulfide: f64,
@@ -77,7 +77,7 @@ pub const MATERIALS: [Material; 9] = [
     Material { key: "silicate", kind: Kind::Rock, label: "Silicate rock", atoms: &[("Mg", 1.02), ("Si", 1.0), ("O", 3.02)], solid_below: ALWAYS },
     Material { key: "oxides", kind: Kind::Rock, label: "Calcium-aluminium oxides", atoms: &[("Ca", 0.0629), ("Al", 0.0841), ("O", 0.1891)], solid_below: ALWAYS },
     Material { key: "organics", kind: Kind::Carbon, label: "Carbon compounds", atoms: &[("C", 1.459)], solid_below: 500.0 },
-    Material { key: "water", kind: Kind::Ice, label: "Water ice", atoms: &[("H", 4.376), ("O", 2.188)], solid_below: ALWAYS },
+    Material { key: "water", kind: Kind::Ice, label: "Water", atoms: &[("H", 4.376), ("O", 2.188)], solid_below: ALWAYS },
     Material { key: "co2", kind: Kind::Ice, label: "Carbon dioxide ice", atoms: &[("C", 0.729), ("O", 1.458)], solid_below: 47.0 },
     Material { key: "co", kind: Kind::Ice, label: "Carbon monoxide ice", atoms: &[("C", 3.647), ("O", 3.647)], solid_below: 20.0 },
     Material { key: "gas", kind: Kind::Gas, label: "Hydrogen and helium", atoms: &[("H", 0.7217 / 1.008), ("He", 0.2783 / 4.0026)], solid_below: 0.0 },
@@ -104,9 +104,14 @@ pub fn disk_temperature(distance: f64, ice_line: f64) -> f64 {
     170.0 * (ice_line / distance).sqrt()
 }
 
+/// Rock from inside the snow line is not quite dry. ASSUMPTION: this part of it is water, at and beyond this many snow lines from the star, and closer in it is
+/// less, as distance^4. At 1 AU that gives about as much as the Earth has. Sources: PHYSICS.md, Surfaces.
+const IN_ROCK: (f64, f64) = (1e-3, 0.6);
+
 /// What solids from this distance are made of: the materials that are solid at the temperature there.
 pub fn solids_at(s: &Settings, distance: f64, mass: f64) -> Matter {
-    let ice = mass * s.ice_fraction * iciness(s, distance);
+    let frozen = mass * s.ice_fraction * iciness(s, distance);
+    let ice = frozen + (mass - frozen) * IN_ROCK.0 * (distance / (IN_ROCK.1 * s.ice_line)).min(1.0).powi(4);
     let temperature = disk_temperature(distance, s.ice_line);
     let part = |key: &str| {
         let wanted = MATERIALS.iter().find(|m| m.key == key).unwrap();
