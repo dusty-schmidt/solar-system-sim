@@ -21,7 +21,7 @@ Things to change first, and what to look for:
 4. In `moons.rs`, let the gas around a giant turn the other way (`gas_velocity`). Which moons are left, and where?
 5. In `collisions.rs`, let every hit bounce. Do planets still form?
 6. In `heat.rs`, make `COOLING` ten times longer. How long do planets glow, and where do seas appear last?
-7. In `late.rs`, make `STEPS_PER_ROUND` 1, and put a planet at 0.3 AU in the test of the late stage. How much more energy gets lost in the late stage?
+7. In `late.rs`, make the first number of `LONGER` 40 and `STEPS_PER_ROUND` 1. How much energy gets lost in the test of the late stage now?
 
 ## Reading the engine
 Everything is in `engine/src/`. Start with `settings.rs` and `sim.rs`; the other files are what one step in `sim.rs` calls. In this order:
