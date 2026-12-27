@@ -99,8 +99,7 @@ A planet's pull alone cannot keep a visitor: what a body gains in speed on the w
 - Hits that graze (the centre of the smaller body misses the larger one) and are fast enough bounce; the speed that takes is about 1.1 to 1.6 escape speeds, depending on the angle and the two masses
   (Genda et al. 2012, arXiv:1003.4384). The larger body stays whole, the smaller one may break. All other hits merge into what is left of both, and the rest flies off.
 - Speeds are those that bodies of real size would hit with. They are fifty times too wide, so they touch earlier, but gain the missing speed in the sum.
-- The rest flies off as equal pieces, evenly spread on a circle in the plane of the hit, 1.1 times faster than they need to escape, as in those papers. Each has the average mix of what broke:
-  that a metal core holds together better than the rock around it is left out.
+- The rest flies off as equal pieces, evenly spread on a circle in the plane of the hit, 1.1 times faster than they need to escape, as in those papers. They are made of the outside of what broke: see Inside.
 - ASSUMPTIONS: no piece is lighter than the lightest starting body, and there are at most `pieces` (12) of them, so a run does not drown in rubble. So the lightest bodies never break, and no dust is made.
   Pieces cannot carry off more energy than the two bodies came with, so after a slow hit everything falls back.
 - Bodies with gas never break: the formulas are for rock and ice.
@@ -119,23 +118,49 @@ A record for the looks only: it never changes the motion. It is given in degrees
 - ASSUMPTIONS: half of the energy of a hit stays in the body. The starting bodies are molten (1,600 degrees). Gas that falls onto a giant is 1,200 degrees hot. Nothing gets hotter than 4,000, because then rock is vapour.
 - What glows on the page is the heat inside, as if there were no crust on top. A real planet gets a dark crust much sooner.
 
+## Inside (engine/src/inside.rs)
+Metal in the middle, rock around it, then water and ice, then gas. A record as well.
+- When a body melts, heavy things sink. ASSUMPTION: this has happened in every body, because all start out molten. Real icy bodies far out can stay mixed.
+- When two bodies merge, their cores become one. When some of the mass flies off, the lightest goes first and metal last. That is the first of two simple rules that Marcus et al. (2010, arXiv:1007.3212) compared with
+  simulations of single collisions: it keeps slightly too much of the core, within about 15%. This is one way to get a planet that is mostly metal, like Mercury.
+- Layers have one density each, those of the Earth for metal and rock. That puts the edge of the core of the Earth and of Mercury about where it is.
+- Left out: the magnetic field. Whether a planet has one depends on how its core stirs, which nobody can work out from its size and mix: the Earth has one and Venus, nearly its twin, has none. It also seems to matter
+  little for keeping air: Earth, Mars and Venus lose about the same amounts today (Gunell et al. 2018, A&A 614, L3).
+
+## Air (engine/src/air.rs)
+Bookkeeping only: it never changes the motion. Followed for planets with ground to stand on. Everything is sped up as much as growth is.
+- Where it comes from: carbon in the rock. When rock melts it lets go of nearly all its gas (60 to 99% in Elkins-Tanton 2011, arXiv:1011.2710); here all of it. ASSUMPTION: 2.4% of the carbon of a planet can come out; that gives a planet
+  like Venus its 92 bar. 2.2% of the gas by weight is nitrogen, as measured on Venus. Left out: gas that comes out of volcanoes after the planet has hardened, and hydrogen caught from the disk by planets without a gas envelope.
+- What carries it off: light that is too violet to see. The young Sun gave 1.6e30 erg per second of it for 100 million years, then less, as age^-1.24, and a fifth of the energy goes into lifting gas (Zahnle & Catling 2017,
+  arXiv:1702.03386). That works only on planets on the wrong side of a line: light = a constant times (escape speed)^4, found in the same paper from all known bodies with and without air. Here the line runs through Mars.
+- Large hits blow air off: of the air on the bigger body 0.4x + 1.4x^2 - 0.8x^3, where x is (speed / escape speed) times (small mass / big mass) (Schlichting et al. 2015, arXiv:1406.6435).
+- Steam rises to the top of the air, where light splits it, and its hydrogen leaves at the same rate as above. So a planet that is too hot for seas dries out. Ice without air above it turns into vapour as fast as the pressure of vapour
+  over ice allows, and goes the same way.
+- Sea: 37% of the water is on the ground and the rest stays in the rock, as on the Earth (Cowan & Abbot 2014, arXiv:1401.0720). It fills the lowest ground first. The heights are those of the Earth, and lower where the pull is stronger
+  (same paper). ASSUMPTION: other planets have the same kind of ground. So 0.023% of water on the ground covers 71% of an Earth.
+
+## Climate (engine/src/climate.rs, climate_fits.rs)
+How warm the ground is, and what of the water is sea, ice or steam. Worked out every 50 years for each planet, and right after every hit.
+- With water and air: what comes in equals what goes out. How much heat gets out and how much light is thrown back comes from formulas that Williams & Kasting (1997, Icarus 129, 254) fitted to a detailed model of moist air.
+  They hold for 190 to 370 K and up to 10 bar of carbon dioxide.
+- ASSUMPTION: clouds cannot be worked out here, so every planet with seas has those of the Earth. One number, how much light ground and clouds throw back (0.3355), is chosen so that the Earth gets its 15 degrees Celsius.
+- Ice begins where it is colder than -10 degrees Celsius. The poles are colder than the equator by as much as on the Earth, and ice throws back 62% of the light (North et al. 1981, Rev. Geophys. 19, 91). More ice means less heat means more ice, so
+  a planet can freeze over all at once.
+- Carbon dioxide: rain washes it out, more of it in the warmth and in thicker air (Haqq-Misra et al. 2016, arXiv:1605.07130), and volcanoes give it back. It settles where both are equal, if the planet has that much. Volcanoes: ASSUMPTION: as many
+  for each kilogram of rock as on the Earth today.
+- Nothing says at which distance seas can last. A test finds that an Earth keeps them from 0.95 to 1.73 AU; the best detailed models say 0.97 to 1.70 (Kopparapu et al. 2013, arXiv:1301.6674). A planet with little carbon freezes much closer in.
+- Dry, boiled or nearly airless planets: the "grey" model of textbooks. How good a blanket the air is, and how much light it throws back, lies on a straight line between Mars and Venus (on scales where each step is ten times more).
+  Steam counts as carbon dioxide. ASSUMPTION: other gases do not warm.
+- Where it is very cold, carbon dioxide and at last nitrogen fall as snow until only their vapour pressure is left.
+
 ## Surfaces (engine/src/surface.rs)
-One record per planet: temperature of the ground, air, seas and ice. The numbers beside the picture and the picture itself both come from it. It is worked out from the mass, the water and
-the light of the star, and never changes the motion.
-- Temperature: light warms the ground, part of it is thrown back, and air keeps heat in like a blanket (the "grey" model that textbooks start with). ASSUMPTIONS: bare rock throws back 12%, thick air with its
-  clouds 30%, and with ice all over 50%. The blankets are chosen so that the Earth gets its 15 degrees Celsius and Venus its 464.
-- The amount of air is a guess from the mass and the light so far. Air that is made and lost is the next thing to build.
-- Air: a planet keeps it if light from the star is weaker than a constant times (escape speed)^4 (Zahnle & Catling 2017, arXiv:1702.03386). ASSUMPTION: the line runs through Mars, and gets there gradually.
-- Seas need air, and as much light as there is between 0.97 and 1.70 AU around a star like ours (Kopparapu et al. 2013, arXiv:1301.6674). Closer in, the water boils away and dry, hot clouds are left, as on Venus. Farther out it freezes.
-  In between, rain washes carbon dioxide out of the air into rock, and less of it when it is cold, so the air gets thicker until the seas thaw (Walker et al. 1981, JGR 86, 9776). ASSUMPTION: this always works, and keeps the
-  ground between 1 degree Celsius at the cold end and 16 at the warm end. With only the air of today, the Earth would freeze well before the cold end.
-  On rock that is still hot, water is steam.
-- How much of a planet is under water is an ASSUMPTION: from nothing at 0.001% of its mass to everything at 0.3%. The Earth has about 0.02%.
-- Rock from inside the snow line brings a little water too (engine/src/materials.rs), and it counts in the list of what a planet is made of. Runs from before version 1.22 go on without it, or no planet there would ever have a sea. ASSUMPTION: 0.1% from 0.6 snow lines on, and less closer in as distance^4.
-  Estimates differ widely: 0.001% inside 2 AU in Raymond et al. 2004 (arXiv:astro-ph/0308159), 0.08 to 0.54% in meteorites like the Earth's building blocks (Piani et al. 2020, Science 369, 1110).
-- Giants have clouds of ammonia, of water, or none, depending on the warmth (Sudarsky et al. 2000, arXiv:astro-ph/9910504). Those with less gas than rock and ice are blue, like Neptune.
-- The temperature of a giant is that of a black ball in the same light, and stands for its clouds.
-- For the eye only: the pattern of land, craters and bands, the tar on ice, and the tilt of the axis are random, but always the same for the same planet.
+Puts heat, air and climate together into one record per planet: temperature, air, seas and ice. The numbers beside the picture and the picture itself both come from it. It never changes the motion.
+- On rock that is still hot, water is steam. ASSUMPTION: a crust keeps the heat in once the rock is 700 degrees above its surroundings, and lets all of it out above 1,200.
+- The light a planet gets follows from its distance and the snow line: 278.3 K at 1 AU for a black ball if the snow line is at 2.7 AU, as for the Sun.
+- Giants have clouds of ammonia, of water, or none, depending on the warmth (Sudarsky et al. 2000, arXiv:astro-ph/9910504). Those with less gas than rock and ice are blue, like Neptune. Their temperature is that of a black ball in
+  the same light, and stands for the clouds.
+- For the eye only: how much sea, ice and air there is comes from the numbers above, but where the coasts, craters and bands lie, and the tilt of the axis, are random, always the same for the same planet. Clouds are drawn over
+  seas and over hot thick air.
 
 ## Approximations
 - Starts with planetesimals, not micron dust.
@@ -180,5 +205,8 @@ the light of the star, and never changes the motion.
 - Bookkeeping only: it never changes the motion. Each body's rock and ice are split by the disk temperature where it
   starts, T = 280 K L^(1/4) r^(-1/2) (Hayashi 1981), which is 170 K at the 2.7 AU snow line.
 - Abundances: Lodders 2003 (rock, metal, gas) and Oberg et al. 2011, Table 1 (carbon, ices). Combining them is an assumption.
-- Around one Sun the whole inner disk is cool enough for every rock material, so rocky planets share one mix. Its 9% carbon
-  is far more than the real Earth has: carbon loss in a hotter early disk is not modelled.
+- Carbon and sulfur: bodies near the star have far less of them than the dust between the stars, because the inner disk was much hotter at first, and what turned into gas there did not come back (Li et al. 2021,
+  arXiv:2104.02702). Closest in, 3% of the carbon and 8% of the sulfur are left, which gives what the Earth has (Wang et al. 2018, arXiv:1708.08718); a test compares its six main elements. Farthest out all of it is there.
+  ASSUMPTION: in between they rise together with the ice. The iron of the lost sulfide stays as metal, which counts as 11% nickel, so there is about 3% nickel instead of 2.
+- Rock is not quite dry: 0.08% of it is water, the least that Piani et al. (2020, Science 369, 1110) measured in the meteorites that are most like the Earth. Runs from before version 1.22 go on without it.
+- Left out: that radioactive heat dried out small icy bodies which formed early (Lichtenberg et al. 2019, arXiv:1902.04026). It would look like a snow line farther out.

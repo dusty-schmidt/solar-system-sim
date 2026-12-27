@@ -1,7 +1,7 @@
 // What a planet looks like from close by: the program that the graphics chip runs for each pixel of a body.
 // It treats the disk on the screen as the front of a ball, and paints that ball with "noise": random bumps, large and small ones added up. Nothing here
 // is calculated by the simulation. What is, is how much sea, ice, air and gas there is and how hot the rock is (engine/src/surface.rs, heat.rs).
-import { DIRTY_ICE, GLOWS, HOT, ICE, SEA } from './colors.js';
+import { GLOWS, HOT, ICE, SEA } from './colors.js';
 
 const number = v => v.toFixed(4);
 const color = rgb => `vec3(${rgb.map(v => number(v / 255))})`;
@@ -55,28 +55,23 @@ export const paintBody = sky => `
     float streaks = bumps(vec3(p.x * 2.0, height * 26.0, p.z * 2.0) + own);
     vec3 c = ground * (0.5 + 0.55 * band + 0.3 * streaks);
     c = mix(c, vec3(dot(c, vec3(0.33))) * 1.25, 0.35 * smoothstep(0.55, 0.8, band)); // the bright bands are paler
-    vec2 storm = vec2(atan(p.x, p.z), p.y) - vec2(0.0, 0.32 - 0.64 * step(0.5, fract(own * 3.7))); // one large storm, on half of them
-    float oval = length(storm * vec2(1.0, 2.1)) / 0.22;
-    return mix(c, ground * vec3(1.0, 0.62, 0.5), step(0.5, fract(own * 5.1)) * 0.8 * (1.0 - smoothstep(0.6, 1.1, oval)));
+    return c;
   }
   vec3 solid_ground(vec3 p, float own, float air, float sea, float ice, float veil) {
     float land = bumps(p * 1.9 + own), fine = bumps(p * 7.0 + own);
     vec3 c = ground * (0.55 + 0.55 * land + 0.4 * fine);
-    c = mix(c, c * 0.6, 0.7 * smoothstep(0.54, 0.62, bumps(p * 1.3 - own))); // dark plains of old lava
     if (air < 0.6) c *= 1.0 + (1.0 - air) * (craters(p * 2.6 + own, 0.4) + 0.7 * craters(p * 6.5 + own, 0.5));
     // The land is drowned up to a height that leaves the right part of it dry.
     float shore = 0.5 + (sea - 0.5) * 0.5;
     float wet = sea > 0.0 ? 1.0 - smoothstep(shore - 0.012, shore + 0.012, land) : 0.0;
     c = mix(c, ${color(SEA)} * (0.75 + 0.7 * smoothstep(shore - 0.14, shore, land)), wet);
-    // Ice starts at the poles. With enough of it everything is white, with cracks.
-    float cracks = smoothstep(0.035, 0.0, abs(bumps(p * 2.4 + own + 4.0) - 0.5)) * 0.35;
-    float dirt = fract(own / OWN * 13.7), tar = dirt * smoothstep(0.62 - 0.3 * dirt, 0.7 - 0.22 * dirt, bumps(p * 1.6 - own * 0.7));
-    vec3 frozen = mix(${color(ICE)}, ${color(DIRTY_ICE)}, tar) * (0.72 + 0.4 * fine) * mix(vec3(1.0), vec3(0.75, 0.55, 0.42), cracks);
+    // Ice starts at the poles. With enough of it everything is white.
+    vec3 frozen = ${color(ICE)} * (0.72 + 0.4 * fine);
     if (air < 0.6) frozen *= 1.0 + 0.8 * craters(p * 3.1 + own, 0.3);
     c = mix(c, frozen, smoothstep(-0.05, 0.05, abs(p.y) + 0.35 * (land - 0.5) - 1.0 + 1.2 * ice) * step(0.01, ice));
-    // Clouds: closed over a hot planet, white shreds over a wet one, hardly any over a desert.
+    // Clouds: closed over a hot planet with thick air, white shreds over seas, none over a desert.
     float shreds = bumps(p * vec3(2.2, 4.4, 2.2) + bumps(p * 3.0 + own) * 1.4 - own);
-    c = mix(c, vec3(0.95), air * (0.12 + 0.75 * max(sea, 0.4 * ice)) * smoothstep(0.5, 0.68, shreds));
+    c = mix(c, vec3(0.95), air * 0.87 * sea * smoothstep(0.5, 0.68, shreds));
     return mix(c, ground * (0.7 + 0.6 * shreds), veil);
   }
 

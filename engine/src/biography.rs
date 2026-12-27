@@ -154,6 +154,8 @@ impl Sim {
                 "years": bound.then(|| orbit.years(self.star_mass)),
             },
             "moonOf": moon_of, "moons": moons,
+            "layers": self.matter[i].layer_ends(mass).into_iter().map(|(kind, end)| json!({ "kind": kind, "end": end })).collect::<Vec<_>>(),
+            "air": self.can_have_air(i).then(|| self.air_above(i)),
             "materials": materials, "elements": elements,
             "temperature": temperature, "surface": surface, "heat": self.glow(i),
             "born": born, "zones": zones.map(|_| (0..ZONES).map(zone_list).collect::<Vec<_>>()),
@@ -161,6 +163,14 @@ impl Sim {
             "pieceOf": piece_of.map(|b| json!({ "id": b.body, "t": b.year })), "breaks": breaks.len(),
             "growth": growth, "impacts": impacts, "mergers": mergers,
         })
+    }
+
+    /// What the air above each piece of ground weighs, in bar, and the share of each gas in it.
+    fn air_above(&self, i: usize) -> Value {
+        let climate = self.climate(i, self.star_velocity());
+        let bars = climate.pressure();
+        let gases = [("Carbon dioxide", climate.carbon), ("Steam", climate.steam), ("Nitrogen and others", climate.nitrogen)];
+        json!({ "bars": bars, "gases": gases.iter().filter(|g| g.1 > 0.0).map(|g| json!({ "name": g.0, "share": g.1 / bars })).collect::<Vec<_>>() })
     }
 
     /// One moon as the page draws it: its orbit around the planet, and where it is on it now.
@@ -177,7 +187,7 @@ impl Sim {
         let (mass, m) = (self.mass[i], &self.matter[i]);
         if self.planet_of(i).is_some() {
             "Moon"
-        } else if mass < self.settings.planet_mass() {
+        } else if mass < self.planet_mass() {
             "Small body"
         } else if m.gas >= 0.5 * mass {
             "Gas giant"
@@ -194,13 +204,13 @@ impl Sim {
 /// Which part of the mass is each material, and each element. The elements are sorted, most common first.
 fn shares(mass: f64, matter: &Matter) -> (Vec<Value>, Vec<Value>) {
     let amounts = all_materials(mass, matter);
-    let with_amounts = || MATERIALS.iter().zip(amounts);
-    let materials = with_amounts()
+    let materials = MATERIALS
+        .iter()
+        .zip(amounts)
         .filter(|(_, amount)| amount / mass > TRACE)
         .map(|(m, amount)| json!({ "key": m.key, "label": m.label, "group": m.kind, "share": amount / mass }))
         .collect();
-    let element = |name: &str| with_amounts().map(|(m, amount)| amount * m.mass_of(name) / m.total_mass()).sum::<f64>() / mass;
-    let mut elements: Vec<(&str, f64)> = ELEMENTS.iter().map(|e| (e.0, element(e.0))).filter(|e| e.1 > TRACE).collect();
+    let mut elements: Vec<(&str, f64)> = ELEMENTS.iter().map(|e| e.0).zip(all_elements(mass, matter)).filter(|e| e.1 > TRACE).collect();
     elements.sort_by(|a, b| b.1.total_cmp(&a.1));
     (materials, elements.into_iter().map(|(key, share)| json!({ "key": key, "share": share })).collect())
 }
