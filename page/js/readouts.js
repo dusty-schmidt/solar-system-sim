@@ -42,11 +42,9 @@ function showNow(f) {
     !f.playing ? 'paused' : `${span(f.actual)} / s`].filter(Boolean).join('  \u00b7  ');
 }
 
-// The newest event is always there; the ones before it unfold.
+// Only seen when someone opens it. The newest comes first.
 function showNews(events) {
-  const [newest, ...older] = events.map(e => `year ${e.t.toFixed(0)}: ${e.text}`).reverse();
-  $('events').firstElementChild.textContent = newest ?? 'Nothing big has happened yet';
-  $('log').textContent = older.join('\n');
+  $('log').textContent = events.map(e => `year ${e.t.toFixed(0)}: ${e.text}`).reverse().join('\n') || 'Nothing big has happened yet.';
 }
 
 // "Masses": at the start nearly all of it is in small bodies, at the end in a few planets. Bounds in millionths of the star's mass.
