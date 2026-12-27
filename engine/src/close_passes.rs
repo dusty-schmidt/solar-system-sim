@@ -16,7 +16,7 @@ const LOOK_AHEAD: f64 = 1.3;
 type Numbers = [f64; 6];
 
 /// A planet heavier than this many star masses (one Earth) and within this many AU of the star is moved in small steps too, together
-/// with the star's own motion. PHYSICS.md explains why ("Close to the star"). In the late stage steps are longer, and so this reaches farther.
+/// with the star's own motion. PHYSICS.md explains why ("Close to the star").
 const HEAVY: f64 = 3e-6;
 const NEAR_STAR: f64 = 0.6;
 
@@ -96,9 +96,7 @@ impl Sim {
         let passes: Vec<(usize, usize)> = self.nearby.par_iter().with_min_len(BATCH).copied().filter(near).collect();
 
         let heavy = HEAVY * self.star_mass;
-        // As many steps per round as before: a round takes distance^1.5.
-        let near = NEAR_STAR * (years / self.settings.dt).powf(2.0 / 3.0);
-        let near_star = (0..self.count()).filter(|&i| self.mass[i] > heavy && length(self.position[i]) < near).collect();
+        let near_star = (0..self.count()).filter(|&i| self.mass[i] > heavy && length(self.position[i]) < NEAR_STAR).collect();
         self.make_groups(&passes, near_star)
     }
 

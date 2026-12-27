@@ -18,8 +18,9 @@ const HELD_BY_PLANETS: f64 = 0.5;
 /// How many times longer than before a step may be. The first that suits the innermost planet is taken.
 const LONGER: [f64; 4] = [4.0, 3.0, 2.0, 1.0];
 /// A planet needs at least this many steps for one round, at the speed that it has where it is closest to the star.
-/// With fewer than 16 this method goes wrong (Wisdom 2015, AJ 150, 127). The rest is to spare, for changes until the next look.
-const STEPS_PER_ROUND: f64 = 18.0;
+/// Fewer than 16 can make this method go wrong (Wisdom 2015, AJ 150, 127), but how much depends on how hard planets pull on each other. In tests
+/// here little changed down to 5, and below that the energy began to drift (results/NOTES.md).
+const STEPS_PER_ROUND: f64 = 5.0;
 /// Every change of the step adds a small error. So look only this often, in years, and lengthen the step only with some room to spare.
 const LOOK_EVERY: usize = 100;
 const TO_SPARE: f64 = 1.1;

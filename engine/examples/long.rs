@@ -39,9 +39,8 @@ fn main() {
         if s.time >= next {
             let sec = c.elapsed().as_secs_f64();
             let pl = (0..s.count()).filter(|&i| s.mass[i] >= 0.05 * EARTH).count();
-            let pm: f64 =
-                (0..s.count()).filter(|&i| s.mass[i] >= 0.05 * EARTH).map(|i| s.mass[i] - s.matter[i].gas).sum::<f64>()
-                    / (0..s.count()).map(|i| s.mass[i] - s.matter[i].gas).sum::<f64>();
+            let pm: f64 = (0..s.count()).filter(|&i| s.mass[i] >= 0.05 * EARTH).map(|i| s.mass[i] - s.matter[i].gas).sum::<f64>()
+                / (0..s.count()).map(|i| s.mass[i] - s.matter[i].gas).sum::<f64>();
             println!(
                 "{:.0} n {} planets {pl} share {pm:.2} late {} merg {} flung {} star {} dE {:.1e} dL {:.1e} | {:.0} yr/s | meetings {meet} watch {:.0}s look {:.1}s settled {}",
                 s.time,

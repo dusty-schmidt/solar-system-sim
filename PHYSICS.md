@@ -54,8 +54,8 @@ This is a common trick, though research uses about 6 (Wallace & Quinn 2019, arXi
 
 ## The late stage (engine/src/late.rs)
 The last giant collisions take millions of years: the pulls between finished planets work at their real pace, however wide the bodies are. So once a system has grown up, two short cuts start by themselves:
-- Steps are up to 4 times longer, as long as the innermost planet still gets 18 of them for one round, at the speed it has where it is closest to the star. With fewer than 16 this method goes wrong
-  (Wisdom 2015, AJ 150, 127). The step is looked at again every 100 years. The zone near the star where heavy planets are followed in small steps grows with it.
+- Steps are up to 4 times longer, as long as the innermost planet still gets 5 of them for one round, at the speed it has where it is closest to the star. With fewer than 16 this method can go wrong
+  (Wisdom 2015, AJ 150, 127), but the pulls between these planets are weak, and in tests it did not down to 5 (results/NOTES.md). The step is looked at again every 100 years.
 - Two bodies that are both lighter than 0.05 Earths no longer pull on each other. They still feel all planets, planets feel them, and they still hit each other. So the small bodies go on calming the orbits of
   the planets, but no longer stir each other.
 - It begins when less than 0.01% of the gas is left and bodies of at least 0.05 Earths, about the mass of Mercury, hold half of the solids. In simulations about then the small bodies can no longer keep the orbits of planets round, and planets start

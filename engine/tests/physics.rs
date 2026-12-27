@@ -54,7 +54,7 @@ fn grown_up_system() -> Sim {
 fn the_late_stage_begins_by_itself_and_loses_nothing() {
     let sim = run(grown_up_system(), 100 * 100);
     let late = sim.late.expect("the gas is gone and planets hold most of the solids");
-    assert!(late.step > sim.settings.dt && late.step < 0.72 / 18.0, "step {}", late.step);
+    assert!(late.step == 4.0 * sim.settings.dt, "step {}", late.step);
     let sim = run(sim, 50_000);
     let (energy, spin) = sim.unexplained();
     assert!(sim.mergers > 10 && energy.abs() < 1e-5 && spin.abs() < 1e-6, "{} mergers, energy {energy}, spin {spin}", sim.mergers);
