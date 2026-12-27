@@ -134,6 +134,8 @@ input[type=number] { flex: none; width: 76px }
 #detail svg text { fill: var(--quiet); font-size: 11px }
 #detail path { fill: none; stroke: var(--blue); stroke-width: 2 }
 #detail circle { fill: var(--blue); stroke: var(--panel); stroke-width: 2 }
+#detail .inside { display: flex; align-items: center; gap: 12px }
+#detail .inside svg { flex: none; width: 96px }
 #detail circle[data-body] { cursor: pointer }
 #detail .planet { fill: #c878ff }
 #detail .orbit { fill: none; stroke: #4a5578 }

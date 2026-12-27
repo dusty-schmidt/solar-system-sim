@@ -169,9 +169,4 @@ impl Settings {
     pub fn gas_pace(&self) -> f64 {
         GAS_LASTS / self.gas_tau
     }
-
-    /// A body counts as a planet once it has grown and has about the mass of Mercury.
-    pub fn planet_mass(&self) -> f64 {
-        self.grown_mass().max(0.05 * EARTH)
-    }
 }

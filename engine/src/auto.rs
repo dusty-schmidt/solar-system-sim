@@ -102,7 +102,7 @@ impl Meetings {
 /// How many years from now two planets will next hit or just miss each other, if that is at most `ahead` years.
 /// Each is followed along its own orbit. The pulls between planets change those too slowly to matter for so short a time.
 fn next_meeting(sim: &Sim, ahead: f64) -> Option<f64> {
-    let (star, least) = (sim.star_velocity(), sim.settings.planet_mass());
+    let (star, least) = (sim.star_velocity(), sim.planet_mass());
     let is_planet = |&i: &usize| sim.mass[i] >= least && !sim.history.moons.contains_key(&sim.id[i]);
     let planets: Vec<usize> = (0..sim.count()).filter(is_planet).collect();
     let mut soonest = ahead;
@@ -162,7 +162,7 @@ fn first_meeting([mut one, mut two]: [Follow; 2], near: f64, within: f64) -> Opt
 
 pub fn settled(sim: &Sim) -> bool {
     let Some(late) = sim.late else { return sim.time >= NEVER_LATE * sim.settings.slowdown() };
-    let (years, least) = (sim.time - late.since, sim.settings.planet_mass());
+    let (years, least) = (sim.time - late.since, sim.planet_mass());
     let quiet_since = late.since + years / 2.0;
     let quiet = || !sim.history.merges.iter().rev().take_while(|m| m.year() > quiet_since).any(|m| m.mass_lost() >= least);
     years >= MOST || (years >= LEAST && quiet())
