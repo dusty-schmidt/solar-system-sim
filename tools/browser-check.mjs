@@ -186,7 +186,9 @@ try {
   check(await main.until(`!${named}`), 'and they go away again');
 
   // The list of planets: choosing one there, following it, and going back.
-  const row = "document.querySelector('#planetRows button')", planet = await main.js('F.diag.planets[0]?.id');
+  const planet = await main.js('F.diag.planets[0]?.id');
+  // Found by its name, because planets can change places in the list while the run plays.
+  const row = `[...document.querySelectorAll('#planetRows button')].find(b => b.querySelector('.name').textContent === '#${planet}')`;
   check(await main.js("F.diag.planets.length > 0 && document.querySelectorAll('#planetRows button').length === F.diag.planets.length"), 'every planet is in the list');
   await main.js(`${row}.click()`);
   check(await main.until(`document.querySelector('#detail b').innerText.startsWith('#${planet} ') && ${row}.ariaPressed === 'true' && ${named}`), 'a click in the list opens the details of that planet and marks it in the sky');
