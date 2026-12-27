@@ -143,10 +143,16 @@ try {
     for (const id of parts) {
       document.querySelector('[data-opens=' + id + ']').click();
       const sheet = document.getElementById(id).getBoundingClientRect(), sky = document.getElementById('sky').getBoundingClientRect(), bar = document.querySelector('#tabs button').getBoundingClientRect();
-      good.push(shown().every(other => other === id) && sheet.height > 100 && sheet.left === 0 && sheet.right === innerWidth && Math.abs(sheet.top - sky.bottom) < 1 && Math.abs(sheet.bottom - bar.top) < 1);
+      good.push(shown().every(other => other === id) && sheet.height > 60 && sheet.height < 0.7 * innerHeight && sheet.left === 0 && sheet.right === innerWidth && Math.abs(sheet.top - sky.bottom) < 1 && Math.abs(sheet.bottom - bar.top) < 1);
     }
     document.querySelector('[data-opens=menu]').click();
-    return good.every(Boolean) && shown().length === 0 && document.body.scrollWidth <= innerWidth && [...document.querySelectorAll('#tabs button')].every(b => b.scrollWidth <= b.clientWidth); })()`), 'on a phone each tab opens one sheet under the sky');
+    // A sheet is only as high as its contents: with many planets it reaches its limit, with one it is lower.
+    const rows = document.getElementById('planetRows'), row = () => { const b = document.createElement('button'); b.textContent = '#0'; return b; };
+    document.querySelector('[data-opens=planets]').click();
+    const heights = []; for (const many of [1, 60]) { rows.replaceChildren(...Array.from({ length: many }, row)); heights.push(document.getElementById('planets').offsetHeight); }
+    rows.replaceChildren(); document.querySelector('[data-opens=planets]').click();
+    good.push(heights[0] < 0.3 * innerHeight && heights[1] > 0.4 * innerHeight && heights[1] < 0.5 * innerHeight);
+    return good.every(Boolean) && shown().length === 0 && document.body.scrollWidth <= innerWidth && [...document.querySelectorAll('#tabs button')].every(b => b.scrollWidth <= b.clientWidth); })()`), 'on a phone each tab opens one sheet under the sky, no higher than it needs to be');
   await own.press('menuButton');
   check(await own.js("[...document.querySelectorAll('#menu > details')].every(e => { e.open = true; const m = document.getElementById('menu'); return m.offsetParent === null && m.offsetHeight > 0 && m.scrollWidth <= innerWidth && document.querySelectorAll('#menu > details[open]').length === 1; })"), 'the menu fits on it too, with one section open at a time');
   await own.press('menuButton');
@@ -219,12 +225,16 @@ try {
   const year = await main.js('F.t');
   await main.press('play'); await main.until(`F.t > ${year} + 1`); await main.press('play'); await main.until('!F.playing');
   check(await main.until(lookedAt), 'where it stays in the middle while it goes around the star');
+  await main.js("document.querySelector('#detail .close').click()"); await wait(1500);
+  check(await main.js(`document.getElementById('detail').hidden && !document.getElementById('reopen').hidden && ${lookedAt}`), 'closing its details stays with the planet');
+  await main.press('reopen');
+  check(await main.js("!document.getElementById('detail').hidden && document.getElementById('reopen').hidden"), 'and the button with its name brings them back');
   await main.press('whole');
   check(await main.until(`document.getElementById('whole').hidden && ${offCentre} > 5`), 'one button brings the whole system back');
   await main.js("document.querySelector('#detail .follow').click()");
   check(await main.until(`${offCentre} < 3`), 'Follow keeps it in the middle without going closer');
-  await main.js(`${row}.click()`);
-  check(await main.until(`document.getElementById('detail').hidden && document.getElementById('whole').hidden && !${named}`), 'a second click in the list lets go of the planet, and shows the whole system again');
+  await main.js("document.querySelector('#detail .close').click()"); await main.press('whole');
+  check(await main.until(`document.getElementById('reopen').hidden && document.getElementById('detail').hidden && document.getElementById('whole').hidden && !${named}`), 'with its details closed, that button also lets go of the planet');
   // A young system has dozens of planets. Copies of a row make a long list here.
   check(await main.js(`{ const rows = document.getElementById('planetRows'), copies = Array.from({ length: 60 }, () => rows.appendChild(${row}.cloneNode(true)));
     const fits = rows.scrollHeight > rows.clientHeight && document.getElementById('planets').getBoundingClientRect().bottom >= rows.getBoundingClientRect().bottom && rows.getBoundingClientRect().bottom < document.getElementById('events').getBoundingClientRect().top;
@@ -261,7 +271,7 @@ try {
     // Catching a moon and breaking a body take long, so these are made up.
     check(await tab.js(`import('/js/detail.js').then(({ DetailWindow }) => {
       const box = document.createElement('div'), moon = { id: 7, mass: 0.02, a: 0.01, e: 0.2, nearest: 1, days: 9, x: 0.008, y: 0, backwards: true, since: 40 };
-      new DetailWindow(box, { onClose() {}, onSelect() {} }).show({ ...D, moons: [moon], moonOf: moon, pieceOf: { id: 9, t: 12 }, breaks: 2 });
+      new DetailWindow(box, document.createElement('button'), { onClose() {}, onSelect() {} }).show({ ...D, moons: [moon], moonOf: moon, pieceOf: { id: 9, t: 12 }, breaks: 2 });
       return box.querySelectorAll('[data-s=moons] ellipse').length === 1 && /9, backwards/.test(box.textContent) && /Moon of #7/.test(box.textContent) && /A piece of #9/.test(box.textContent) && /broke off 2 times/.test(box.textContent) && !/NaN|undefined/.test(box.innerHTML); })`), 'moons are drawn and listed, and a piece says where it came from');
     await tab.js("document.querySelector('[data-s=impacts] [data-body]').click()");
     check(await tab.until(`document.querySelector('[data-s=summary]').innerText.startsWith('Merged into #${big.id}')`), 'a merged body links back to the survivor');

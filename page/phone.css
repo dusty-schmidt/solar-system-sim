@@ -1,12 +1,9 @@
 /* Phones, also on their side, and other small windows (index.html says when). At the top a few numbers, at the bottom a bar of tabs. Each tab
-   opens a sheet above the bar, one at a time, and the sky shrinks to what is left. js/phone.js puts the name of the sheet in data-sheet. */
+   opens a sheet above the bar, one at a time, and the sky shrinks to what is left. js/phone.js puts the name of the sheet in data-sheet, and its
+   height in --sheet. */
 body { --bar: calc(56px + env(safe-area-inset-bottom)); --sheet: 0px; display: grid; grid-template: auto auto minmax(0, 1fr) var(--bar) / repeat(6, minmax(0, 1fr)) }
 body.watching { grid-template-columns: repeat(4, minmax(0, 1fr)) } /* without Pause and Speed */
-body.screen { --bar: 0px }
-body:not([data-sheet=none], .screen) { --sheet: 44dvh }
-body[data-sheet=speedBox]:not(.screen) { --sheet: 130px }
-body[data-sheet=sizes]:not(.screen) { --sheet: 190px }
-body[data-sheet=menu]:not(.screen) { --sheet: 66dvh }
+body.screen { --bar: 0px; --sheet: 0px !important }
 #sky { inset: 0 0 calc(var(--bar) + var(--sheet)) 0; width: auto; height: auto }
 
 /* The two columns and the bar of tabs dissolve, and their parts become cells of one grid: two rows at the top and the bar at the bottom.
@@ -31,12 +28,16 @@ body.watching #about { grid-column-start: 3 }
 body.screen #tabs { display: none }
 
 /* The sheets */
-#speedBox, #planets[open], #events[open], #sizes, #detail, #menu { display: none; position: fixed; z-index: 2; left: 0; right: 0; bottom: var(--bar); height: var(--sheet); min-height: 0; margin: 0; align-self: stretch; padding: 6px 14px; overflow: auto; border-radius: 14px 14px 0 0; background: var(--panel); text-align: left; text-shadow: none; pointer-events: auto }
+#speedBox, #planets[open], #events[open], #sizes, #detail, #menu { display: none; position: fixed; z-index: 2; left: 0; right: 0; bottom: var(--bar); max-height: 44dvh; min-height: 0; margin: 0; align-self: stretch; padding: 6px 14px; overflow: auto; border-radius: 14px 14px 0 0; background: var(--panel); text-align: left; text-shadow: none; pointer-events: auto }
 [data-sheet=planets] #planets[open], [data-sheet=events] #events[open] { display: flex }
 [data-sheet=speedBox] #speedBox, [data-sheet=sizes] #sizes, [data-sheet=detail] #detail, [data-sheet=menu] #menu { display: block }
 #speedBox summary, #planets summary, #events summary, #sizes summary { flex: none; padding: 8px 0; color: #dde }
 .popup { position: static; padding: 0; border: 0 }
-#planetsView { top: 6px; right: 8px; padding: 8px }
+#menu { max-height: 66dvh }
+/* While the details of the chosen body are put away, the button that brings them back stands above the bar. */
+#reopen { grid-area: 3 / 1 / auto / -1; place-self: end center; z-index: 1; margin-bottom: 10px }
+body:not([data-sheet=none]) #reopen { display: none }
+#planetsView { top: 3px; right: 8px; padding: 8px }
 #planetRows button { padding-block: 9px }
 #log { max-height: none }
 #sizes table { width: 100%; font-size: 13px }
@@ -64,6 +65,6 @@ button, .button, #preset, #presetName, input[type=number] { min-height: 38px }
   body:not([data-sheet=none], .screen) :is(#icons, #about) { grid-column: 3 / span 1 }
   body.watching:not([data-sheet=none], .screen) :is(#now, #caption) { grid-column: 1 / span 1 }
   body.watching:not([data-sheet=none], .screen) :is(#icons, #about) { grid-column: 2 / span 1 }
-  #speedBox, #planets[open], #events[open], #sizes, #detail, #menu { left: 50%; top: 0; height: auto; border-radius: 14px 0 0 0 }
+  #speedBox, #planets[open], #events[open], #sizes, #detail, #menu { left: 50%; top: 0; max-height: none; border-radius: 14px 0 0 0 }
   #play, #tabs button { flex-direction: row; justify-content: center; gap: 6px; padding: 0 }
 }
