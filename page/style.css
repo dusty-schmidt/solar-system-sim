@@ -90,6 +90,7 @@ body:is(.watching, .screen) #caption { display: block; text-align: right }
 #menu > details { border-top: 1px solid var(--line) }
 #menu > details > summary { padding: 8px 0; font-weight: bold }
 #menu > details[open] { padding-bottom: 10px }
+#detail details { margin: 12px 0 }
 #menu p { margin: 6px 0 }
 #menu details details { margin-top: 8px }
 #settings label { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 4px 0 }

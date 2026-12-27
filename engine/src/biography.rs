@@ -145,17 +145,17 @@ impl Sim {
 
         let orbit = self.orbit(around_star);
         let bound = orbit.size > 0.0;
+        let (temperature, surface) = self.surface_in_words(i);
         let (materials, elements) = shares(mass, &self.matter[i]);
         json!({
             "id": id, "kind": self.kind(i), "mass": self.millionths(mass), "t": self.time, "since": first.0, "estimated": h.estimated,
             "orbit": {
                 "a": orbit.size, "e": orbit.stretch, "inc": orbit.tilt, "r": length(self.position[around_star]),
                 "years": bound.then(|| orbit.years(self.star_mass)),
-                "temperature": bound.then(|| disk_temperature(orbit.size, s.ice_line)),
             },
             "moonOf": moon_of, "moons": moons,
             "materials": materials, "elements": elements,
-            "surface": self.surface_words(i, h.origins().get(&id).copied().unwrap_or(length(self.position[i]))), "heat": self.glow(i),
+            "temperature": temperature, "surface": surface, "heat": self.glow(i),
             "born": born, "zones": zones.map(|_| (0..ZONES).map(zone_list).collect::<Vec<_>>()),
             "bodies": family.len(), "bounces": h.bounces.get(&id).unwrap_or(&0),
             "pieceOf": piece_of.map(|b| json!({ "id": b.body, "t": b.year })), "breaks": breaks.len(),

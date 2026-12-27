@@ -5,10 +5,11 @@ import { num } from './settings.js';
 // Bar order. Neighbours were checked for colour blindness. Without carbon (only in very hot disks) gas and metal
 // touch and look alike to some people; the legend and table still name them.
 const COLORS = { gas: '#e24d8b', carbon: '#d28e05', metal: '#00a888', rock: '#e76624', ice: '#338ced' };
-const GROUPS = { carbon: 'Carbon', metal: 'Metal', rock: 'Rock', ice: 'Ice', gas: 'Gas' };
+const GROUPS = { carbon: 'Carbon', metal: 'Metal', rock: 'Rock', ice: 'Water and ice', gas: 'Gas' };
 const NAMES = { H: 'Hydrogen', He: 'Helium', C: 'Carbon', O: 'Oxygen', Mg: 'Magnesium', Al: 'Aluminium', Si: 'Silicon', S: 'Sulfur', Ca: 'Calcium', Fe: 'Iron', Ni: 'Nickel' };
 const pct = v => v >= 0.0995 ? `${Math.round(100 * v)}%` : v >= 0.001 ? `${(100 * v).toFixed(1)}%` : '<0.1%';
 const year = t => Math.round(t).toLocaleString('en');
+const section = name => `<section data-s="${name}"></section>`;
 const bar = (share, tip, color = '') => `<span class="track" data-tip="${tip}"><i style="width:${100 * share}%;${color && `background:${color}`}"></i></span>`;
 
 // They can be put away without letting go of the body. Then only a button with its name is left, which brings them back.
@@ -18,7 +19,7 @@ export class DetailWindow {
     this.el = el; this.reopen = reopen; this.cache = {};
     el.innerHTML = `<header><b></b><button class="close" aria-label="Close details">&times;</button></header>
       <div class="actions"><button class="follow" aria-pressed="false" title="Keeps it in the middle, also while you zoom. Dragging the sky lets go.">Follow</button> <button class="close-up" title="Close enough to see its moons. Press again for the inner ones.">Zoom in</button> <button class="back">Whole system</button></div>
-      ${['summary', 'moons', 'materials', 'elements', 'growth', 'origin', 'impacts'].map(k => `<section data-s="${k}"></section>`).join('')}<div class="tip" hidden></div>`;
+      ${section('summary')}${section('moons')}${section('materials')}<details><summary>Single elements</summary>${section('elements')}</details>${['growth', 'origin', 'impacts'].map(section).join('')}<div class="tip" hidden></div>`;
     this.title = el.querySelector('b'); this.tip = el.querySelector('.tip');
     el.querySelector('.close').onclick = onClose;
     this.follow = el.querySelector('.follow'); this.follow.onclick = onFollow;
@@ -35,7 +36,7 @@ export class DetailWindow {
     this.putAway(this.away);
     this.title.textContent = this.reopen.textContent = `#${d.id} ${d.gone ? '' : d.kind}`;
     const { gone } = d;
-    this.follow.hidden = this.closeUp.hidden = !!gone;
+    this.follow.hidden = this.closeUp.hidden = this.el.querySelector('details').hidden = !!gone;
     this.set('summary', gone ? fate(d) : summary(d));
     for (const [k, f] of Object.entries({ moons, materials, elements, growth, origin, impacts })) this.set(k, gone ? '' : f(d));
   }
@@ -68,10 +69,10 @@ function summary(d) {
   const o = d.orbit, bound = o.a > 0 && o.e < 1, m = d.moonOf;
   const moon = m ? `<p>Moon of ${link(m.id)}, caught in year ${year(m.since)}. It is ${num(m.a * AU)} million km away from it and goes round it ${m.backwards ? 'backwards ' : ''}once in ${num(m.days)} days. Distance and year are those of the planet's way round the star.</p>` : '';
   const tiles = [['Mass', `${num(d.mass)} <small>millionths</small>`], ['Distance', `${num(bound ? o.a : o.r)} <small>AU</small>`],
-    ['One round', bound ? `${num(o.years)} <small>years</small>` : 'escaping'], ['Temperature', bound ? `${Math.round(o.temperature - 273.15)} <small>&deg;C</small>` : '-']];
+    ['One round', bound ? `${num(o.years)} <small>years</small>` : 'escaping'], ['Temperature', `${Math.round(d.temperature - 273.15).toLocaleString('en')} <small>&deg;C</small>`]];
   return `<div class="tiles">${tiles.map(([k, v]) => `<div><span>${k}</span><strong>${v}</strong></div>`).join('')}</div>${moon}${d.pieceOf ? `<p>A piece of ${link(d.pieceOf.id)}, which broke in year ${year(d.pieceOf.t)}.</p>` : ''}
     <p>${d.surface}${d.heat >= 100 ? `, about ${Math.round(d.heat / 100) * 100} degrees hotter inside than around it` : ''}.</p>
-    <p class="note">${bound ? `Moves between ${num(o.a * (1 - o.e))} and ${num(o.a * (1 + o.e))} AU, tilted ${(o.inc * 180 / Math.PI).toFixed(1)}&deg;. ` : ''}Temperature is the young disk's at this distance, not a surface temperature.</p>`;
+    <p class="note">${bound ? `Moves between ${num(o.a * (1 - o.e))} and ${num(o.a * (1 + o.e))} AU, tilted ${(o.inc * 180 / Math.PI).toFixed(1)}&deg;. ` : ''}Temperature is the average on the ground, or of the clouds on a planet without any.</p>`;
 }
 // The planet in the middle, and its moons on their orbits, seen from above.
 function moons(d) {
@@ -92,8 +93,7 @@ function materials(d) {
     ${d.estimated ? '<p class="note">This run came from an older save, so the rock is an average mix, not a record.</p>' : ''}`;
 }
 function elements(d) {
-  const top = d.elements[0].share;
-  return `<h4>Elements, by mass</h4><table class="bars">${d.elements.map(e => `<tr><td>${NAMES[e.key]}</td><td>${bar(e.share / top, `${NAMES[e.key]}: ${pct(e.share)}`)}</td><td>${pct(e.share)}</td></tr>`).join('')}</table>`;
+  return `<table class="bars">${d.elements.map(e => `<tr><td>${NAMES[e.key]}</td><td>${bar(e.share, `${NAMES[e.key]}: ${pct(e.share)}`)}</td><td>${pct(e.share)}</td></tr>`).join('')}</table>`;
 }
 function growth(d) {
   const W = 330, H = 110, x0 = d.since, x1 = Math.max(d.t, d.since + 1), ms = d.growth.map(p => p[1]);

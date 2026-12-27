@@ -2,7 +2,7 @@
 const RETRY = 1000; // milliseconds
 
 // How hot a body is and what its surface is like, a byte for each, in the order in which they come (`Look` in engine/src/picture.rs).
-const LOOKS = ['glow', 'warmth', 'air', 'sea', 'ice'];
+const LOOKS = ['glow', 'temperature', 'air', 'sea', 'ice'];
 const looks = list => Object.fromEntries(LOOKS.map(name => [name, list()]));
 
 export class Engine {

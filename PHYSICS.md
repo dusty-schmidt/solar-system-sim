@@ -120,15 +120,21 @@ A record for the looks only: it never changes the motion. It is given in degrees
 - What glows on the page is the heat inside, as if there were no crust on top. A real planet gets a dark crust much sooner.
 
 ## Surfaces (engine/src/surface.rs)
-Worked out from the mass, the water and the warmth of a planet at its distance from the star, and only for the looks as well.
+One record per planet: temperature of the ground, air, seas and ice. The numbers beside the picture and the picture itself both come from it. It is worked out from the mass, the water and
+the light of the star, and never changes the motion.
+- Temperature: light warms the ground, part of it is thrown back, and air keeps heat in like a blanket (the "grey" model that textbooks start with). ASSUMPTIONS: bare rock throws back 12%, thick air with its
+  clouds 30%, and with ice all over 50%. The blankets are chosen so that the Earth gets its 15 degrees Celsius and Venus its 464.
+- The amount of air is a guess from the mass and the light so far. Air that is made and lost is the next thing to build.
 - Air: a planet keeps it if light from the star is weaker than a constant times (escape speed)^4 (Zahnle & Catling 2017, arXiv:1702.03386). ASSUMPTION: the line runs through Mars, and gets there gradually.
-- Seas need air, and a place between 0.97 and 1.70 AU around a star like ours (Kopparapu et al. 2013, arXiv:1301.6674). Closer in, the water boils away and dry, hot clouds are left, as on Venus. Farther out it freezes.
+- Seas need air, and as much light as there is between 0.97 and 1.70 AU around a star like ours (Kopparapu et al. 2013, arXiv:1301.6674). Closer in, the water boils away and dry, hot clouds are left, as on Venus. Farther out it freezes.
+  In between, rain washes carbon dioxide out of the air into rock, and less of it when it is cold, so the air gets thicker until the seas thaw (Walker et al. 1981, JGR 86, 9776). ASSUMPTION: this always works, and keeps the
+  ground between 1 degree Celsius at the cold end and 16 at the warm end. With only the air of today, the Earth would freeze well before the cold end.
   On rock that is still hot, water is steam.
 - How much of a planet is under water is an ASSUMPTION: from nothing at 0.001% of its mass to everything at 0.3%. The Earth has about 0.02%.
-- Rock from inside the snow line brings a little water too, or no planet there would ever have a sea. ASSUMPTION: 0.1% from 0.6 snow lines on, and less closer in as distance^4.
+- Rock from inside the snow line brings a little water too (engine/src/materials.rs), and it counts in the list of what a planet is made of. Runs from before version 1.22 go on without it, or no planet there would ever have a sea. ASSUMPTION: 0.1% from 0.6 snow lines on, and less closer in as distance^4.
   Estimates differ widely: 0.001% inside 2 AU in Raymond et al. 2004 (arXiv:astro-ph/0308159), 0.08 to 0.54% in meteorites like the Earth's building blocks (Piani et al. 2020, Science 369, 1110).
 - Giants have clouds of ammonia, of water, or none, depending on the warmth (Sudarsky et al. 2000, arXiv:astro-ph/9910504). Those with less gas than rock and ice are blue, like Neptune.
-- The warmth is that of the young disk (Materials, below), also after the gas is gone. For a planet like the Earth that comes out about right.
+- The temperature of a giant is that of a black ball in the same light, and stands for its clouds.
 - For the eye only: the pattern of land, craters and bands, the tar on ice, and the tilt of the axis are random, but always the same for the same planet.
 
 ## Approximations
