@@ -86,7 +86,7 @@ type a name and press **Save preset**. Your presets are listed first. Saving und
 - **Play with gravity.** Under Change settings, **Gravity and size** holds how wide bodies and giants are, how strongly the gas calms orbits, and which bodies pull on each
   other. Giants near their real size swallow about half as much as wide ones, and stir up the rest. **All numbers** in the menu counts what is flung out for good.
 - **Catch moons.** Giants that pull in gas have a disk of it around them. It slows down bodies that fly through, so a giant can keep some as moons. Start Gas giants, quick, and watch
-  for "is now a moon of" under **News** at the bottom left. Click the giant in the list to see them go around it, and press **Zoom in** for the inner ones. With more **gas around giants** (Gravity and size) they catch more, but moons also sink faster.
+  for "is now a moon of" under **News** at the bottom left. Click the giant in the list to see them go around it, and press **Zoom in** for the inner ones. The faster a giant grows, the denser that gas is.
 - **Break things.** A hit that is fast enough breaks bodies, and the pieces go on as bodies of their own. It takes giants that stir up the others. **All numbers** in the menu counts the bodies that broke, and the details of a
   piece say where it came from. **Pieces per hit** (Gravity and size) set to 0 turns it off.
 - **Grow small planets.** The default disk has solids of 90 millionths of the star's mass, about what the young solar system had out to 12 AU. It

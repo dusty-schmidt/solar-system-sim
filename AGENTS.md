@@ -18,6 +18,7 @@ Planet formation simulator: an engine in Rust (engine/) and a page that shows it
 - Before every commit: `cargo test --release` in engine/, and for anything the page or the server touches also `node tools/browser-check.mjs`.
 - Lost energy cannot show missed collisions. Judge accuracy changes on merger counts over several seeds too, and on full
   30,000 yr runs: short ones hid a problem before (results/NOTES.md).
+- What appears comes from real physics. What cannot be modelled well is left out, not made up (owner, 2026-12-27). PHYSICS.md lists what is real, a shortcut or a guess.
 - Label every invented number as an ASSUMPTION, and give sources for the rest.
 - Remove unused code, placeholders and outdated files as you find them, without asking first (owner, 2026-12-23). Say what went.
 - Check UI changes in a real browser at desktop and phone width.

@@ -215,13 +215,12 @@ fn wrong_settings_are_refused_and_others_follow() {
 fn slower_growth_slows_the_gas_as_well() {
     let (usual, slower, real) =
         (settings(json!({})), settings(json!({ "radiusInflation": 10 })), settings(json!({ "radiusInflation": 1 })));
-    assert_eq!((usual.gas_tau, usual.stop_time0, usual.gas_kh, usual.softening), (3000.0, 2000.0, 500.0, 2e-5));
+    assert_eq!((usual.gas_tau, usual.gas_pace(), usual.softening), (3000.0, 1000.0, 2e-5));
     assert!((real.gas_tau / 3e6 - 1.0).abs() < 1e-9, "around a real star the gas lasts millions of years");
     let factor = slower.slowdown();
     assert!(factor > 17.0 && factor < 18.0);
-    for (slow, fast) in [(slower.gas_tau, usual.gas_tau), (slower.stop_time0, usual.stop_time0), (slower.gas_kh, usual.gas_kh)] {
-        assert!((slow / fast / factor - 1.0).abs() < 1e-12);
-    }
+    assert!((slower.gas_tau / usual.gas_tau / factor - 1.0).abs() < 1e-12);
+    assert!(real.gas_pace() - 1.0 < 1e-9, "nothing the gas does is sped up then");
     assert_eq!(settings(json!({ "radiusInflation": 10, "gasTau": 5000 })).gas_tau, 5000.0);
 }
 
@@ -267,8 +266,9 @@ fn a_body_that_is_too_fast_leaves_for_good() {
 }
 
 /// A giant at 5 AU, and a small body that drifts by, 1 Hill radius away. The star will pull it away again, unless something slows it down.
-fn visitor(moon_gas: f64) -> Sim {
-    let mut sim = Sim::empty(settings(json!({ "moonGas": moon_gas, "gasAccretion": false })), None);
+/// Gas goes round the giant only while new gas falls in.
+fn visitor(gas_accretion: bool) -> Sim {
+    let mut sim = Sim::empty(settings(json!({ "gasAccretion": gas_accretion })), None);
     let speed = (G / 5.0).sqrt();
     sim.add_body([5.0, 0.0, 0.0], [0.0, speed, 0.0], 300.0 * EARTH, Matter::default(), 1);
     let out = sim.hill_radius(0);
@@ -281,19 +281,22 @@ fn visitor(moon_gas: f64) -> Sim {
 
 #[test]
 fn gas_around_a_giant_turns_a_visitor_into_a_moon() {
-    let without = visitor(0.0);
+    let without = visitor(false);
     let away = length(subtract(without.position[1], without.position[0])) / without.hill_radius(0);
     assert!(without.history.moons.is_empty() && away > 3.0, "a pull alone does not hold it: {away} Hill radii away");
-    let with = visitor(1000.0);
+    let with = visitor(true);
     assert_eq!(with.planet_of(1).map(|(planet, _)| planet), Some(0));
     let orbit = with.orbit_around(0, 1);
-    assert!(orbit.size < 0.4 * with.hill_radius(0) && orbit.stretch < 0.2, "size {}, stretch {}", orbit.size, orbit.stretch);
+    assert!(orbit.size < 0.4 * with.hill_radius(0) && orbit.stretch < 0.5, "size {}, stretch {}", orbit.size, orbit.stretch);
     let (list, half_round) = (with.planet_list(), orbit.years(with.mass[0]) / 2.0);
     assert!(list.len() == 1 && list[0]["moons"][0]["id"] == 2, "the page lists it with its planet: {list:?}");
-    let mut drawn = with.position.clone();
-    with.turn_moons(&mut drawn, half_round);
-    let (before, after) = (subtract(with.position[1], with.position[0]), subtract(drawn[1], drawn[0]));
-    assert!(dot(before, after) < -0.9 * length(before) * length(after), "between two steps it is drawn on its way round");
+    let drawn_after = |years: f64| {
+        let mut drawn = with.position.clone();
+        with.turn_moons(&mut drawn, years);
+        let (before, after) = (subtract(with.position[1], with.position[0]), subtract(drawn[1], drawn[0]));
+        dot(before, after) / length(before) / length(after)
+    };
+    assert!(drawn_after(half_round) < 0.0 && drawn_after(2.0 * half_round) > 0.99, "between two steps it is drawn on its way round");
     let (energy, spin) = with.unexplained();
     assert!(energy.abs() < 1e-5 && spin.abs() < 1e-9, "energy {energy}, spin {spin}");
 }
@@ -344,6 +347,29 @@ fn hard_hits_break_bodies_and_nothing_gets_lost() {
         let later = Sim::load(&sim.save(), None).unwrap();
         assert!(later.save() == sim.save());
     }
+}
+
+#[test]
+fn a_body_that_comes_too_close_falls_into_the_star() {
+    let mut sim = Sim::empty(settings(json!({ "drag": false })), None);
+    sim.add_body([1.0, 0.0, 0.0], [0.0, 0.3 * G.sqrt(), 0.0], EARTH, Matter::default(), 1);
+    sim.add_body([5.0, 0.0, 0.0], [0.0, (G / 5.0).sqrt(), 0.0], 300.0 * EARTH, Matter::default(), 2);
+    sim.find_pulls();
+    sim.books.start = sim.energy_and_spin();
+    let sim = run(sim, 100);
+    assert!(sim.fallen == 1 && sim.id == [2] && (sim.star_mass - 1.0 - EARTH).abs() < 1e-15);
+    let (energy, spin) = sim.unexplained();
+    assert!(energy.abs() < 1e-4 && spin.abs() < 1e-6, "energy {energy}, spin {spin}");
+}
+
+/// Two bodies that graze lose the speed towards each other and keep the rest.
+#[test]
+fn after_a_grazing_hit_both_fly_on_sideways() {
+    let sim = crash(1.3, 0.95);
+    assert!(sim.bounces == 1 && sim.mergers == 0);
+    let (apart, speed) = (subtract(sim.position[1], sim.position[0]), subtract(sim.velocity[1], sim.velocity[0]));
+    let away = dot(apart, speed) / length(apart) / length(speed);
+    assert!((-0.05..0.3).contains(&away), "{away}");
 }
 
 #[test]
@@ -403,7 +429,7 @@ fn waves_in_the_gas_make_orbits_rounder_and_flatter_and_carry_planets_inwards() 
 fn giants_stop_growing_by_themselves() {
     let (years, steps_per_year) = (5000, 20);
     let grown = |given: serde_json::Value| {
-        let mut all = json!({ "gasPull": 0, "drag": false, "moonGas": 0, "dt": 0.05 });
+        let mut all = json!({ "gasPull": 0, "drag": false, "dt": 0.05 });
         all.as_object_mut().unwrap().extend(given.as_object().unwrap().clone());
         let mut sim = Sim::empty(settings(all), None);
         for (id, distance) in [(1, 4.0), (2, 12.0)] {
@@ -419,7 +445,7 @@ fn giants_stop_growing_by_themselves() {
     assert!((200.0..1000.0).contains(&(outer / EARTH)), "{} Earths", outer / EARTH);
     // The wind has taken over once a third of the gas is left (at the start the flow is 3e-6 Suns a year, and the wind 1e-6).
     assert!(usual.gas.taken < usual.settings.gas_disk_mass * 2.0 / 3.0);
-    assert!(usual.unexplained().0.abs() < 1e-6); // steps of 0.02 years stay below 1e-7
+    assert!(usual.unexplained().0.abs() < 3e-6); // it goes down with the square of the step: 3e-7 with 0.02 years
     assert!(run(usual, 10 * steps_per_year).mass[1] == outer, "still growing");
     let windy = grown(json!({ "gasWind": 2e-9 }));
     assert!(windy.mass[1] < 0.5 * outer, "more wind leaves a planet lighter");

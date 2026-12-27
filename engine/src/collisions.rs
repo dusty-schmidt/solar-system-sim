@@ -29,7 +29,7 @@ impl Sim {
     /// Radius in AU, made wider than real (`width`). A planet heavier than Jupiter is not larger: its gas is only packed tighter
     /// (Chen & Kipping 2017, arXiv:1603.08614).
     pub fn radius(&self, mass: f64) -> f64 {
-        self.width(mass) * rock_radius(mass.min(JUPITER))
+        self.width(mass) * real_radius(mass)
     }
 
     /// How many times wider than a ball of rock a body is. Small ones are far too wide, so that they meet often enough to grow. A giant that
@@ -143,8 +143,7 @@ impl Sim {
             speed_squared: from_afar + escape,
             escape_squared: escape,
         };
-        let limit = if self.settings.hit_run_speed > 0.0 { self.settings.hit_run_speed } else { hit.apart_from() };
-        let fast = (1.0 + from_afar / escape).sqrt() > limit;
+        let fast = (1.0 + from_afar / escape).sqrt() > hit.apart_from();
         let can_break = self.settings.pieces > 0.0 && self.matter[i].gas + self.matter[j].gas == 0.0;
         let largest_left = if can_break { hit.largest_left() } else { mass };
         let ways = || [direction, across(direction, sideways)];
@@ -157,12 +156,17 @@ impl Sim {
             return Outcome::Merge(warmth, (largest_left < mass).then(|| Broken { left: largest_left, ways: ways() }));
         }
         let broken = can_break.then(|| Broken { left: hit.small_one_left(), ways: ways() });
-        let towards = -dot(speed, now) / distance;
-        let push = if towards > 0.0 { (1.0 + self.settings.restitution) * towards } else { 0.0 }; // else they have already passed
-        // Only the speed straight towards each other is slowed down, so only that leaves heat.
-        let straight = 1.0 - off_centre * off_centre;
-        let warmth = warmth * straight * (1.0 - self.settings.restitution.powi(2));
-        Outcome::Bounce(warmth, now.map(|e| -e / distance * push), broken)
+        // They slide past each other. The speed straight towards each other is gone, and turns into heat. The speed sideways stays, and is at
+        // least what they need to get away. A fit to simulations of such hits (Kokubo & Genda 2010, arXiv:1003.4384).
+        let warmth = warmth * (1.0 - off_centre * off_centre);
+        let apart = dot(speed, now) / distance;
+        if apart > 0.0 {
+            return Outcome::Bounce(warmth, [0.0; 3], broken); // they have already passed
+        }
+        let past = along(speed, -apart / distance, now);
+        let enough = (2.0 * G * mass / distance).sqrt();
+        let after = past.map(|v| v * (enough / length(past)).max(1.0));
+        Outcome::Bounce(warmth, subtract(speed, after), broken)
     }
 
     /// The merged body is at the average position and has the average velocity, where the heavier one counts for more.
@@ -242,6 +246,11 @@ fn across(direction: Vector, sideways: Vector) -> Vector {
     }
     let any = cross(direction, if direction[2].abs() < 0.9 { [0.0, 0.0, 1.0] } else { [1.0, 0.0, 0.0] });
     any.map(|x| x / length(any))
+}
+
+/// Radius in AU of a body that is not made wider. This is what the gas feels.
+pub fn real_radius(mass: f64) -> f64 {
+    rock_radius(mass.min(JUPITER))
 }
 
 /// In AU, for 3000 kg per cubic metre.

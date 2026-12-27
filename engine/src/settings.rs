@@ -15,6 +15,9 @@ const GAS_LASTS: f64 = 3e6;
 /// Mass of the gas over the mass of the solids in a young disk.
 const GAS_TO_SOLIDS: f64 = 100.0;
 
+/// Settings of earlier versions that are gone, because real physics decides now. Saved runs and presets may still have them, and go on without.
+const GONE: [&str; 9] = ["maxPlanet", "eta", "stopTime0", "gasPower", "moonGas", "iceBoost", "gasKH", "hitRunSpeed", "restitution"];
+
 /// How many times wider than real the bodies are in a usual run. Growth then goes about 1,000 times faster than in reality.
 const USUAL_INFLATION: f64 = 50.0;
 const USUAL_SPEEDUP: f64 = 1000.0;
@@ -49,27 +52,18 @@ pub struct Settings {
     pub softening: f64,
     pub accrete_radius: f64,
     pub drag: bool,
-    pub eta: f64,
-    pub stop_time0: f64,
     pub drag_strength: f64,
-    pub gas_power: f64,
     pub gas_tau: f64,
-    pub moon_gas: f64,
     pub gas_pull: f64,
     pub blur: f64,
     pub ice_line: f64,
-    pub ice_boost: f64,
     pub ice_fraction: f64,
     pub gas_accretion: bool,
     pub crit_core: f64,
     pub gas_disk_mass: f64,
-    #[serde(rename = "gasKH")]
-    pub gas_kh: f64,
     pub gas_extent: f64,
     pub gas_wind: f64,
-    pub hit_run_speed: f64,
     pub pieces: f64,
-    pub restitution: f64,
 }
 
 /// One line of settings.json.
@@ -89,7 +83,7 @@ impl Settings {
         for rule in &rules {
             all.insert(rule.name.clone(), rule.default.clone());
         }
-        for (name, value) in given {
+        for (name, value) in given.iter().filter(|(name, _)| !GONE.contains(&name.as_str())) {
             let rule = rules.iter().find(|r| r.name == *name).ok_or(format!("Unknown setting: {name}"))?;
             let fits = match value.as_f64() {
                 Some(v) => rule.default.is_number() && Some(v) >= rule.min && Some(v) <= rule.max,
@@ -115,10 +109,8 @@ impl Settings {
             ("iceLine", within_limits("iceLine", number("iceLine") * star * star)),
             // Everything goes round a heavier star faster. A shorter step keeps the number of steps per orbit.
             ("dt", number("dt") / star.max(1.0).sqrt()),
-            // Slower growth needs gas that lasts longer, slows bodies down less, and is pulled in more slowly.
+            // Slower growth needs gas that lasts longer. All else that the gas does follows from that (`gas_pace`).
             ("gasTau", within_limits("gasTau", number("gasTau") * slower)),
-            ("stopTime0", within_limits("stopTime0", number("stopTime0") * slower)),
-            ("gasKH", within_limits("gasKH", number("gasKH") * slower)),
             // Narrow bodies come closer before they touch, and must feel their full pull until then.
             ("softening", within_limits("softening", number("softening") * (inflation / 10.0).min(1.0))),
         ];
@@ -136,6 +128,11 @@ impl Settings {
     /// How many times slower than usual planets grow in this run.
     pub fn slowdown(&self) -> f64 {
         slowdown(self.radius_inflation)
+    }
+
+    /// How many times more solids there are per area far beyond the snow line than inside it: the same rock, and the ice on top.
+    pub fn ice_boost(&self) -> f64 {
+        1.0 / (1.0 - self.ice_fraction)
     }
 
     /// Average mass of a starting body.

@@ -39,16 +39,32 @@ pub fn gap(ratio: f64, thickness: f64) -> f64 {
     1.0 + 0.04 * ratio * ratio / thickness.powi(5) / STIRRING
 }
 
+/// How much slower than a body the gas goes round, as a part of that speed. Its pressure falls outwards, and that carries part of its weight. `falls` says how
+/// fast: pressure goes as distance^-falls.
+pub fn headwind(thickness: f64, falls: f64) -> f64 {
+    0.5 * falls * thickness * thickness
+}
+
 impl Sim {
     /// Whether the disk has gas at this distance from the star.
     pub fn has_gas_at(&self, distance: f64) -> bool {
         (INNER_EDGE..self.settings.gas_extent).contains(&distance)
     }
 
-    /// Mass per AU of distance, in Suns, as far as it pulls. The gas thins out as 1 / distance, so every ring of the same width has the same mass.
-    fn gas_per_ring(&self) -> f64 {
+    /// Mass per AU of distance, in Suns. The gas thins out as 1 / distance, so every ring of the same width has the same mass.
+    fn gas_in_ring(&self) -> f64 {
         let width = self.settings.gas_extent - INNER_EDGE;
-        if width <= 0.0 { 0.0 } else { self.settings.gas_pull * self.gas.left / width }
+        if width <= 0.0 { 0.0 } else { self.gas.left / width }
+    }
+
+    /// The same, as far as it pulls.
+    fn gas_per_ring(&self) -> f64 {
+        self.settings.gas_pull * self.gas_in_ring()
+    }
+
+    /// Suns per AU^2.
+    pub fn gas_per_area(&self, distance: f64) -> f64 {
+        if self.has_gas_at(distance) { self.gas_in_ring() / (2.0 * PI * distance) } else { 0.0 }
     }
 
     /// The gas closer to the star than this. In such a disk the gas farther out does not count, and the rest pulls as if it were

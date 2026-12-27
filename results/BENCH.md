@@ -15,8 +15,10 @@ Measured with `solar-engine measure --steps=1000 --n=...`. Add a row for every c
 | Planets near the star in small steps (1.10.1) | 0.50 | 2.27 | - | - |
 | Grid search, during the card's work (1.13.1) | 0.36 | 1.44 | 4.0 | - |
 | Light bodies pull every 4th step, collisions from the list of close passes (1.15.0) | 0.29 | 1.12 | 2.8 | 8.9 |
+| Gas drag from the real gas (1.26.0) | 0.29 | 1.14 | - | - |
 | 1.6.0 with `pullsFrom` = 1e-8 | - | - | 4.5 | 11.6 |
 
+- For 1.26.0 the version before it was compared with (1.22.0) was timed in the same minutes: 0.29 and 1.13. A heavy disk of 5,000 bodies: 1.03 before, 1.01 after. So the new formulas cost nothing that shows.
 - For 1.10.1 the version before was timed in the same hour: 0.57 at 2,500 bodies and 2.13 at 10,000. So it is about 6% slower at 10,000, all of it in the close passes.
 - For 1.15.0 the version before (1.14.1) was timed in the same minutes: 0.36, 1.42, 4.05 and 14.5 (the 50,000 with a slightly earlier build of 1.15.0). A heavy disk of 5,000 bodies went from 1.01 to 0.93.
   At 10,000 bodies most of the gain comes from the collisions (0.25 to 0.04). Pulling every 4th step pays off with more bodies: with few, the search for nearby bodies takes longer than the card.
