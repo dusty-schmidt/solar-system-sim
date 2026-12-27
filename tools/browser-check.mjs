@@ -139,7 +139,7 @@ try {
   check(await own.js("{ const slider = document.getElementById('speed'), away = !slider.checkVisibility(); document.querySelector('[data-opens=speedBox]').click(); const r = document.querySelector('.popup').getBoundingClientRect(); const fits = r.left >= 0 && r.right <= innerWidth && slider.checkVisibility(); document.querySelector('[data-opens=speedBox]').click(); away && fits && !slider.checkVisibility(); }"), 'the speed slider is tucked away, and fits when it is opened');
   // The layout for phones: every tab opens its own sheet, and the sky ends where the sheet begins.
   check(await own.js(`(async () => {
-    const parts = ['speedBox', 'planets', 'events', 'sizes', 'menu'], shown = () => parts.filter(id => id !== 'events' && document.getElementById(id).checkVisibility()), good = [];
+    const parts = ['speedBox', 'planets', 'events', 'sizes', 'menu'], shown = () => parts.filter(id => document.getElementById(id).checkVisibility()), good = [];
     for (const id of parts) {
       document.querySelector('[data-opens=' + id + ']').click();
       const sheet = document.getElementById(id).getBoundingClientRect(), sky = document.getElementById('sky').getBoundingClientRect(), bar = document.querySelector('#tabs button').getBoundingClientRect();

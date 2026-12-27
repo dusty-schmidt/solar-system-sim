@@ -49,6 +49,7 @@ summary { cursor: pointer }
 #events summary { padding: 4px 0 }
 #events[open] { display: flex; flex-direction: column }
 #log { max-height: 130px; overflow: auto; white-space: pre-line; line-height: 1.4 }
+#log::first-line { color: #dde }
 
 .icon { flex: none; width: 32px; height: 32px; padding: 6px; border: 0; background: none; color: var(--quiet) }
 .icon svg { display: block; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round }
