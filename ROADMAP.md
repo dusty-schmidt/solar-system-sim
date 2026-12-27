@@ -10,4 +10,4 @@ Version 1.0 (2026-12-24): an engine in Rust with gravity on the graphics card, b
    the star need the small one (results/NOTES.md, Step size). Tried in pull request 29: 2 times faster in a young disk, 1.15 times with giants.
 
 ## Known limits
-Inflated radii, parametrised drag, simplified gravity of the gas, assumed ice and gas settings, one run at a time.
+Inflated radii, simplified gravity of the gas, assumed ice and gas settings, one run at a time.

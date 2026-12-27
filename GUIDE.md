@@ -18,7 +18,7 @@ Things to change first, and what to look for:
 1. Run `measure --n=300 --steps=20000` with `--radiusInflation=50`, `10` and `1`. At 1, bodies have their real size. How many mergers are left?
 2. Run `measure --n=300 --diskMass=0.0012 --steps=100000` with `--giantWidth=50` and `1.3`. Do narrow giants swallow less, and fling more out?
 3. In `gravity.rs`, make the pull fall with the distance instead of its square. Do orbits survive? What does `cargo test` say?
-4. In `moons.rs`, let the gas around a giant turn the other way (`gas_velocity`). Which moons are left, and where?
+4. In `moons.rs`, let the gas around a giant turn the other way (swap the signs of `[-y, x, 0.0]` in `gas_around`, `gas.rs`; that turns the gas around the star as well). Which moons are left, and where?
 5. In `collisions.rs`, let every hit bounce. Do planets still form?
 6. In `heat.rs`, make `COOLING` ten times longer. How long do planets glow, and where do seas appear last?
 7. In `late.rs`, make the first number of `LONGER` 40 and `STEPS_PER_ROUND` 1. How much energy gets lost in the test of the late stage now?
@@ -38,7 +38,7 @@ Everything is in `engine/src/`. Start with `settings.rs` and `sim.rs`; the other
 | `breaking.rs` | hits so hard that bodies break |
 | `disk.rs` | the bodies at the start |
 | `escapes.rs` | bodies flung out of the system |
-| `drag.rs`, `gas.rs` | the headwind from the gas; heavy bodies pulling gas in |
+| `drag.rs`, `gas.rs` | how the gas slows bodies down; heavy bodies pulling gas in |
 | `gas_pull.rs` | the gravity of the gas, which turns orbits, makes them rounder and moves planets |
 | `planets.rs` | the list of planets for the page, and how moons move between two steps |
 | `moons.rs` | the gas around giants, with which they catch moons; who is a moon of whom |
@@ -106,7 +106,7 @@ Everyone can watch. Changing something takes a browser on the computer itself, o
 - **The save format:** raise `VERSION` in `save.rs` and say there what to do with older files.
 
 ## Checking a change
-- `cargo test --release` replays six recorded runs of the earlier version in JavaScript (`engine/tests/browser_version.rs`), and checks
+- `cargo test --release` replays recorded runs (`engine/tests/recorded_runs.rs`), and checks
   orbits, energy, the card against the processor, and that the number of threads makes no difference (`engine/tests/physics.rs`).
   A change to the physics that you want will make some of the recorded runs fail. Then record new ones, and say so.
 - `node tools/browser-check.mjs` plays the real page in headless Chrome or Chromium, as a computer and as a phone.

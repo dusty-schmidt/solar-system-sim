@@ -2,6 +2,19 @@
 
 What the simulation computes, what it assumes and where it is wrong. Accuracy tests: results/NOTES.md.
 
+## Real, shortcut or guess
+The rule (owner, 2026-12-27): what appears comes from real physics, and what cannot be modelled well is left out. Every rule and number was checked for version 1.25. They fall into four groups:
+
+| | what | which |
+|---|---|---|
+| Physics | follows from a law or a published formula, with nothing to choose | gravity, orbits, when bodies merge, bounce or break, gas drag, the waves and the pull of the gas, how giants grow, the gas around giants and the moons it catches |
+| Measured | a starting value taken from real disks, planets or meteorites | how much gas and solids there are and how they are spread, how warm the gas is, how long it lasts, the wind, the sizes of the first bodies, the density of rock |
+| Shortcut | not real, there because no computer could do it otherwise | the growth speed-up (bodies 50 times too wide, and all the gas does except gravity 1,000 times faster), at most 12 pieces per hit, a few thousand bodies that start as heavy as moons, 0.1 AU as the edge of the star, the late stage |
+| Guess | no good source for the exact number | `blur`, how strongly the gas is stirred (0.001; disks have 0.0001 to 0.01), where the gas starts (0.5 AU), from which mass gas is pulled in (10 Earths; models give 5 to 20), how gradually giants get narrower, the first small wobbles of the orbits, ice and rock equally dense |
+
+Each guess is marked ASSUMPTION below. The largest departure from reality by far is the growth speed-up. Chosen by hand until version 1.25 and gone since: the strength of the drag and how it changes with distance, the headwind, the density of the gas
+around giants, the speed left after a bounce, and how much denser the solids are beyond the snow line. Heat, surfaces and materials have their own assumptions, listed there.
+
 ## Method
 The star's pull is solved with a formula (Kepler's), and the pull of the bodies on each other is added as small pushes in between. Orbits stay
 accurate with steps of 0.01 yr, and energy does not slowly drift when gas and mergers are off. The star moves too: positions are measured from the
@@ -37,16 +50,15 @@ of 0.01 yr is too long to work out orbit and star one after the other. So:
 Real planets take millions of years. Here bodies (3000 kg/m^3) are `radiusInflation` times wider than real, 50 by default, so they hit each other more often.
 This is a common trick, though research uses about 6 (Wallace & Quinn 2019, arXiv:1810.07201). One setting slows or speeds up everything together:
 
-| `radiusInflation` | slower than default | gas fades in (`gasTau`) | drag, 1 AU (`stopTime0`) | gas growth at 10 Earths (`gasKH`) |
-|---|---|---|---|---|
-| 50 | 1 | 3,000 yr | 2,000 yr | 500 yr |
-| 10 | 17 | 52,000 yr | 35,000 yr | 8,600 yr |
-| 1 | 1,000 | 3 million yr | 2 million yr | 500,000 yr |
+| `radiusInflation` | slower than default | gas fades in (`gasTau`) | a core of 10 Earths needs to pull in its first gas |
+|---|---|---|---|
+| 50 | 1 | 3,000 yr | 320 yr |
+| 10 | 17 | 52,000 yr | 5,400 yr |
+| 1 | 1,000 | 3 million yr | 320,000 yr |
 
 - ASSUMPTION: growth goes as width^1.77. The power is chosen so that real sizes get gas that fades in 3 million years; disks live 2 to 4 million
   (Mamajek 2009, arXiv:0906.5011). Theory gives at most width^2 (Kokubo & Ida 1996). Measured without gas: results/NOTES.md.
-- The other two then end up near real values too: a core of 10 Earth masses takes about 300,000 yr to pull in gas (Ikoma et al. 2000, ApJ 537, 1013,
-  with 1 cm^2/g of grain opacity), and drag alone stops the average starting body in 5 to 20 million (own estimate from Adachi et al. 1976), so drag is still too strong.
+- Drag, the cooling of gas around cores and the flow of gas onto giants are worked out for real bodies and the real pace, and then sped up as much as the fading of the gas. So over the whole life of the gas they do as much as in reality.
 - The pull is softened (`softening`) over 0.00002 AU, and less for bodies under 10 times too wide: always less than their size.
 - What it cannot undo: wide bodies touch where real ones would swing past and throw each other onto other orbits. So giants are not that wide (`giantWidth`): from
   the mass at which planets start to pull in gas (10 Earths) to ten times that, they shrink gradually to 1.3 times the width of rock, which is
@@ -72,7 +84,7 @@ The setting `gasPull` (1) makes it stronger or weaker; 0 switches it off. Runs f
   planets in gas (Tanaka & Ward 2004, ApJ 602, 388; Cresswell & Nelson 2008, arXiv:0811.4322). For 10 Earth masses at 5 AU: rounder within about 2,000 years, inwards within some 200,000.
 - A heavy planet clears a gap in the gas and makes weaker waves (Kanagawa et al. 2018, arXiv:1805.11101). In a deep gap the waves do not make an orbit any rounder once it
   is less stretched than the gas is thick, about 0.05 (after Duffell & Chiang 2015, arXiv:1507.08667, simplified).
-- ASSUMPTIONS: the gas starts 0.5 AU from the star, is 0.033 times as thick as its distance at 1 AU, growing as distance^(1/4), and stirred with alpha = 0.001. The gap does not change the pull of the gas
+- ASSUMPTIONS: the gas starts 0.5 AU from the star, is 0.033 times as thick as its distance at 1 AU, growing as distance^(1/4) (Hayashi 1981; this holds for any star, because a heavier one warms the gas as much more as it pulls harder), and stirred with alpha = 0.001. The gap does not change the pull of the gas
   as a whole. Gas that would push planets outwards in some places (corotation) is left out.
 - This works at its real pace, because gravity does. But growth is sped up, and so the gas is gone after 3,000 years instead of 3 million. In a usual run planets therefore hardly
   move inwards, and the giant's stirring has little time. Slower growth (`radiusInflation` 10 or less) shows more of both.
@@ -82,12 +94,17 @@ A body too fast for the star to hold, and 20 times farther out than the edge of 
 
 ## Moons (engine/src/moons.rs)
 A planet's pull alone cannot keep a visitor: what a body gains in speed on the way in takes it out again, though some go round for years first. To stay, it has to lose energy.
-- A planet heavy enough to pull in gas has a disk of gas around it, out to 0.4 Hill radii (Martin & Lubow 2011, arXiv:1012.4102). It goes round the planet, not the star, and slows
-  bodies down by the same rule as the gas around the star. That captures bodies, as in Suetsugu & Ohtsuki 2016 (arXiv:1604.08373).
-- ASSUMPTION: at its edge this gas is `moonGas` (100) times denser than that around the star there, and it gets denser inwards as distance^-`gasPower`. It is a much flatter disk, so the gas
-  is packed closer together. The number is chosen by what it does (results/NOTES.md): with less, hardly anything is caught; with much more, all moons sink. The gas disappears together with that around the star, and has no pull of its own.
+- A planet that is pulling in gas has a disk of it around it, out to 0.4 Hill radii (Martin & Lubow 2011, arXiv:1012.4102). It goes round the planet, not the star, and slows
+  bodies down by the same law as the gas around the star. That captures bodies, as in Suetsugu & Ohtsuki 2016 (arXiv:1604.08373).
+- How dense it is follows from how much gas falls in. It lands within 1/48 of a Hill radius, because gas from farther out has too much spin (Ward & Canup 2010, AJ 140, 1168), and spreads from there, most of it into
+  the planet and the rest outwards. The more slowly it spreads, the more piles up (Canup & Ward 2002, AJ 124, 3404). For a growing Jupiter that makes it a few hundred times denser than the gas around the star at a tenth of a Hill
+  radius, and thousands of times closer in. Until version 1.25 this was a number chosen by hand.
+- Around a light core this gas is too warm for its weak pull to form a flat disk, and it hardly turns. The formulas are rough there.
+- When no more gas falls in, because the wind takes all of it, the disk is gone.
+- ASSUMPTIONS: it is as warm as the gas around the star at that distance (close to a planet it is warmer, so thinner), and is stirred as much (alpha 0.001). It has no pull of its own, so it makes no waves that carry heavy moons inwards.
 - The same gas makes moons sink. So early ones end in the planet, and the ones left when the gas is gone stay. Canup & Ward (2006, Nature 441, 834) explain Jupiter's moons this way. Tides,
   which move moons later on, are left out.
+- Visitors are rarer here than in reality, because the gas is gone sooner, and each is slowed down more strongly to make up for that. So single captures are quicker than real ones. And real ones were probably much smaller bodies.
 - What counts as a moon: a body on an orbit small enough that the star cannot pull it away (Domingos et al. 2006, MNRAS 373, 1227; backwards ones may be about twice as far out),
   for at least 10 years. This is only for the page and never changes the motion.
 - Moons are as much too wide as other small bodies (`radiusInflation`), so they hit each other and their planet too easily. And with a few thousand
@@ -142,27 +159,37 @@ the light of the star, and never changes the motion.
 - Close encounters: a pair that comes close is moved in many small steps (Chambers 1999, engine/src/close_passes.rs).
   Hits during such a pass are looked for in every one of those steps, because the pair bends its own path; for all others, along a straight line from
   where each body was to where it is. Bodies inside 0.1 AU are absorbed by the star.
-- Bodies do not spin. A bounce is an impulse along the line of centres with restitution 0.5 (assumed).
-- Drag (times `dragStrength`) is a parametrised stopping time toward (1-eta) v_K, ~r^1.5 (radial density profile) and growing as the gas fades, exp(t/gasTau).
-  It is not derived from a gas model. Around giants it is different: see Moons.
+- Bodies do not spin. After a grazing hit two bodies slide past each other: the speed straight towards each other is lost, the speed sideways stays, and is at least what they need to get away
+  (a fit to simulations of such hits, Kokubo & Genda 2010, arXiv:1003.4384).
+
+## Gas drag (engine/src/drag.rs)
+- The gas slows a body down as air does a ball: force = drag coefficient x area x density x speed^2 / 2 (Adachi et al. 1976, Progress of Theoretical Physics 56, 1756). The size is the real one, not the widened one. The coefficient depends on the speed
+  compared with that of sound and on how sticky the gas is, in the form given by Tanigawa et al. 2014 (arXiv:1401.4218).
+- The density follows from the mass of the gas and how thick it is: 3.4e-10 g/cm^3 at 1 AU in the usual disk, and much less farther out and above the middle.
+- The headwind: the pressure of the gas carries part of its weight, so it goes round slower than a body, by 0.15% at 1 AU and more farther out (45 m/s there). This follows from how warm and how spread out it is.
+- What it does: bodies this large are hardly slowed down. One of 1% of an Earth with an orbit stretched by 0.01 needs about 15 million years, and 15,000 with the speed-up. Until version 1.25 it took 2,000, about seven times too fast.
+- Left out: that heavy bodies hold some gas around them and so catch more wind (Inaba & Ikoma 2003), and that a gap thins out the gas for others.
+- `dragStrength` (1 = real) is for trying things out.
+
+## Reported numbers
 - Reported drift excludes bookkept drag, merger and star-accretion changes.
 
 ## Snow line and gas accretion (ASSUMPTIONS, all in engine/settings.json)
-- The disk spans 0.5-12 AU. iceLine 2.7 AU; solid density x3 far beyond it; bodies there are 50% ice.
-- None of these borders is a sharp line (engine/src/disk.rs). From 1.8 to 4 AU the ice climbs from 0 to 50% and the density to x3, halfway
+- The disk spans 0.5-12 AU. iceLine 2.7 AU; far beyond it bodies are 50% ice, and that ice makes the solids twice as dense there. (Lodders 2003 gives 54% ice for the mix of the Sun.)
+- None of these borders is a sharp line (engine/src/disk.rs). From 1.8 to 4 AU the ice climbs from 0 to 50% and the density to x2, halfway
   at 2.7. The solids fade out between 8 and 18 AU, with half left at 12, and fade in from 0.5 to 0.75 AU. One setting, `blur` (1.5, an
   ASSUMPTION), sets how wide all of these are. The width is a guess, but that they are gradual is not: the snow line moved while the bodies
   formed (Oka et al. 2011, arXiv:1106.2682), kinds of asteroids are mixed across the belt (DeMeo & Carry 2014, arXiv:1408.2787), and disks
   seen around other stars fit a fading edge better than a cut-off one (Hughes et al. 2008, arXiv:0801.4763).
 - Solids: 30 Earth masses by default, close to the minimum-mass solar nebula out to 12 AU (about 29, from 7.1 and 30 g/cm^2
   at 1 AU, falling as r^-1.5; Hayashi 1981). The preset Gas giants has 240.
-- How steeply the solids per area fall with distance is `diskSlope`, 1.5 by default as in Hayashi 1981. Then 2.1 of the 30 Earth masses start inside 1.5 AU, and 4.6 inside
-  the snow line; with 1, the default before version 1.13 and still that of the presets with gas giants, 0.9 and 2.4. The gas always falls as r^-1, because the simple rule for its pull needs that.
+- How steeply the solids per area fall with distance is `diskSlope`, 1.5 by default as in Hayashi 1981. Then 2.9 of the 30 Earth masses start inside 1.5 AU, and 6.1 inside
+  the snow line; with 1, the default before version 1.13 and still that of the presets with gas giants, 1.3 and 3.2. The gas always falls as r^-1, because the simple rule for its pull needs that.
 - Gas: 100 times the solids, spread as r^-1 out to 30 AU (gasExtent), decaying as exp(-t/gasTau), 3000 yr by default.
 - Star mass also moves the snow line as mass^2 and shortens the step for heavier stars, and disk mass sets the gas, unless
   iceLine, dt or gasDiskMass is given (engine/src/settings.rs). Above about 2.1 Suns nearly all of the disk is inside the snow line: little ice.
-- Gas accretion starts at a core of 10 Earth masses (critCore), with an envelope e-folding time of 500 yr there by default, scaling as
-  mass^-3. That is the time its first gas needs to cool.
+- Gas accretion starts at a core of 10 Earth masses (critCore), and at first only as fast as that gas can cool: it becomes 2.7 times as heavy in 100 million years
+  x (mass in Earths)^-2.5 (Ikoma et al. 2000, ApJ 537, 1013; ASSUMPTION: as much dust in that gas as between the stars), which is 320,000 years for 10 Earths, or 320 with the usual speed-up.
 - How heavy a giant gets follows from the gas that flows past it (engine/src/gas.rs; Tanaka, Murase & Tanigawa 2020, arXiv:1907.02627):
   - The gas of the disk flows to the star and fades by that. The gas that is lost in a year is what planets can catch, minus what a wind blows away.
   - A planet catches the share S / (S + F). S is the area it sweeps clean per year, 0.29 (m/M)^(4/3) / thickness^2 / gap; F is the area that the flow fills up,

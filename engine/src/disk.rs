@@ -57,18 +57,18 @@ fn thinning(s: &Settings, distance: f64) -> f64 {
 /// Mass of the solids in a ring at this distance, compared with rings of the same width elsewhere.
 /// The solids per area thin out as distance^-diskSlope, and a ring farther out is longer, so its area grows with distance. With a
 /// slope of 1 the two cancel, and without edges and ice every ring would hold the same. A steeper disk has more close to the star.
-/// Where water is frozen there is up to iceBoost times more.
+/// Where water is frozen there is more, by the mass of the ice.
 fn ring_mass(s: &Settings, from: f64, to: f64, distance: f64) -> f64 {
     let blur = edge_blur(s, from, to);
     let edges = climb(distance, from, from * blur) * (1.0 - climb(distance, to / blur, to * blur));
-    edges * thinning(s, distance) * (1.0 + (s.ice_boost - 1.0) * iciness(s, distance))
+    edges * thinning(s, distance) * (1.0 + (s.ice_boost() - 1.0) * iciness(s, distance))
 }
 
 /// One body on a nearly round orbit, somewhere between two distances.
 pub fn place(s: &Settings, from: f64, to: f64, random: &mut Random) -> Start {
     // Try distances until one is accepted. Rings with more mass accept more often, so they end up with more bodies.
     let end = outer_end(s, from, to);
-    let most = s.ice_boost.max(1.0) * thinning(s, from).max(thinning(s, end)); // no ring has more than this
+    let most = s.ice_boost() * thinning(s, from).max(thinning(s, end)); // no ring has more than this
     let mut distance = from;
     while from < to {
         distance = from + (end - from) * random.next();
@@ -131,7 +131,7 @@ mod tests {
         // With a slope of 1 only the ice and the edges are left to see.
         let (soft, sharp) = (settings(json!({ "diskSlope": 1 })), settings(json!({ "diskSlope": 1, "blur": 1 })));
         let step = |s: &Settings, at: f64| crowding(s, at, at + 0.3) / crowding(s, at - 0.3, at);
-        assert!(step(&sharp, 2.7) > 2.4, "three times as many solids from the snow line on");
+        assert!(step(&sharp, 2.7) > 1.7, "twice as many solids from the snow line on");
         assert!(step(&soft, 2.7) < 1.6, "{}", step(&soft, 2.7));
         assert!(crowding(&sharp, 12.0, 20.0) == 0.0);
         let half = crowding(&soft, 11.7, 12.3) / crowding(&soft, 6.0, 8.0);
@@ -143,7 +143,7 @@ mod tests {
     fn a_steeper_disk_has_more_close_to_the_star() {
         // Without ice and soft edges the mass between two distances is simple to work out: distance^(2 - slope) at one, minus the other.
         for slope in [0.0, 1.0, 1.5, 3.0] {
-            let s = Settings::new(json!({ "diskSlope": slope, "blur": 1, "iceBoost": 1 }).as_object().unwrap()).unwrap();
+            let s = Settings::new(json!({ "diskSlope": slope, "blur": 1, "iceFraction": 0 }).as_object().unwrap()).unwrap();
             let up_to = |distance: f64| distance.powf(2.0 - slope);
             let expected = (up_to(2.0) - up_to(0.5)) / (up_to(12.0) - up_to(0.5));
             let found = crowding(&s, 0.5, 2.0) * 1.5 / 20_000.0;

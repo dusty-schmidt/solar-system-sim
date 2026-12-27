@@ -6,6 +6,10 @@
 //! arXiv:1604.08373). The same gas then makes a moon drift inwards. So the first ones end up in the planet, and those that are left when
 //! the gas is gone stay (Canup & Ward 2006, Nature 441, 834).
 use crate::biography::Orbit;
+use crate::drag::Wind;
+use crate::gas::gas_around;
+use crate::gas_pull::{STIRRING, headwind, thickness};
+use crate::settings::G;
 use crate::sim::Sim;
 use crate::vectors::*;
 use serde::{Deserialize, Serialize};
@@ -14,10 +18,19 @@ use std::f64::consts::PI;
 /// Edge of the gas around a planet, in Hill radii. Farther out the star disturbs it too much (Martin & Lubow 2011, arXiv:1012.4102).
 const EDGE: f64 = 0.4;
 
+/// Gas falls in out to this distance, in Hill radii, because from farther out it brings too much spin (Ward & Canup 2010, AJ 140, 1168). For Jupiter that is
+/// 15 times its own radius, where Ganymede is.
+const FALLS_IN: f64 = 1.0 / 48.0;
+/// The pressure around a planet goes about as distance^-3, if the gas is equally warm everywhere.
+const PRESSURE_FALLS: f64 = 3.0;
+
 /// The gas around one planet.
 pub struct MoonDisk {
     planet: usize,
     edge: f64,
+    falls_in: f64, // out to here
+    inflow: f64,   // Suns per year, at the real pace
+    sound: f64,    // speed of sound
 }
 
 /// Which planet a moon goes round, and the year it was caught.
@@ -41,17 +54,21 @@ impl MoonDisk {
         i != self.planet && length(subtract(sim.position[i], sim.position[self.planet])) < self.edge
     }
 
-    /// How much thinner the gas is than around the star at 1 AU. At its edge it is `moonGas` times denser than around the star
-    /// there, and it gets denser towards the planet in the same way as it does towards the star.
-    pub fn thinner(&self, sim: &Sim, i: usize) -> f64 {
-        let s = &sim.settings;
-        let inwards = length(subtract(sim.position[i], sim.position[self.planet])) / self.edge;
-        (length(sim.position[self.planet]) * inwards).powf(s.gas_power) / s.moon_gas
-    }
-
-    pub fn gas_velocity(&self, sim: &Sim, i: usize) -> Vector {
-        let around = sim.gas_around(subtract(sim.position[i], sim.position[self.planet]), sim.mass[self.planet]);
-        along(sim.velocity[self.planet], 1.0, around)
+    /// The gas at the place of body `i`. New gas falls in all the time, and the disk spreads: most goes on into the planet and the rest flows out over the edge.
+    /// The faster it falls in, and the more slowly it spreads, the more there is at any time (Canup & Ward 2002, AJ 124, 3404).
+    pub fn wind(&self, sim: &Sim, i: usize) -> Wind {
+        let (from_planet, mass) = (subtract(sim.position[i], sim.position[self.planet]), sim.mass[self.planet]);
+        let distance = length(from_planet);
+        let round = (G * mass / distance).sqrt();
+        let thickness = self.sound / round;
+        let height = thickness * distance;
+        let spreads = STIRRING * self.sound * height;
+        let (far, edge) = (distance / self.falls_in, (self.falls_in / self.edge).sqrt());
+        let profile = if far < 1.0 { 1.25 - edge - 0.25 * far * far } else { far.sqrt().recip() - edge };
+        let per_area = 4.0 * self.inflow / (15.0 * PI * spreads) * profile.max(0.0);
+        let layer = (-0.5 * (from_planet[2] / height).powi(2)).exp() / ((2.0 * PI).sqrt() * height);
+        let around = gas_around(from_planet, mass, headwind(thickness, PRESSURE_FALLS));
+        Wind { density: per_area * layer, velocity: along(sim.velocity[self.planet], 1.0, around), sound: self.sound }
     }
 }
 
@@ -61,13 +78,19 @@ impl Sim {
         length(self.position[i]) * (self.mass[i] / (3.0 * self.star_mass)).cbrt()
     }
 
-    /// One around each planet that is heavy enough to pull in gas.
+    /// One around each planet that is pulling in gas now. ASSUMPTION: it is as warm as the gas around the star there.
     pub fn moon_disks(&self) -> Vec<MoonDisk> {
-        if self.settings.moon_gas == 0.0 {
-            return Vec::new();
-        }
-        let heavy = (0..self.count()).filter(|&i| self.mass[i] - self.matter[i].gas >= self.settings.crit_core);
-        heavy.map(|planet| MoonDisk { planet, edge: EDGE * self.hill_radius(planet) }).collect()
+        let disk = |(planet, inflow): (usize, f64)| {
+            let (distance, hill) = (length(self.position[planet]), self.hill_radius(planet));
+            MoonDisk {
+                planet,
+                edge: EDGE * hill,
+                falls_in: FALLS_IN * hill,
+                inflow: inflow / self.settings.gas_pace(),
+                sound: thickness(distance) * (G * self.star_mass / distance).sqrt(),
+            }
+        };
+        self.inflows(1.0).into_iter().map(disk).collect()
     }
 
     /// The orbit of body `i` around body `planet`, as if there were nothing else.

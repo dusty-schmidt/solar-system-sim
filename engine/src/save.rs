@@ -122,10 +122,8 @@ impl Lists {
     }
 }
 
-/// Settings of earlier versions that are gone. The first was the heaviest that gas could make a planet; now its own gap decides.
-/// The others are from the browser version, with the only value that the engine can continue with.
+/// Settings of the browser version that are gone, with the only value that the engine can continue with.
 fn drop_old_settings(cfg: &mut Map<String, Value>) -> Result<(), String> {
-    cfg.remove("maxPlanet");
     for (name, needed) in
         [("solver", Value::from("direct")), ("collisionModel", Value::from("outcomes")), ("encounterMass", Value::from(0))]
     {
@@ -213,10 +211,6 @@ impl Sim {
         // Before version 1.6 giants were as wide as the rest. Such a run goes on that way.
         if file["cfg"]["giantWidth"].is_null() {
             file["cfg"]["giantWidth"] = file["cfg"]["radiusInflation"].clone();
-        }
-        // And before version 1.7 they had no gas around them.
-        if file["cfg"]["moonGas"].is_null() {
-            file["cfg"]["moonGas"] = json!(0);
         }
         // And before version 1.9 bodies did not break.
         if file["cfg"]["pieces"].is_null() {

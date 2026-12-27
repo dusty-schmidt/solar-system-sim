@@ -1,6 +1,6 @@
 # What the experiments showed
 
-All of these were made with the earlier version in JavaScript, which the engine reproduces. The full tables are in the git history, before version 0.9.21.
+All of these were made with the earlier version in JavaScript, which the engine reproduced until version 1.25 changed the gas. The full tables are in the git history, before version 0.9.21.
 Runs are chaotic: single planets differ after the smallest change, so only averages can be compared.
 
 ## What grows
@@ -170,6 +170,31 @@ So the gas's pull at least doubles the stirring, and more so when it fades slowl
 - Denser gas holds more, but also makes moons sink faster into their planet. In thin gas the few that are caught last longest.
 - After about 2,000 years hardly anything new is caught, so most giants end without a moon. Not yet tested: many thousands of bodies until the gas is gone.
 - The energy error reached 5e-3 in one of these runs, where 16 bodies fell into the star, and 1.2e-2 in one on the owner's computer with 10 of them: the weakness that version 1.10.1 improves (Close to the star).
+
+Since version 1.25 how dense that gas is follows from how fast the giant pulls in gas (PHYSICS.md, Moons), and `moonGas` is gone. The table under Physics instead of chosen numbers has the moons since then.
+
+## Physics instead of chosen numbers
+Version 1.25.0 works out the drag, the headwind, the gas around giants, how fast cores pull in gas, what a grazing hit does and how much denser the disk is beyond the snow line from published formulas. Pairs of runs
+with the same seeds, 1.22.0 against 1.25.0:
+
+| 300 bodies, 400 Earth masses, 3,500 years, four seeds | 1.22.0 | 1.25.0 |
+|---|---|---|
+| mergers | 142 to 154 | 157 to 283 |
+| grazing hits | 9 to 16 | 25 to 106 |
+| flung out for good | 36 to 51 | 21 to 40 |
+| planets above 0.1 Earth masses inside 1.5 AU | 6 to 11 | 18 to 25 |
+| held by a planet for over 100 years | 5 to 13 | 5 to 14 |
+| the longest (years) | 580 to 2,723 | 1,942 to 3,143 |
+| moons at the end, in all four | 3 | 12 |
+| largest energy error | 5.3e-3 | 2.4e-3 |
+
+- One of the new runs was stopped at year 2,823. Giants are as heavy as before.
+- So giants still catch moons, now with nothing set by hand, and keep them longer. Whether they last until the gas is gone is not tested.
+- Many of the grazing hits are the same two bodies again and again: two moons whose orbits cross, 75 times in one case. They are 50 times too wide, so they cannot miss each other.
+- More planets close to the star, probably because less ice farther out leaves more of the same total for the inner disk (2.9 instead of 2.1 Earth masses inside 1.5 AU in the default disk).
+
+The default disk with 300 bodies, 5,000 years, three seeds: 68 to 77 mergers before and 65 to 83 now, 3 to 8 and 7 to 9 planets above 0.1 Earth masses inside 1.5 AU, orbits stretched by 0.026 and 0.028. So the
+weaker drag hardly shows: with bodies this heavy, they stir each other more than the gas calms them.
 
 ## Bodies that break
 Two systems, one run each, so only a first look:

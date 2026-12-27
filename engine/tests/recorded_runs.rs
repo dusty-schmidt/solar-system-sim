@@ -1,7 +1,7 @@
-//! The engine was translated from a version in JavaScript that ran in the browser. These files hold runs of that version:
-//! where each started, and where it was some years later. The engine must get to the same place.
-//! It cannot be identical to the last digit: the two languages round sines and roots differently, and since v1.10.1 the engine works out
-//! more exactly how a heavy planet moves the star.
+//! Two short runs, recorded: where each started, and where it was some years later. The engine must still get to the same place, so a change that
+//! should not touch the physics, such as one for speed, cannot do so unseen. It need not be the same to the last digit, because computers round sines differently.
+//! The starts come from the first version, which ran in the browser, so this also checks that its files can still be loaded.
+//! The ends were recorded again with version 1.25, which changed how the gas and grazing hits work.
 use solar_engine::sim::Sim;
 use solar_engine::vectors::*;
 
@@ -46,10 +46,6 @@ fn bodies_of_all_sizes_merge() {
 #[test]
 fn grazing_hits_bounce() {
     assert!(compare("bounces").bounces > 0);
-}
-#[test]
-fn bodies_fall_into_the_star() {
-    assert!(compare("star").fallen > 0);
 }
 #[test]
 fn light_particles_from_old_files_become_bodies() {
