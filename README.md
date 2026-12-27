@@ -59,8 +59,22 @@ The engine only answers to the computer it runs on. To let your own devices in, 
 Then open `http://NAME-OF-THE-COMPUTER:8765/` on a phone or another computer. They all show the same run, and each of them can control it.
 If two change something, the last one counts, and the others see it right away. Tick **view only on this device** (in the menu, under Files and this device) on a screen that should only watch.
 
-This goes for everyone you let into your Tailscale network. Anyone who gets in some other way, for example from the public internet through Tailscale Funnel,
-can only watch.
+This goes for everyone you let into your Tailscale network.
+
+## Show it to friends
+
+A second port shows the same run to people who can only watch: the engine ignores whatever else they ask for, no matter who they say they are.
+`bin/solar-system-sim` always opens it, 10 above the usual one. With the download, start it with `--public-port=8775`.
+It only answers to this computer too, until you put it on the public internet with [Tailscale Funnel](https://tailscale.com/docs/features/tailscale-funnel):
+
+    tailscale funnel --bg --https=443 http://127.0.0.1:8775
+
+This prints the link to share. **Never point Funnel at 8765**, the port for yourself. Good to know before you start:
+
+- The link holds the name of your computer and of your Tailscale network. Both also end up in a public list of certificates, for good.
+- Friends see what you do as it happens: new runs, pauses, changes of speed. They do not see the names of your presets.
+- At most 30 can watch at once, and together they get up to 2 MB per second. With more viewers, pictures come less often.
+- `tailscale funnel --https=443 off` takes it off the internet.
 
 ## Things to try
 

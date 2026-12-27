@@ -3,18 +3,20 @@
 use solar_engine::card::Card;
 use solar_engine::launch::{PORTS, already_runs, listen, open_browser};
 use solar_engine::picture::Screen;
-use solar_engine::server::Server;
+use solar_engine::server::{Count, Door, Server};
 use solar_engine::settings::Settings;
 use solar_engine::show::{Message, Request, Show};
 use solar_engine::sim::{Seconds, Sim};
+use std::ops::RangeInclusive;
 use std::path::PathBuf;
 use std::sync::{Arc, mpsc::channel};
 use std::time::Instant;
 
-const HELP: &str = "usage: solar-engine [--port=8765] [--data=FOLDER] [--page=FOLDER] [--no-open]
+const HELP: &str = "usage: solar-engine [--port=8765] [--data=FOLDER] [--page=FOLDER] [--no-open] [--public-port=NUMBER]
        solar-engine measure [--steps=1000] [--SETTING=VALUE ...]     settings.json lists the settings
 Both: --threads=8, --processor (do not use the graphics card), --any-card (also one imitated by software)
---no-open does not open the browser; --page reads the page from a folder instead of the program itself";
+--no-open does not open the browser; --page reads the page from a folder instead of the program itself
+--public-port opens a second port where people can only watch, to put on the internet (README.md, Show it to friends)";
 
 /// The first steps are slower, because everything is still starting up. They are not timed.
 const WARM_UP: usize = 20;
@@ -63,6 +65,7 @@ fn show(mut options: Options, card: Option<Card>) {
     let home = std::env::var("HOME").or(std::env::var("USERPROFILE")).unwrap_or(".".to_string());
     let data = options.take("data").map_or(PathBuf::from(home).join(".local/share/solar-system-sim"), PathBuf::from);
     let page = options.take("page").map(PathBuf::from);
+    let public = options.take("public-port").map(|p| p.parse().unwrap_or_else(|_| stop("--public-port needs a number up to 65535")));
     if let Some(unknown) = options.0.first() {
         stop(&format!("Unknown option: {unknown}"));
     }
@@ -74,7 +77,10 @@ fn show(mut options: Options, card: Option<Card>) {
         return;
     }
     std::fs::create_dir_all(&data).unwrap_or_else(|e| stop(&format!("Cannot use {}: {e}", data.display())));
-    let listener = listen(ports.clone()).unwrap_or_else(|e| stop(&format!("Cannot use port {}: {e}", ports.start())));
+    let open_port =
+        |ports: RangeInclusive<u16>| listen(ports.clone()).unwrap_or_else(|e| stop(&format!("Cannot use port {}: {e}", ports.start())));
+    let listener = open_port(ports);
+    let public = public.map(|port| open_port(port..=port));
     let url = format!("http://{}/", listener.local_addr().unwrap());
 
     let screen = Arc::new(Screen::default());
@@ -90,8 +96,16 @@ fn show(mut options: Options, card: Option<Card>) {
     }
     println!("The simulator is at {url}");
     println!("Keep this window open while it runs. Ctrl+C saves the run and stops.");
-    let server = Server { page, screen: screen.clone(), show };
-    std::thread::spawn(move || server.run(listener));
+    let mut doors = vec![(Door::Home, listener)];
+    if let Some(listener) = public {
+        println!("To watch only: http://{}/", listener.local_addr().unwrap());
+        doors.push((Door::Public, listener));
+    }
+    for (door, listener) in doors {
+        let (connections, viewers) = (Count::default(), Count::default());
+        let server = Server { door, connections, viewers, page: page.clone(), screen: screen.clone(), show: show.clone() };
+        std::thread::spawn(move || server.run(listener));
+    }
     if open {
         open_browser(&url);
     }

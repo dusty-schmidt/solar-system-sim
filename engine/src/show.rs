@@ -242,8 +242,8 @@ impl Show {
             Request::Select { id } => {
                 self.selected.remove(&message.viewer);
                 if let Some(id) = id {
+                    let _ = message.answer.send(self.detail(id)); // the first time right away, then with everyone else's
                     self.selected.insert(message.viewer, (id, message.answer.clone()));
-                    self.detail_next = Instant::now();
                 }
                 Ok(())
             }
@@ -369,10 +369,15 @@ impl Show {
         write_safely(&self.folder.join("memory.json"), &serde_json::to_string(&self.memory).unwrap());
     }
 
+    fn detail(&self, id: u32) -> String {
+        json!({ "type": "detail", "detail": self.sim.biography(id) }).to_string()
+    }
+
     fn send_details(&mut self) {
-        let sim = &self.sim;
+        let mut selected = std::mem::take(&mut self.selected);
         // A viewer who has left does not take the answer, and is forgotten.
-        self.selected.retain(|_, (id, answer)| answer.send(json!({ "type": "detail", "detail": sim.biography(*id) }).to_string()).is_ok());
+        selected.retain(|_, (id, answer)| answer.send(self.detail(*id)).is_ok());
+        self.selected = selected;
     }
 
     fn make_picture(&mut self) {
