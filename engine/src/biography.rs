@@ -194,13 +194,13 @@ impl Sim {
 /// Which part of the mass is each material, and each element. The elements are sorted, most common first.
 fn shares(mass: f64, matter: &Matter) -> (Vec<Value>, Vec<Value>) {
     let amounts = all_materials(mass, matter);
-    let with_amounts = || MATERIALS.iter().zip(amounts);
-    let materials = with_amounts()
+    let materials = MATERIALS
+        .iter()
+        .zip(amounts)
         .filter(|(_, amount)| amount / mass > TRACE)
         .map(|(m, amount)| json!({ "key": m.key, "label": m.label, "group": m.kind, "share": amount / mass }))
         .collect();
-    let element = |name: &str| with_amounts().map(|(m, amount)| amount * m.mass_of(name) / m.total_mass()).sum::<f64>() / mass;
-    let mut elements: Vec<(&str, f64)> = ELEMENTS.iter().map(|e| (e.0, element(e.0))).filter(|e| e.1 > TRACE).collect();
+    let mut elements: Vec<(&str, f64)> = ELEMENTS.iter().map(|e| e.0).zip(all_elements(mass, matter)).filter(|e| e.1 > TRACE).collect();
     elements.sort_by(|a, b| b.1.total_cmp(&a.1));
     (materials, elements.into_iter().map(|(key, share)| json!({ "key": key, "share": share })).collect())
 }

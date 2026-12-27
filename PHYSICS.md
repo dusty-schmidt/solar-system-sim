@@ -180,5 +180,7 @@ the light of the star, and never changes the motion.
 - Bookkeeping only: it never changes the motion. Each body's rock and ice are split by the disk temperature where it
   starts, T = 280 K L^(1/4) r^(-1/2) (Hayashi 1981), which is 170 K at the 2.7 AU snow line.
 - Abundances: Lodders 2003 (rock, metal, gas) and Oberg et al. 2011, Table 1 (carbon, ices). Combining them is an assumption.
-- Around one Sun the whole inner disk is cool enough for every rock material, so rocky planets share one mix. Its 9% carbon
-  is far more than the real Earth has: carbon loss in a hotter early disk is not modelled.
+- Carbon and sulfur: bodies near the star have far less of them than the dust between the stars, because the inner disk was much hotter at first, and what turned into gas there did not come back (Li et al. 2021,
+  arXiv:2104.02702). ASSUMPTION: 3% of the carbon and 8% of the sulfur are left inside 0.4 snow lines, and all of it is there from 1.2 on. The two numbers are chosen after the Earth (Wang et al. 2018,
+  arXiv:1708.08718), and a test compares its six main elements. The iron of the lost sulfide stays as metal, which counts as 11% nickel, so there is about 3% nickel instead of 2.
+- Left out: that radioactive heat dried out small icy bodies which formed early (Lichtenberg et al. 2019, arXiv:1902.04026). It would look like a snow line farther out.
