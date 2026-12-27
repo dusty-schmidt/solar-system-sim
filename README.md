@@ -78,10 +78,11 @@ This prints the link to share. **Never point Funnel at 8765**, the port for your
 
 ## Things to try
 
-Open the **Menu**, pick a preset under **New run** and press **Start this run**, then **Play**. To make your own, open **Change settings**, set what you want,
-type a name and press **Save preset**. Your presets are listed first. Saving under the same name replaces one.
+Open the **Menu** and press **Start this run**, then **Play**. Every new run is **A random system**: its star and its disk are drawn from the spread that astronomers measured,
+so you don't know what will grow. **This system again** repeats the one you see, and there are presets for certain kinds. To make your own, open **Change settings**, set what you want,
+type a name and press **Save preset**. Your presets come right after those two. Saving under the same name replaces one.
 
-- **Make gas giants.** Pick the preset Gas giants, quick (300 bodies), tap the speed at the top right, and turn it all the way up. The first
+- **Make gas giants.** Random systems have them now and then, mostly in heavy disks. To be sure, pick the preset Gas giants, quick (300 bodies), tap the speed at the top right, and turn it all the way up. The first
   giants usually appear after a few hundred simulated years. The preset Gas giants (2,500 bodies in a lighter disk) makes fewer, and takes 2,000 to 3,000.
 - **Play with gravity.** Under Change settings, **Gravity and size** holds how wide bodies and giants are, how strongly the gas calms orbits, and which bodies pull on each
   other. Giants near their real size swallow about half as much as wide ones, and stir up the rest. **All numbers** in the menu counts what is flung out for good.
@@ -89,7 +90,7 @@ type a name and press **Save preset**. Your presets are listed first. Saving und
   for "is now a moon of" under **News** at the bottom left. Click the giant in the list to see them go around it, and press **Zoom in** for the inner ones. The faster a giant grows, the denser that gas is.
 - **Break things.** A hit that is fast enough breaks bodies, and the pieces go on as bodies of their own. It takes giants that stir up the others. **All numbers** in the menu counts the bodies that broke, and the details of a
   piece say where it came from. **Pieces per hit** (Gravity and size) set to 0 turns it off.
-- **Grow small planets.** The default disk has solids of 90 millionths of the star's mass, about what the young solar system had out to 12 AU. It
+- **Grow small planets.** The preset Light disk has solids of 90 millionths of the star's mass, about what the young solar system had out to 12 AU. It
   makes rocky and icy worlds of up to about 3 millionths, which is what the Earth weighs, and no giants.
 - **Move material towards the star.** Under Change settings, change **packed towards the star**. The usual 1.5 is the estimate for our own solar system. With 1, less than half as much
   starts inside 1.5 AU, where rocky planets grow. In a heavy disk, more material there mostly makes giants.
@@ -104,8 +105,8 @@ type a name and press **Save preset**. Your presets are listed first. Saving und
 - **Click any body** to see what it is made of, how it grew, where its material came from and what hit it.
 - **Leave it on a screen.** Tap the speed at the top right and tick **auto**, then press the full screen button at the top right (it also leaves full screen). A system
   grows up as fast as the computer can go. Once the gas is gone and planets hold most of the material, it races through the quiet years and slows down whenever two planets
-  are about to hit or just miss each other. When no planets have merged for a long time, the system has settled, and after ten quiet minutes a new one starts, with the
-  solids and star varied around the settings you began with. It goes on without a page open, and carries on where it was when you start the engine again. The speed slider
+  are about to hit or just miss each other. When no planets have merged for a long time, the system has settled, and after ten quiet minutes a new one starts, with
+  a star and disk drawn anew and the number of bodies you began with. It goes on without a page open, and carries on where it was when you start the engine again. The speed slider
   goes even slower: 6 hours per second.
 - **Change the mix of sizes.** The biggest starting body has 100 times the mass of the smallest. Under Change settings, 1 makes them all equal, and
   a higher number gives a few big ones among rubble. Small bodies pull too, only more weakly.

@@ -136,13 +136,13 @@ function showMotion() {
 function showPicture(next) {
   const before = frame, first = !before, other = first || next.cfg.seed !== before.cfg.seed || next.cfg.rOut !== before.cfg.rOut || next.t < before.t;
   frame = next;
-  if (other) { if (!first) select(null); camera.fit(frame.cfg); if (!edited) showConfig(frame.cfg, $('preset').value === 'custom' ? AGAIN : undefined); } // another device may have started it: keep what is being filled in here
+  if (other) { if (!first) select(null); camera.fit(frame.cfg); if (!edited) showConfig(frame.cfg, ['custom', AGAIN].includes($('preset').value) ? AGAIN : undefined); } // another device may have started it: keep what is being filled in here
   showRun();
 }
 
 // ---- settings and presets for a new run ----
 let ownPresets = {}; // by name
-let shown = {}; // the settings that the boxes were filled with. Not all of them have a box
+let filledIn = {}; // the settings that the boxes were filled with. Not all of them have a box
 const presetConfig = id => id === RANDOM || id === AGAIN ? frame?.cfg ?? {} : id.startsWith('my:') ? ownPresets[id.slice(3)] : PRESETS[id]?.config;
 function listPresets() {
   const group = (label, options) => { const g = document.createElement('optgroup'); g.label = label; g.append(...options); return g; };
@@ -154,7 +154,7 @@ function listPresets() {
 }
 function showConfig(cfg, id) { // fills the boxes, and names the preset they belong to
   const all = complete(cfg);
-  shown = cfg;
+  filledIn = cfg;
   for (const [k, { ofStar }] of Object.entries(BOXES)) $(k).value = ofStar ? +millionths(all[k], all.starMass).toPrecision(4) : tidy(all[k]);
   showPreset(cfg, id);
 }
@@ -172,7 +172,7 @@ function readBoxes() { // kept within their limits; an empty box means its defau
     return whole ? Math.round(v) : v;
   };
   const star = read('starMass', BOXES.starMass);
-  return withBoxes(shown, Object.fromEntries(Object.entries(BOXES).map(([k, box]) => [k, read(k, box, box.ofStar ? 1e-6 * star : 1)])));
+  return withBoxes(filledIn, Object.fromEntries(Object.entries(BOXES).map(([k, box]) => [k, read(k, box, box.ofStar ? 1e-6 * star : 1)])));
 }
 $('preset').onchange = () => {
   const cfg = presetConfig($('preset').value);

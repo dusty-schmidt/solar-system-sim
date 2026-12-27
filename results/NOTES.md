@@ -16,6 +16,19 @@ Runs are chaotic: single planets differ after the smallest change, so only avera
 - Giants keep the orbit they formed on to within about 15%, unless they hit or scatter each other (12 runs of 40,000 years).
 - Radii are inflated and the gas rules are simple, so read these as trends and not as measurements.
 
+## Giants in random systems
+Version 1.27: stars and disks drawn from measurements (PHYSICS.md, Drawing a new system), grown until no more gas flows. `solar-engine survey --systems=60 --n=500`, stopped after 12 minutes with 58 done:
+
+| bodies | systems | with a giant | largest planet in the others (Earths) |
+|---|---|---|---|
+| 500 | 58 | 5 (seeds 5, 37, 38, 40, 53), all within 10 AU | 0.5 to 19 |
+| 1,500 | 24 (seeds 1 to 24) | 0; one of these had a giant with 500 bodies | 0.4 to 6.6 |
+
+- The disks with giants had 201 to 883 Earth masses of solids. None grew in the 47 disks with less than 200.
+- About a third of stars like the Sun have a giant between 1 and 10 AU (Winn & Petigura 2024, arXiv:2401.16451), so giants are too rare here. The study that the recipe comes from gets 18%, with much smaller
+  building blocks (Emsenhuber et al. 2021). Here most cores are too light when the gas goes.
+- With fewer bodies each one starts heavier, and that is a head start. So compare systems only at the same number of bodies.
+
 ## How heavy giants get
 The table above is from before version 1.14, when gas growth stopped at 318 Earth masses. Since then the gas flow and the gap decide (PHYSICS.md). One core of 12 Earth masses alone, at 5 AU:
 
