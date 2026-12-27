@@ -1,3 +1,4 @@
+import { MAX_ZOOM } from './camera.js';
 import { bodyColor } from './colors.js';
 import { matching } from './engine.js';
 import { drawLabels, highlighted } from './labels.js';
@@ -14,7 +15,12 @@ const STAR = 0.5, SMALLEST_STAR = 3.5; // its radius, as part of the empty middl
 const SLOWER = 30; // from this radius on, in page pixels, it grows only as the square root of the zoom
 const GLOW = 2.6; // how far the light around it reaches, in star radii
 const starRadius = (rIn, scale) => { const r = Math.max(SMALLEST_STAR, STAR * rIn * scale); return r < SLOWER ? r : Math.sqrt(r * SLOWER); };
-const FULL = 19; // star radius at which the other bodies stop growing along, or a giant would cover its moons
+const FULL = 19; // star radius at which the other bodies stop growing along, or they would cover their neighbours
+// From close by they grow again, so that there is something to look at. More slowly than the distances, so that a planet lets go of its moons.
+const CLOSE = 1500, GROW = 0.7; // from how many pixels per AU on, and with which power of the zoom
+const LARGEST = 150; // radius in page pixels
+const CLEAR = 0.5; // a planet fills at most this part of the way to its innermost moon
+const LOOK = 80, LOOK_PART = 0.17; // radius of a planet that is looked at from close by: in page pixels, and at most as part of the view
 const JUPITER = 0.7, JUPITER_MASS = 318 * EARTH; // radius of a body of this mass, in star radii (really 0.1)
 const FLATTER = 0.2; // radius grows as mass to this power (really about a third), or small bodies would vanish next to large ones
 const SMALLEST = 0.75; // radius in page pixels
@@ -35,11 +41,11 @@ const SHARPEST = 2; // screen pixels per page pixel; phones often have 3, but th
 const PLACE = `
   const float PLANET = ${PLANET.toFixed(2)}, DULL = ${DULL.toFixed(2)};
   attribute vec2 place; attribute float radius; attribute float planet; attribute vec3 color; attribute float light;
-  uniform vec2 center, zoom; uniform float full, smallest; uniform mediump float ring;
+  uniform vec2 center, zoom; uniform float full, smallest, largest; uniform mediump float ring;
   varying vec3 tint; varying float pixels, size, grown; varying vec2 sunward;
   void main() {
     gl_Position = vec4((place - center) * zoom, 0.0, 1.0);
-    size = max(smallest * mix(1.0, PLANET, planet), radius * full);
+    size = min(largest, max(smallest * mix(1.0, PLANET, planet), radius * full));
     pixels = 2.0 * (size + ring) + 1.0;
     gl_PointSize = pixels;
     grown = planet; tint = light * mix(color * DULL, mix(color, vec3(1.0), 0.2), planet);
@@ -91,7 +97,7 @@ export class Renderer {
   }
   prepare() {
     const { gl } = this;
-    this.bodies = this.program(PLACE, PAINT, { place: 0, radius: 1, planet: 2, color: 3, light: 5 }, ['center', 'zoom', 'full', 'smallest', 'ring']);
+    this.bodies = this.program(PLACE, PAINT, { place: 0, radius: 1, planet: 2, color: 3, light: 5 }, ['center', 'zoom', 'full', 'smallest', 'largest', 'ring']);
     this.star = this.program(PLACE_STAR, PAINT_STAR, { corner: 4 }, ['center', 'zoom', 'screen', 'star']);
     this.lists = Object.fromEntries([['place', 2, gl.FLOAT], ['radius', 1, gl.FLOAT], ['planet', 1, gl.FLOAT], ['color', 3, gl.UNSIGNED_BYTE], ['corner', 2, gl.FLOAT], ['light', 1, gl.FLOAT]].map(([name, count, type], at) => {
       const buffer = gl.createBuffer();
@@ -103,6 +109,7 @@ export class Renderer {
     this.send('corner', new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.clearColor(...SKY, 1);
+    this.largestPoint = gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE)[1]; // in screen pixels
     this.masses = this.looks = this.lit = null; // send everything again
   }
   // Builds a program from its two parts. `lists`: the place of each list it reads. `uniforms`: the values that are the same for a whole drawing.
@@ -128,21 +135,44 @@ export class Renderer {
     if (this.masses !== f.m || this.iceLine !== f.cfg.iceLine) this.sendLooks(f);
     const lit = highlighted(f, view);
     this.sendLight(f, lit);
-    const { bodies, star } = this, starSize = starRadius(f.cfg.rIn, camera.scale), full = Math.min(FULL, starSize), smallest = smallestDot(f.cfg.rIn, camera.scale);
+    const { bodies, star } = this, starSize = starRadius(f.cfg.rIn, camera.scale), full = this.fullSize(f, camera, starSize), smallest = smallestDot(f.cfg.rIn, camera.scale);
     const zoom = [2 * camera.scale / width, 2 * camera.scale / height];
     this.send('place', f.pos, gl.STREAM_DRAW);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.useProgram(bodies.program);
     gl.uniform2f(bodies.center, camera.cx, camera.cy); gl.uniform2f(bodies.zoom, ...zoom);
-    gl.uniform1f(bodies.full, full * sharpness); gl.uniform1f(bodies.smallest, smallest * sharpness); gl.uniform1f(bodies.ring, RING * sharpness);
+    gl.uniform1f(bodies.full, full * sharpness); gl.uniform1f(bodies.smallest, smallest * sharpness);
+    const largest = Math.min(LARGEST, this.largestPoint / 2 / sharpness - RING - 1); // chips differ in how large a point can be
+    gl.uniform1f(bodies.largest, largest * sharpness); gl.uniform1f(bodies.ring, RING * sharpness);
     gl.drawElements(gl.POINTS, f.m.length, gl.UNSIGNED_SHORT, 0);
     gl.useProgram(star.program); // the star last, so no crowd of bodies hides it
     gl.uniform2f(star.center, camera.cx, camera.cy); gl.uniform2f(star.zoom, ...zoom);
     gl.uniform2f(star.screen, w, h); gl.uniform1f(star.star, starSize * sharpness);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    const text = this.text, radius = i => Math.max(smallest * (f.m[i] >= f.planet ? PLANET : 1), full * this.radius[i]);
+    const text = this.text, radius = i => Math.min(largest, Math.max(smallest * (f.m[i] >= f.planet ? PLANET : 1), full * this.radius[i]));
     text.setTransform(sharpness, 0, 0, sharpness, 0, 0); text.clearRect(0, 0, width, height);
     drawLabels(text, f, view, width, height, radius, lit);
+  }
+
+  // The star radius that the sizes of all bodies on the screen are worked out from.
+  fullSize(f, camera, starSize) {
+    const usual = Math.min(FULL, starSize), close = usual * Math.max(1, camera.scale / CLOSE) ** GROW;
+    if (close === usual) return usual;
+    // The planet whose moons are in view decides, so that none of them ends up inside it.
+    const [w, h] = [this.canvas.clientWidth, this.canvas.clientHeight];
+    const limits = f.diag.planets.filter(planet => planet.moons.length).map(planet => {
+      const i = f.id.indexOf(planet.id), x = camera.x(f.pos[2 * i]), y = camera.y(f.pos[2 * i + 1]);
+      if (i < 0 || x < 0 || x > w || y < 0 || y > h) return Infinity;
+      return CLEAR * Math.min(...planet.moons.map(moon => moon.a * (1 - moon.e))) * camera.scale / this.radius[i];
+    });
+    return Math.max(usual, Math.min(close, ...limits));
+  }
+  // The zooms from which a body is worth looking at, the widest first: with all its moons in view, without the outermost one, and so on. One of
+  // them shows the body itself, LOOK pixels large. Some moons are a hundred times farther out than others, so one view does not show them all.
+  closeUps(f, camera, id) {
+    const reach = (f.diag.planets.find(planet => planet.id === id)?.moons ?? []).map(moon => moon.a * (1 + moon.e));
+    const wanted = Math.min(LOOK, LOOK_PART * Math.min(this.canvas.clientWidth, this.canvas.clientHeight)), size = FULL * this.radius[f.id.indexOf(id)];
+    return [...reach.map(au => camera.across(1.25 * au)), Math.min(MAX_ZOOM, CLOSE * Math.max(1, wanted / size) ** (1 / GROW))].sort((a, b) => a - b);
   }
 
   // How bright each body is, sent only when other ones are highlighted or the list of bodies has changed.

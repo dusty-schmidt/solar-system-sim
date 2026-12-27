@@ -208,16 +208,23 @@ try {
   const offCentre = `(() => { const names = document.getElementById('names'), copy = new OffscreenCanvas(names.width, names.height).getContext('2d');
     copy.drawImage(names, 0, 0); const { data } = copy.getImageData(0, 0, names.width, names.height), xs = [], ys = [];
     for (let i = 0; i < data.length; i += 4) if (data[i] > 200 && data[i + 1] < 120 && data[i + 3] > 200) { xs.push(i / 4 % names.width); ys.push(Math.floor(i / 4 / names.width)); }
-    return Math.hypot((Math.min(...xs) + Math.max(...xs) - names.width) / 2, (Math.min(...ys) + Math.max(...ys) - names.height) / 2); })()`;
-  check((await main.js(offCentre)) > 5, 'at first it is somewhere beside the star');
-  await main.js("[...document.querySelectorAll('#detail button')].find(b => b.innerText === 'Follow').click()");
+    return !xs.length ? Infinity : Math.hypot((Math.min(...xs) + Math.max(...xs) - names.width) / 2, (Math.min(...ys) + Math.max(...ys) - names.height) / 2); })()`;
+  // A click in the list flies to the planet. From that close it needs no ring, and its name stands to the right of a large disk.
+  const lookedAt = `(() => { const names = document.getElementById('names'), copy = new OffscreenCanvas(names.width, names.height).getContext('2d');
+    copy.drawImage(names, 0, 0); const { data } = copy.getImageData(0, 0, names.width, names.height), xs = [], ys = [];
+    for (let i = 0; i < data.length; i += 4) if (data[i + 3] > 200) { xs.push(i / 4 % names.width); ys.push(Math.floor(i / 4 / names.width)); }
+    const right = Math.min(...xs) - names.width / 2, down = (Math.min(...ys) + Math.max(...ys) - names.height) / 2;
+    return right > 40 && right < 160 && Math.abs(down) < 15; })()`;
+  check(await main.until(lookedAt), 'and flies to it, close enough to look at');
   const year = await main.js('F.t');
   await main.press('play'); await main.until(`F.t > ${year} + 1`); await main.press('play'); await main.until('!F.playing');
-  check(await main.until(`${offCentre} < 3`), 'followed, it stays in the middle while it goes around the star');
+  check(await main.until(lookedAt), 'where it stays in the middle while it goes around the star');
   await main.press('whole');
   check(await main.until(`document.getElementById('whole').hidden && ${offCentre} > 5`), 'one button brings the whole system back');
+  await main.js("document.querySelector('#detail .follow').click()");
+  check(await main.until(`${offCentre} < 3`), 'Follow keeps it in the middle without going closer');
   await main.js(`${row}.click()`);
-  check(await main.until(`document.getElementById('detail').hidden && !${named}`), 'a second click in the list lets go of the planet');
+  check(await main.until(`document.getElementById('detail').hidden && document.getElementById('whole').hidden && !${named}`), 'a second click in the list lets go of the planet, and shows the whole system again');
   // A young system has dozens of planets. Copies of a row make a long list here.
   check(await main.js(`{ const rows = document.getElementById('planetRows'), copies = Array.from({ length: 60 }, () => rows.appendChild(${row}.cloneNode(true)));
     const fits = rows.scrollHeight > rows.clientHeight && document.getElementById('planets').getBoundingClientRect().bottom >= rows.getBoundingClientRect().bottom && rows.getBoundingClientRect().bottom < document.getElementById('events').getBoundingClientRect().top;
