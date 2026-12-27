@@ -36,12 +36,12 @@ export class Camera {
     this.cx = x - (1 - part) * flight.away[0] / this.scale; this.cy = y - (1 - part) * flight.away[1] / this.scale;
     if (part === 1) { this.flight = null; this.moved = id !== null; }
   }
-  // Id of the body nearest to a point on the canvas, or null if none is close.
-  pick(frame, px, py) {
-    let best = PICK_RADIUS ** 2, id = null;
+  // Id of the body at a point on the canvas, or of the nearest one if there is one close by, or null. radius(i) is how large body i is drawn.
+  pick(frame, px, py, radius) {
+    let best = Infinity, id = null;
     for (let i = 0; i < frame.id.length; i++) {
       const d = (this.x(frame.pos[2 * i]) - px) ** 2 + (this.y(frame.pos[2 * i + 1]) - py) ** 2;
-      if (d < best) { best = d; id = frame.id[i]; }
+      if (d < best && d < Math.max(PICK_RADIUS, radius(i)) ** 2) { best = d; id = frame.id[i]; }
     }
     return id;
   }

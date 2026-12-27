@@ -36,12 +36,12 @@ const engine = new Engine({
     disconnected = false;
     status('');
     if (here) bringOldPresets();
-    if (view.selected !== null) select(view.selected);
+    if (view.selected !== null) engine.send({ type: 'select', id: view.selected });
   },
   lost() { disconnected = true; status('No connection to the engine. Trying again...'); },
   presets(next) { ownPresets = next.presets; listPresets(); }, // only on devices that may control the run
   frame(next) { arrived = next; motion?.add(next); render(); },
-  detail({ detail: d }) { if (d.id === view.selected) detail.show(d); },
+  detail({ detail: d }) { if (d.id === view.selected) { if (d.gone) putAway(false); detail.show(d); } }, // what became of it is worth showing
   export({ t, run }) {
     const link = document.createElement('a');
     link.href = URL.createObjectURL(new Blob([JSON.stringify(run)], { type: 'application/json' }));
@@ -108,7 +108,7 @@ function render() {
   });
 }
 function draw() {
-  if (view.following && !frame.id.includes(view.selected)) wholeSystem(); // it merged with another one, broke, or left
+  if (view.following && !frame.id.includes(view.selected)) { putAway(false); wholeSystem(); } // it merged with another one, broke, or left
   camera.move(frame, view.following ? view.selected : null);
   $('whole').hidden = detail.back.hidden = !camera.moved;
   renderer.draw(frame, view);
@@ -205,13 +205,16 @@ $('import').onchange = async e => {
 
 // ---- looking around: these stay on this page ----
 function select(id) {
-  if (id === null && view.following) wholeSystem(); // or the view would stay behind in the middle of nowhere
   view.selected = id;
-  if (id === null) detail.hide(); else { openMenu(false); phone.open(null); }
+  if (id === null) detail.hide(); else { if (detail.away) detail.putAway(false); openMenu(false); phone.open(null); }
+  if (id === null && view.following) wholeSystem(); // or the view would stay behind in the middle of nowhere
   engine.send({ type: 'select', id });
   if (frame) list.show(frame, id);
   render();
 }
+// Puts the details away, or brings them back. The view stays with the body.
+function putAway(away) { detail.putAway(away); phone.show(); }
+function closeDetails() { if (view.following && !detail.away) putAway(true); else select(null); }
 function follow(on) { view.following = on; detail.follow.setAttribute('aria-pressed', on); render(); }
 // Flies to the chosen body, to the widest of its close views, or with `closer` to the first one that is closer than now.
 function closeUp(closer) {
@@ -219,13 +222,17 @@ function closeUp(closer) {
   follow(true);
   camera.flyTo(id, () => views()[next] ?? scale); // stays as close as it is if there is nothing closer
 }
-function wholeSystem() { follow(false); camera.flyTo(null, () => camera.whole(frame.cfg)); render(); }
-const list = new PlanetList($('planetRows'), id => { select(id); if (id !== null) closeUp(false); });
-const detail = new DetailWindow($('detail'), {
-  onClose: () => select(null), onSelect: select, onFollow: () => { follow(!view.following); if (view.following) { const { scale } = camera; camera.flyTo(view.selected, () => scale); } },
+function wholeSystem() {
+  follow(false); camera.flyTo(null, () => camera.whole(frame.cfg)); render();
+  if (detail.away) select(null);
+}
+const list = new PlanetList($('planetRows'), id => { select(id); closeUp(false); });
+const detail = new DetailWindow($('detail'), $('reopen'), {
+  onClose: closeDetails, onSelect: select, onFollow: () => { follow(!view.following); if (view.following) { const { scale } = camera; camera.flyTo(view.selected, () => scale); } },
   onCloseUp: () => closeUp(true), onBack: wholeSystem,
 });
 $('whole').onclick = wholeSystem;
+$('reopen').onclick = () => putAway(false);
 function openMenu(open) {
   if (open) phone.open(null);
   $('menu').hidden = !open; $('menuButton').setAttribute('aria-expanded', open);
@@ -235,7 +242,7 @@ function openMenu(open) {
 $('numbersSection').ontoggle = () => { if (frame) showRun(); };
 $('menuButton').onclick = () => openMenu($('menu').hidden);
 $('menu').querySelector('.close').onclick = () => openMenu(false);
-const phone = new Phone({ openMenu, isSelected: () => view.selected !== null });
+const phone = new Phone({ openMenu, hasDetails: () => view.selected !== null && !detail.away });
 // Three of the readouts unfold. On a phone they are sheets instead. Each browser remembers which are open. The list of planets starts open where there is room for it.
 for (const [id, usual] of [['planets', 'yes'], ['events', 'no'], ['sizes', 'no']]) {
   const key = `solar-sim-${id}-open`;
@@ -259,7 +266,7 @@ $('screen').onclick = () => (document.fullscreenElement ? document.exitFullscree
 document.addEventListener('fullscreenchange', () => { document.body.classList.toggle('screen', !!document.fullscreenElement); if (frame && !view.following) camera.fit(frame.cfg); render(); keepAwake(); });
 document.addEventListener('visibilitychange', keepAwake);
 new ResizeObserver(() => { if (frame && !camera.moved) camera.fit(frame.cfg); render(); }).observe(canvas); // also when a sheet opens on a phone
-window.addEventListener('keydown', e => { if (e.key === 'Escape') { if ($('menu').hidden) select(null); else openMenu(false); } });
+window.addEventListener('keydown', e => { if (e.key === 'Escape') { if ($('menu').hidden) closeDetails(); else openMenu(false); } });
 
 // Wheel or two fingers zoom, dragging moves the view, and a click picks a body.
 const zoom = factor => { camera.zoom(factor); render(); };
@@ -291,6 +298,8 @@ canvas.onpointerup = e => {
   if (!click || !frame) return;
   const box = canvas.getBoundingClientRect();
   if (phone.tab) return phone.open(null); // the first tap beside a sheet only puts it away
-  select(camera.pick(frame, e.clientX - box.left, e.clientY - box.top));
+  if (phone.on && !$('menu').hidden) return openMenu(false);
+  const id = camera.pick(frame, e.clientX - box.left, e.clientY - box.top, renderer.drawnRadius);
+  if (id === null && view.following) putAway(true); else select(id);
 };
 listPresets(); showConfig({});

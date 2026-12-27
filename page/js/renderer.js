@@ -141,6 +141,7 @@ export class Renderer {
     const text = this.text, radius = i => Math.min(largest, Math.max(smallest * (f.m[i] >= f.planet ? PLANET : 1), full * this.radius[i]));
     text.setTransform(sharpness, 0, 0, sharpness, 0, 0); text.clearRect(0, 0, width, height);
     drawLabels(text, f, view, width, height, radius, lit);
+    this.drawnRadius = radius; // for clicks
   }
 
   // The star radius that the sizes of all bodies on the screen are worked out from.

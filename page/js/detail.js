@@ -11,9 +11,11 @@ const pct = v => v >= 0.0995 ? `${Math.round(100 * v)}%` : v >= 0.001 ? `${(100 
 const year = t => Math.round(t).toLocaleString('en');
 const bar = (share, tip, color = '') => `<span class="track" data-tip="${tip}"><i style="width:${100 * share}%;${color && `background:${color}`}"></i></span>`;
 
+// They can be put away without letting go of the body. Then only a button with its name is left, which brings them back.
 export class DetailWindow {
-  constructor(el, { onClose, onSelect, onFollow, onCloseUp, onBack }) {
-    this.el = el; this.onClose = onClose; this.cache = {};
+  away = false;
+  constructor(el, reopen, { onClose, onSelect, onFollow, onCloseUp, onBack }) {
+    this.el = el; this.reopen = reopen; this.cache = {};
     el.innerHTML = `<header><b></b><button class="close" aria-label="Close details">&times;</button></header>
       <div class="actions"><button class="follow" aria-pressed="false" title="Keeps it in the middle, also while you zoom. Dragging the sky lets go.">Follow</button> <button class="close-up" title="Close enough to see its moons. Press again for the inner ones.">Zoom in</button> <button class="back">Whole system</button></div>
       ${['summary', 'moons', 'materials', 'elements', 'growth', 'origin', 'impacts'].map(k => `<section data-s="${k}"></section>`).join('')}<div class="tip" hidden></div>`;
@@ -26,11 +28,12 @@ export class DetailWindow {
     el.addEventListener('pointermove', e => this.hover(e));
     el.addEventListener('pointerleave', () => { this.tip.hidden = true; });
   }
-  hide() { this.el.hidden = true; this.id = null; }
+  hide() { this.away = false; this.el.hidden = this.reopen.hidden = true; this.id = null; }
+  putAway(away) { this.away = away; this.el.hidden = away; this.reopen.hidden = !away; }
   show(d) {
     if (this.id !== d.id) { this.cache = {}; this.el.scrollTop = 0; this.tip.hidden = true; this.id = d.id; }
-    this.el.hidden = false;
-    this.title.textContent = `#${d.id} ${d.gone ? '' : d.kind}`;
+    this.putAway(this.away);
+    this.title.textContent = this.reopen.textContent = `#${d.id} ${d.gone ? '' : d.kind}`;
     const { gone } = d;
     this.follow.hidden = this.closeUp.hidden = !!gone;
     this.set('summary', gone ? fate(d) : summary(d));

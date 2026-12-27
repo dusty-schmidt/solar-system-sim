@@ -5,7 +5,7 @@ import { num } from './settings.js';
 const CELLS = ['dot', 'name', 'mass', 'distance', 'moons'];
 
 export class PlanetList {
-  // el: where the rows go. onSelect: called with the id of the planet that is clicked, or null if it was already chosen.
+  // el: where the rows go. onSelect: called with the id of the planet that is clicked.
   constructor(el, onSelect) { this.el = el; this.onSelect = onSelect; this.rows = new Map(); }
 
   // Rows stay the same elements while their planet exists, or a click could fall between two pictures and get lost.
@@ -27,7 +27,7 @@ export class PlanetList {
   add(id) {
     const row = document.createElement('button');
     for (const name of CELLS) row.appendChild(document.createElement('span')).className = name;
-    row.onclick = () => this.onSelect(row.getAttribute('aria-pressed') === 'true' ? null : id);
+    row.onclick = () => this.onSelect(id);
     this.rows.set(id, row);
     return row;
   }

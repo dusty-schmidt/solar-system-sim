@@ -77,7 +77,7 @@ summary { cursor: pointer }
 /* Without controls, on devices that only watch and in full screen, one line takes the place of the speed. The way out of full screen stays:
    a phone has no Esc key. */
 #caption { display: none; color: #7d86a3 }
-body.watching .control, body.screen :is(#pace, #whole, #menuButton, #planets, #events, #sizes, #about, .window) { display: none !important }
+body.watching .control, body.screen :is(#pace, #whole, #menuButton, #planets, #events, #sizes, #about, #reopen, .window) { display: none !important }
 body:is(.watching, .screen) #caption { display: block; text-align: right }
 
 /* In the right column: the menu and the details of a body. The menu goes before the details, which come back when it closes. They take the room that is left, and scroll if they need more. */
@@ -106,6 +106,8 @@ input[type=number] { flex: none; width: 76px }
 #colors { height: 8px; border-radius: 4px }
 .ends { display: flex; justify-content: space-between; color: var(--quiet) }
 
+#reopen { align-self: flex-end }
+#reopen:not(:empty)::after { content: ' \00b7  details' }
 #detail .link { padding: 0; border: 0; background: none; color: var(--link); text-decoration: underline }
 .actions { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px }
 #detail h4 { margin: 16px 0 6px }
