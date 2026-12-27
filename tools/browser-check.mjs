@@ -237,8 +237,11 @@ try {
   // Ask the engine directly for a picture, to know where the bodies are.
   const peek = `new Promise(done => { import('/js/engine.js').then(({ Engine }) => { const none = () => {};
     const link = new Engine({ hello: none, lost: none, presets: none, detail: none, error: none, frame: f => { window.E = { bodies: f, pos: f.pos }; link.on.frame = none; link.socket.onclose = none; link.socket.close(); done(); } }); }); })`;
+  // A browser does not redraw a page in the background. After a few redraws the bodies are where the newest picture has them, and can be clicked.
+  const drawnAgain = 'new Promise(done => { let left = 5; const next = () => left-- ? requestAnimationFrame(next) : done(); next(); })';
   for (const [tab, name] of [[main, 'the computer'], [phone, 'a phone']]) {
     await tab.send('Page.bringToFront');
+    await tab.js(drawnAgain);
     await tab.js(peek);
     const big = JSON.parse(await tab.js(heaviest));
     check(await tab.js('E.bodies.origin.length === E.bodies.m.length && E.bodies.origin.every(d => d >= F.cfg.rIn && d <= F.cfg.rOut * F.cfg.blur)'), 'every body has a place where it formed, for its colour');
