@@ -148,6 +148,7 @@ impl Server {
         socket.send(json!({ "type": "hello", "here": here, "control": control }).to_string().into()).map_err(ended)?;
         let (mut seen, mut on_their_way, mut last, mut pause) = (0, 0, None::<Instant>, Duration::ZERO);
         let mut known = Arc::default(); // the bodies that the viewer knows about
+        let mut presets = String::new(); // and the presets
         let (mut wish, mut last_wish) = (None, None::<Instant>); // of someone who only watches: only the newest one counts
         loop {
             if on_their_way == ON_THEIR_WAY && last.is_some_and(|sent| sent.elapsed() > GIVE_UP) {
@@ -161,6 +162,10 @@ impl Server {
             let picture = wait.0.clone();
             drop(wait);
             if ready && picture.number != seen {
+                if control && picture.presets != presets {
+                    presets = picture.presets.clone();
+                    socket.send(presets.clone().into()).map_err(ended)?;
+                }
                 if !Arc::ptr_eq(&picture.bodies, &known) {
                     socket.send(differences(&known, &picture.bodies).into()).map_err(ended)?;
                     known = picture.bodies.clone();

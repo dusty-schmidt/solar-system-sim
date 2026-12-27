@@ -412,13 +412,14 @@ impl Show {
             "planet": sim.settings.planet_mass(), "diag": self.diagnostics, "events": events, "error": self.error,
             "playing": self.memory.playing, "speed": self.memory.speed, "pace": self.memory.auto.as_ref().map(|_| self.pace()),
             "fastest": 1.0 / self.year_takes, "actual": self.progress.speed.unwrap_or(self.pace()).min(self.pace()),
-            "cycle": self.memory.auto.as_ref().map(|a| a.cycle), "presets": self.memory.presets,
+            "cycle": self.memory.auto.as_ref().map(|a| a.cycle),
         });
         self.pictures += 1;
         let picture = Picture {
             number: self.pictures,
             frame: pack(&header, places.into_iter().flat_map(|[x, y, _]| [x, y]).flat_map(|v| (v as f32).to_le_bytes())), // seen from above
             bodies: self.bodies.clone(),
+            presets: json!({ "type": "presets", "presets": self.memory.presets }).to_string(),
         };
         *self.screen.picture.lock().unwrap() = Arc::new(picture);
         self.screen.bell.notify_all();
