@@ -1,5 +1,5 @@
 // The list of planets beside the sky, from the star outwards. It comes from engine/src/planets.rs.
-import { bodyColor } from './colors.js';
+import { bodyColors } from './colors.js';
 import { num } from './settings.js';
 
 const CELLS = ['dot', 'name', 'mass', 'distance', 'moons'];
@@ -16,7 +16,7 @@ export class PlanetList {
       const row = this.rows.get(planet.id) ?? this.add(planet.id), i = f.id.indexOf(planet.id);
       if (this.el.children[place] !== row) this.el.insertBefore(row, this.el.children[place] ?? null);
       const [dot, name, mass, distance, moons] = row.children;
-      if (i >= 0) dot.style.background = `rgb(${bodyColor(planet.id, f.origin[i] / f.cfg.iceLine, f.gas[i] / f.m[i])})`;
+      if (i >= 0) dot.style.background = `rgb(${bodyColors(f, i, 1).all.map(Math.round)})`;
       write(name, `#${planet.id}`); write(mass, num(planet.mass));
       write(distance, planet.a === null ? 'leaving' : num(planet.a)); write(moons, planet.moons.length || '');
       row.title = planet.kind;

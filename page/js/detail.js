@@ -67,6 +67,7 @@ function summary(d) {
   const tiles = [['Mass', `${num(d.mass)} <small>millionths</small>`], ['Distance', `${num(bound ? o.a : o.r)} <small>AU</small>`],
     ['One round', bound ? `${num(o.years)} <small>years</small>` : 'escaping'], ['Temperature', bound ? `${Math.round(o.temperature - 273.15)} <small>&deg;C</small>` : '-']];
   return `<div class="tiles">${tiles.map(([k, v]) => `<div><span>${k}</span><strong>${v}</strong></div>`).join('')}</div>${moon}${d.pieceOf ? `<p>A piece of ${link(d.pieceOf.id)}, which broke in year ${year(d.pieceOf.t)}.</p>` : ''}
+    <p>${d.surface}${d.heat >= 100 ? `, about ${Math.round(d.heat / 100) * 100} degrees hotter inside than around it` : ''}.</p>
     <p class="note">${bound ? `Moves between ${num(o.a * (1 - o.e))} and ${num(o.a * (1 + o.e))} AU, tilted ${(o.inc * 180 / Math.PI).toFixed(1)}&deg;. ` : ''}Temperature is the young disk's at this distance, not a surface temperature.</p>`;
 }
 // The planet in the middle, and its moons on their orbits, seen from above.

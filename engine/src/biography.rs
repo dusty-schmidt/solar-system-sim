@@ -48,7 +48,12 @@ impl Orbit {
 impl Sim {
     /// Around the star.
     pub fn orbit(&self, i: usize) -> Orbit {
-        Orbit::new(self.position[i], subtract(self.velocity[i], self.star_velocity()), self.star_mass + self.mass[i])
+        self.orbit_from(i, self.star_velocity())
+    }
+
+    /// The same for many bodies in a row, because working out the velocity of the star takes a look at every body.
+    pub fn orbit_from(&self, i: usize, star_velocity: Vector) -> Orbit {
+        Orbit::new(self.position[i], subtract(self.velocity[i], star_velocity), self.star_mass + self.mass[i])
     }
 
     pub fn biography(&self, id: u32) -> Value {
@@ -150,6 +155,7 @@ impl Sim {
             },
             "moonOf": moon_of, "moons": moons,
             "materials": materials, "elements": elements,
+            "surface": self.surface_words(i, h.origins().get(&id).copied().unwrap_or(length(self.position[i]))), "heat": self.glow(i),
             "born": born, "zones": zones.map(|_| (0..ZONES).map(zone_list).collect::<Vec<_>>()),
             "bodies": family.len(), "bounces": h.bounces.get(&id).unwrap_or(&0),
             "pieceOf": piece_of.map(|b| json!({ "id": b.body, "t": b.year })), "breaks": breaks.len(),

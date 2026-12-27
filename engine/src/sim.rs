@@ -30,6 +30,7 @@ pub struct Sim {
     pub velocity: Vec<Vector>, // from the centre of mass of everything, which the star moves around a little too
     pub mass: Vec<f64>,
     pub matter: Vec<Matter>,
+    pub heat: Vec<f64>,        // degrees that the inside is warmer than the surroundings, if it were all rock
     pub id: Vec<u32>,          // stays the same when other bodies disappear and the lists get shorter
     pub pull: Vec<Vector>,     // of all other bodies together: change of velocity per year
     pub previous: Vec<Vector>, // position at the start of this step
@@ -81,6 +82,7 @@ impl Sim {
         for (k, (position, velocity, mass, matter)) in make_disk(&sim.settings).into_iter().enumerate() {
             sim.add_body(position, velocity, mass, matter, k as u32 + 1);
         }
+        sim.start_hot();
         sim.record_births();
         sim.find_pulls();
         sim.books.start = sim.energy_and_spin();
@@ -94,6 +96,7 @@ impl Sim {
             velocity: Vec::new(),
             mass: Vec::new(),
             matter: Vec::new(),
+            heat: Vec::new(),
             id: Vec::new(),
             pull: Vec::new(),
             previous: Vec::new(),
@@ -152,6 +155,7 @@ impl Sim {
         self.drag(step);
         self.gas(step);
         self.seconds.gas += clock.elapsed().as_secs_f64();
+        self.cool();
         self.record_growth();
         self.record_moons();
     }
@@ -244,6 +248,7 @@ impl Sim {
         self.velocity.push(velocity);
         self.mass.push(mass);
         self.matter.push(matter);
+        self.heat.push(0.0);
         self.id.push(id);
         self.pull.push([0.0; 3]);
         self.previous.push(position);
@@ -255,6 +260,7 @@ impl Sim {
         keep_rest(&mut self.velocity, gone);
         keep_rest(&mut self.mass, gone);
         keep_rest(&mut self.matter, gone);
+        keep_rest(&mut self.heat, gone);
         keep_rest(&mut self.id, gone);
         keep_rest(&mut self.pull, gone);
         keep_rest(&mut self.previous, gone);

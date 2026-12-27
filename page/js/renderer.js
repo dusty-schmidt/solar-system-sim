@@ -1,27 +1,28 @@
 import { MAX_ZOOM } from './camera.js';
-import { bodyColor } from './colors.js';
+import { bodyColors, chance, gassy, veiled } from './colors.js';
 import { matching } from './engine.js';
 import { drawLabels, highlighted } from './labels.js';
 import { EARTH } from './settings.js';
+import { paintBody } from './surfaces.js';
 // Draws the view from above. The simulation itself is 3D.
 // The graphics chip draws all bodies in one go, through WebGL: it gets lists of places, sizes and colours, and the two small programs
-// below run on it. Drawing thousands of circles one by one is too much for a phone. The names go on a second canvas on top.
+// below, and those in surfaces.js, run on it. Drawing thousands of circles one by one is too much for a phone. The names go on a second canvas on top.
 
 // Sizes are for the eye. At true scale the star would be a tenth of a pixel wide, and nothing else could be seen. But the order is right: the
 // star is the largest by far, and Jupiter comes next.
 // The star grows and shrinks with the zoom, and leaves the empty middle of the disk open, so that the inner bodies are clear of it and its light.
 // Far zoomed in it grows more slowly than the distances around it, and gets close to its true size.
-const STAR = 0.5, SMALLEST_STAR = 3.5; // its radius, as part of the empty middle; and in page pixels
+const STAR = 0.62, SMALLEST_STAR = 4.5; // its radius, as part of the empty middle; and in page pixels
 const SLOWER = 30; // from this radius on, in page pixels, it grows only as the square root of the zoom
-const GLOW = 2.6; // how far the light around it reaches, in star radii
+const GLOW = 2; // how far the light around it reaches, in star radii
 const starRadius = (rIn, scale) => { const r = Math.max(SMALLEST_STAR, STAR * rIn * scale); return r < SLOWER ? r : Math.sqrt(r * SLOWER); };
-const FULL = 19; // star radius at which the other bodies stop growing along, or they would cover their neighbours
+const FULL = 26; // star radius at which the other bodies stop growing along, or they would cover their neighbours
 // From close by they grow again, so that there is something to look at. More slowly than the distances, so that a planet lets go of its moons.
 const CLOSE = 1500, GROW = 0.7; // from how many pixels per AU on, and with which power of the zoom
 const LARGEST = 150; // radius in page pixels
 const CLEAR = 0.5; // a planet fills at most this part of the way to its innermost moon
 const LOOK = 80, LOOK_PART = 0.17; // radius of a planet that is looked at from close by: in page pixels, and at most as part of the view
-const JUPITER = 0.7, JUPITER_MASS = 318 * EARTH; // radius of a body of this mass, in star radii (really 0.1)
+const JUPITER = 0.4, JUPITER_MASS = 318 * EARTH; // radius of a body of this mass, in star radii (really 0.1)
 const FLATTER = 0.2; // radius grows as mass to this power (really about a third), or small bodies would vanish next to large ones
 const SMALLEST = 0.75; // radius in page pixels
 // Zoomed out so far that the star has its smallest size, the smallest dots shrink a little too, or a crowded disk would run together.
@@ -29,43 +30,31 @@ const FINEST = 0.6; // and this is the least of SMALLEST that is left
 const smallestDot = (rIn, scale) => SMALLEST * Math.min(1, Math.max(FINEST, Math.sqrt(STAR * rIn * scale / SMALLEST_STAR)));
 // What sets a planet apart from the small bodies: it is at least this many times larger than the smallest dot, is brighter, has a thin
 // dark ring that keeps it apart from a crowd behind it, and has a day and a night side once it is large enough on the screen. Small bodies are dimmer. A body gets there little by little as it grows, from a tenth of a planet's mass on.
-const PLANET = 2.6, RING = 0.8; // smallest radius in smallest dots; width of the ring in page pixels
+const PLANET = 2.3, RING = 0.8; // smallest radius in smallest dots; width of the ring in page pixels
 const DULL = 0.65; // brightness of the small bodies
 const DIM = 0.3; // brightness of all others while some bodies are highlighted
 const planetLike = (mass, planet) => { const t = Math.min(1, Math.max(0, 1 + Math.log10(mass / planet))); return t * t * (3 - 2 * t); };
 const bodyRadius = mass => JUPITER * Math.min(1, (mass / JUPITER_MASS) ** FLATTER);
+const LOOKS = ['m', 'gas', 'origin', 'glow', 'warmth', 'air', 'sea', 'ice']; // a body with the same of all these looks the same
 const SKY = [5, 7, 13].map(v => v / 255); // the background
 const SHARPEST = 2; // screen pixels per page pixel; phones often have 3, but the eye hardly sees that
 
 // Runs once for each body: where on the screen, and how large. The screen goes from -1 to 1 in both directions.
 const PLACE = `
   const float PLANET = ${PLANET.toFixed(2)}, DULL = ${DULL.toFixed(2)};
-  attribute vec2 place; attribute float radius; attribute float planet; attribute vec3 color; attribute float light;
-  uniform vec2 center, zoom; uniform float full, smallest, largest; uniform mediump float ring;
-  varying vec3 tint; varying float pixels, size, grown; varying vec2 sunward;
+  attribute vec2 place, body; attribute vec3 color, land, sort; attribute vec4 look; attribute float light;
+  uniform vec2 center, zoom; uniform float full, smallest, largest; uniform highp float ring;
+  varying vec3 tint, ground; varying vec4 state; varying vec3 kind; varying float pixels, size, grown, lit; varying vec2 sunward;
   void main() {
     gl_Position = vec4((place - center) * zoom, 0.0, 1.0);
+    float radius = body.x, planet = body.y;
     size = min(largest, max(smallest * mix(1.0, PLANET, planet), radius * full));
     pixels = 2.0 * (size + ring) + 1.0;
     gl_PointSize = pixels;
-    grown = planet; tint = light * mix(color * DULL, mix(color, vec3(1.0), 0.2), planet);
+    grown = planet; tint = light * mix(color * DULL, mix(color, vec3(1.0), 0.12), planet);
+    ground = land; lit = light; kind = sort; state = vec4(look.x * 25500.0, look.yzw); // the heat was packed in steps of 100 degrees
     sunward = vec2(-place.x, place.y) / max(length(place), 0.001); // on the screen y points down
   }`;
-// Runs for each pixel of the square around a body, and leaves out what is outside the circle. The edge fades over one pixel.
-const PAINT = `
-  precision mediump float;
-  const vec3 SKY = vec3(${SKY.map(v => v.toFixed(3))});
-  uniform mediump float ring;
-  varying vec3 tint; varying float pixels, size, grown; varying vec2 sunward;
-  void main() {
-    vec2 from = (gl_PointCoord - 0.5) * pixels; float middle = length(from); // distance from the middle
-    float inside = clamp(size + 0.5 - middle, 0.0, 1.0), ringed = clamp(size + ring + 0.5 - middle, 0.0, 1.0);
-    float day = clamp(0.8 + 0.6 * dot(from, sunward) / size, 0.25, 1.0); // brightest on the side of the star
-    float round = grown * smoothstep(8.0, 20.0, size); // on a dot of a few pixels, a night side would only look like a piece missing
-    float covered = mix(inside, ringed, grown);
-    gl_FragColor = vec4(tint * mix(1.0, day, round) * inside + SKY * (covered - inside), covered);
-  }`;
-
 // The star has its own two programs, which draw a square: a chip can only draw points up to a limited size, and leaves out one whose middle is
 // off the screen. It is white in the middle and yellow at the edge, and its light fades away around it.
 const PLACE_STAR = `
@@ -97,9 +86,9 @@ export class Renderer {
   }
   prepare() {
     const { gl } = this;
-    this.bodies = this.program(PLACE, PAINT, { place: 0, radius: 1, planet: 2, color: 3, light: 5 }, ['center', 'zoom', 'full', 'smallest', 'largest', 'ring']);
+    this.bodies = this.program(PLACE, paintBody(SKY), { place: 0, body: 1, land: 2, color: 3, light: 5, look: 6, sort: 7 }, ['center', 'zoom', 'full', 'smallest', 'largest', 'ring']);
     this.star = this.program(PLACE_STAR, PAINT_STAR, { corner: 4 }, ['center', 'zoom', 'screen', 'star']);
-    this.lists = Object.fromEntries([['place', 2, gl.FLOAT], ['radius', 1, gl.FLOAT], ['planet', 1, gl.FLOAT], ['color', 3, gl.UNSIGNED_BYTE], ['corner', 2, gl.FLOAT], ['light', 1, gl.FLOAT]].map(([name, count, type], at) => {
+    this.lists = Object.fromEntries([['place', 2, gl.FLOAT], ['body', 2, gl.FLOAT], ['land', 3, gl.UNSIGNED_BYTE], ['color', 3, gl.UNSIGNED_BYTE], ['corner', 2, gl.FLOAT], ['light', 1, gl.FLOAT], ['look', 4, gl.UNSIGNED_BYTE], ['sort', 3, gl.UNSIGNED_BYTE]].map(([name, count, type], at) => {
       const buffer = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, buffer); gl.enableVertexAttribArray(at);
       gl.vertexAttribPointer(at, count, type, type === gl.UNSIGNED_BYTE, 0, 0); // colours from 0-255 to 0-1
@@ -186,21 +175,24 @@ export class Renderer {
   // Sizes and colours change only when a body does. In a young disk that is several times a second, and then usually one body of thousands, so
   // the looks of the others are kept. On a phone, working them all out again would stop the picture for a moment each time.
   sendLooks(f) {
-    const n = f.m.length, known = this.iceLine === f.cfg.iceLine && this.looks, looks = { of: f, radius: new Float32Array(n), color: new Uint8Array(3 * n) };
-    const planet = new Float32Array(n), places = known ? matching(known.of.id, f.id) : null, small = [], large = [];
+    const n = f.m.length, known = this.iceLine === f.cfg.iceLine && this.looks, places = known ? matching(known.of.id, f.id) : null;
+    const lists = { body: new Float32Array(2 * n), land: new Uint8Array(3 * n), color: new Uint8Array(3 * n), look: new Uint8Array(4 * n), sort: new Uint8Array(3 * n) };
+    const small = [], large = [];
     for (let i = 0; i < n; i++) {
-      const j = places ? places[i] : i, to = 3 * i, from = 3 * j;
-      if (known && j >= 0 && known.of.m[j] === f.m[i] && known.of.gas[j] === f.gas[i] && known.of.origin[j] === f.origin[i]) {
-        looks.radius[i] = known.radius[j];
-        for (let k = 0; k < 3; k++) looks.color[to + k] = known.color[from + k];
+      const j = places ? places[i] : i;
+      if (known && j >= 0 && LOOKS.every(name => known.of[name][j] === f[name][i])) {
+        for (const name in lists) { const list = lists[name], wide = list.length / n; for (let k = 0; k < wide; k++) list[wide * i + k] = known.lists[name][wide * j + k]; }
       } else {
-        looks.radius[i] = bodyRadius(f.m[i]);
-        looks.color.set(bodyColor(f.id[i], f.origin[i] / f.cfg.iceLine, f.gas[i] / f.m[i]), to);
+        const planet = f.m[i] > 0.1 * f.planet ? planetLike(f.m[i], f.planet) : 0, { land, all } = bodyColors(f, i, planet);
+        lists.body.set([bodyRadius(f.m[i]), planet], 2 * i);
+        lists.land.set(land, 3 * i); lists.color.set(all, 3 * i);
+        lists.look.set([f.glow[i], f.air[i], f.sea[i], f.ice[i]], 4 * i);
+        lists.sort.set([gassy(f.gas[i] / f.m[i]), veiled(f.air[i] / 255, 10 * f.warmth[i]), chance(f.id[i], 5)].map(v => 255 * v), 3 * i); // the last makes its pattern its own
       }
-      if (f.m[i] > 0.1 * f.planet) { planet[i] = planetLike(f.m[i], f.planet); large.push(i); } else small.push(i);
+      (f.m[i] > 0.1 * f.planet ? large : small).push(i);
     }
-    this.masses = f.m; this.iceLine = f.cfg.iceLine; this.looks = looks; this.radius = looks.radius;
-    for (const [name, list] of Object.entries({ radius: looks.radius, planet, color: looks.color })) this.send(name, list, this.gl.STATIC_DRAW);
+    this.masses = f.m; this.iceLine = f.cfg.iceLine; this.looks = { of: f, lists }; this.radius = lists.body.filter((_, k) => k % 2 === 0);
+    for (const name in lists) this.send(name, lists[name], this.gl.STATIC_DRAW);
     large.sort((a, b) => f.m[a] - f.m[b]); // the heaviest last, so no small body covers a planet
     this.gl.bufferData(this.gl.ELEMENT_ARRAY_BUFFER, Uint16Array.from(small.concat(large)), this.gl.STATIC_DRAW);
   }

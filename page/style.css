@@ -104,7 +104,6 @@ input[type=number] { flex: none; width: 76px }
 #numbers td:last-child { padding-left: 12px; text-align: right }
 #colors { height: 8px; border-radius: 4px }
 .ends { display: flex; justify-content: space-between; color: var(--quiet) }
-.gas { color: #c878ff }
 
 #detail .link { padding: 0; border: 0; background: none; color: var(--link); text-decoration: underline }
 .actions { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px }
