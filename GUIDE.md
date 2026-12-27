@@ -48,7 +48,9 @@ Everything is in `engine/src/`. Start with `settings.rs` and `sim.rs`; the other
 | `energy.rs` | the books: is anything lost? |
 | `heat.rs` | how hot each body is: hits warm it, then it cools |
 | `inside.rs` | the layers of a body, from the metal core to the gas on top |
-| `surface.rs` | what a planet has on its surface: air, seas, ice or clouds |
+| `air.rs` | where the air of a planet comes from, what carries it off, and how much of the ground water covers |
+| `climate.rs`, `climate_fits.rs` | how warm the ground gets with that air, and whether water is sea, ice or steam |
+| `surface.rs` | heat, air and climate put together: what a planet looks like |
 | `materials.rs`, `history.rs`, `biography.rs` | what bodies are made of, what happened to them, and both for one body as shown on the page |
 | `save.rs` | saving a run and loading it |
 | `show.rs` | keeps the run going at the chosen speed, and makes the pictures for the page |

@@ -1,4 +1,5 @@
 //! Saving a run to a file and going on with it later. The file is JSON. Version 9, which the browser version wrote too, can still be loaded.
+use crate::air::Air;
 use crate::card::Card;
 use crate::gas::Gas;
 use crate::history::History;
@@ -73,6 +74,8 @@ struct Lists {
     co: Vec<f64>,
     #[serde(default)]
     heat: Vec<f64>,
+    #[serde(default)]
+    air: Vec<Air>,
 }
 
 impl Lists {
@@ -96,6 +99,7 @@ impl Lists {
             co2: part(|m| m.co2),
             co: part(|m| m.co),
             heat: heat.to_vec(),
+            air: Vec::new(),
         }
     }
 
@@ -197,7 +201,7 @@ impl Sim {
             events: self.events.iter().map(|(t, text)| Event { t: *t, text: text.clone() }).collect(),
             state: State { collisions: Collisions { bounces: self.bounces }, gas: self.gas.clone(), history: self.history.clone() },
             id: self.id.clone(),
-            bodies: Lists::new(&self.position, &self.velocity, &self.mass, &self.matter, &self.heat),
+            bodies: Lists { air: self.air.clone(), ..Lists::new(&self.position, &self.velocity, &self.mass, &self.matter, &self.heat) },
         })
         .unwrap()
     }
@@ -246,6 +250,12 @@ impl Sim {
             sim.add_body(position, velocity, mass, matter, save.id[i]);
         }
         sim.heat = save.bodies.heat;
+        if save.bodies.air.len() == n {
+            sim.air = save.bodies.air;
+        } else {
+            // Before version 1.25 it was not followed. Let all of it be out, and the star take what a planet cannot hold.
+            sim.air.iter_mut().for_each(|air| *air = Air { inside: 0.0, out: air.inside });
+        }
         sim.star_mass = save.star_mass;
         sim.average_mass = save.m0;
         sim.time = save.t;

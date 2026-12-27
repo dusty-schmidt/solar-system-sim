@@ -2,7 +2,7 @@
 //!
 //! Sources: Lodders 2003 (ApJ 591, 1220) for rock, metal and gas, and the temperatures at which they melt away;
 //! Oberg et al. 2011 (ApJL 743, L16), Table 1, for carbon and ices. Combining the two is OUR ASSUMPTION.
-use crate::disk::{climb, iciness};
+use crate::disk::iciness;
 use crate::settings::Settings;
 use serde::{Deserialize, Serialize};
 use std::ops::AddAssign;
@@ -111,20 +111,18 @@ pub fn disk_temperature(distance: f64, ice_line: f64) -> f64 {
     170.0 * (ice_line / distance).sqrt()
 }
 
-/// Rock from inside the snow line is not quite dry. ASSUMPTION: this part of it is water, at and beyond this many snow lines from the star, and closer in it is
-/// less, as distance^4. At 1 AU that gives about as much as the Earth has. Sources: PHYSICS.md, Surfaces.
-const IN_ROCK: (f64, f64) = (1e-3, 0.6);
+/// Rock is not quite dry. This part of it is water: the least that was measured in the meteorites that are most like the Earth (Piani et al. 2020).
+const IN_ROCK: f64 = 8e-4;
 
-/// Close to the star the young disk was once so hot that most carbon and sulfur turned into gas and never came back. This part of them was left there
-/// (chosen so that a planet at 1 AU gets as much as the Earth has). ASSUMPTION: from the first to the second distance, in snow lines, it climbs to all of it.
+/// Close to the star the young disk was once so hot that most carbon and sulfur turned into gas and never came back. This part of them was left:
+/// as much as the Earth has. The farther out a body formed, the more ice it has, and just as much more carbon and sulfur.
 const CARBON_LEFT: f64 = 0.03;
 const SULFUR_LEFT: f64 = 0.08;
-const BURNED_OFF: (f64, f64) = (0.4, 1.2);
 
 /// What solids from this distance are made of: the materials that are solid at the temperature there.
 pub fn solids_at(s: &Settings, distance: f64, mass: f64) -> Matter {
     let frozen = mass * s.ice_fraction * iciness(s, distance);
-    let ice = frozen + (mass - frozen) * IN_ROCK.0 * (distance / (IN_ROCK.1 * s.ice_line)).min(1.0).powi(4);
+    let ice = frozen + (mass - frozen) * IN_ROCK;
     let material = |key: &str| MATERIALS.iter().find(|m| m.key == key).unwrap();
 
     // The ices: those that are solid here share the ice between them.
@@ -135,7 +133,7 @@ pub fn solids_at(s: &Settings, distance: f64, mass: f64) -> Matter {
 
     // The rest, for every atom of silicon. When iron sulfide breaks up only the sulfur is lost, and its iron joins the metal
     // (which counts as iron with 11% nickel, so there is slightly too much nickel).
-    let left = |least: f64| least + (1.0 - least) * climb(distance / s.ice_line, BURNED_OFF.0, BURNED_OFF.1);
+    let left = |least: f64| least + (1.0 - least) * iciness(s, distance);
     let sulfide = material("sulfide").total_mass() * left(SULFUR_LEFT);
     let organics = material("organics").total_mass() * left(CARBON_LEFT);
     let metal = material("metal").total_mass() + material("sulfide").mass_of("Fe") * (1.0 - left(SULFUR_LEFT));
@@ -183,7 +181,7 @@ mod tests {
         {
             assert!((of(1.0, name) - real).abs() < margin, "{name}: {}", of(1.0, name));
         }
-        assert!(of(2.0, "C") > 5.0 * of(1.0, "C") && of(8.0, "O") < 0.6);
+        assert!(of(2.7, "C") > 5.0 * of(1.0, "C") && of(8.0, "O") < 0.6);
         for distance in [0.3, 1.0, 2.0, 3.0, 8.0, 100.0, 500.0] {
             assert!((elements(distance).iter().sum::<f64>() - 1.0).abs() < 1e-12, "nothing gets lost");
         }

@@ -167,6 +167,7 @@ impl Sim {
 
     /// The merged body is at the average position and has the average velocity, where the heavier one counts for more.
     fn merge(&mut self, big: usize, small: usize) {
+        self.blow_off_air(big, small);
         let mass = self.mass[big] + self.mass[small];
         if self.has_grown(small) {
             let gain = (100.0 * self.mass[small] / self.mass[big]).max(1.0);
@@ -181,6 +182,10 @@ impl Sim {
         self.mix_heat(big, share, self.heat[small]);
         let matter = self.matter[small];
         self.matter[big] += matter;
+        let more = self.air[small];
+        self.air[big].inside += more.inside;
+        self.air[big].out += more.out;
+        self.climate[big] = None;
         self.mergers += 1;
     }
 

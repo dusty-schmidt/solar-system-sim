@@ -28,7 +28,7 @@ pub struct Start {
 }
 
 /// Climbs smoothly from 0 at one distance to 1 at another. Nothing in a disk of gas and dust starts or stops at an exact line.
-pub fn climb(distance: f64, from: f64, to: f64) -> f64 {
+fn climb(distance: f64, from: f64, to: f64) -> f64 {
     if from >= to {
         return if distance >= from { 1.0 } else { 0.0 };
     }

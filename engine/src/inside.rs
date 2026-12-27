@@ -3,19 +3,9 @@
 //! Heavy things sink when a body melts, and all bodies start out molten here. So no body has to remember its layers: they follow from what it is made of.
 //! What the layers change is what a hard hit takes away: the outside first. Sources and assumptions: PHYSICS.md, Inside.
 use crate::materials::{Kind, Matter};
-use crate::settings::EARTH;
-use crate::sim::Sim;
 
 /// From the middle outwards, with the density of each in kg per cubic metre deep inside a planet. The first two are those of the Earth.
 const LAYERS: [(Kind, f64); 4] = [(Kind::Metal, 11_000.0), (Kind::Rock, 4_450.0), (Kind::Ice, 1_500.0), (Kind::Gas, 1_300.0)];
-
-/// A field is made by liquid metal that is stirred because the core loses heat. ASSUMPTION: that lasts this many years in a planet like the Earth, and in a
-/// lighter one shorter in proportion to its mass. For Mars that gives 0.9 billion years: its field was still there 0.8 billion years after it formed.
-const FIELD_LASTS: f64 = 8e9;
-/// With less metal than this part of the mass there is no core to speak of.
-const NO_CORE: f64 = 0.02;
-/// Lighter planets than this, in Earths, have a weak field at most: that of Mercury is a hundredth of ours.
-const WEAK_BELOW: f64 = 0.2;
 
 impl Matter {
     /// Mass of the metal, the rock with its carbon, the water and ice, and the gas.
@@ -56,24 +46,6 @@ impl Matter {
             (*kind, (inside / whole).cbrt())
         });
         ends.collect()
-    }
-}
-
-impl Sim {
-    /// Does it have a magnetic field? Only a rough guess: it also depends on how the rock above the core moves, and that cannot be known here.
-    pub fn magnetic_field(&self, i: usize) -> &'static str {
-        let (mass, earths) = (self.mass[i], self.mass[i] / EARTH);
-        let age = self.settings.gas_pace() * self.time; // everything inside a planet is sped up as much as its growth
-        let [metal, _, _, gas] = self.matter[i].layers(mass);
-        if gas > 0.5 * mass {
-            "Strong" // made in the gas itself, which conducts under so much pressure
-        } else if metal < NO_CORE * mass || age > FIELD_LASTS * earths {
-            "None"
-        } else if earths < WEAK_BELOW {
-            "Weak"
-        } else {
-            "Likely"
-        }
     }
 }
 

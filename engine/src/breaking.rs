@@ -3,6 +3,7 @@
 //!
 //! What counts is the energy of the hit for each kilogram of the two bodies. Gravity pulls the rubble together again, so it takes more to break a heavy
 //! body than a light one. At the `threshold` half of the mass flies off for good.
+use crate::air::Air;
 use crate::collisions::rock_radius;
 use crate::history::Break;
 use crate::settings::*;
@@ -95,6 +96,9 @@ impl Sim {
         self.mass[i] = left;
         let lost = matter.outside(before, before - left);
         self.matter[i] = matter.without(&lost);
+        let air = self.air[i];
+        self.air[i] = air.part(left / before);
+        self.climate[i] = None;
 
         // Far enough out not to touch each other or the body, and with the speed they have there on their way out.
         let distance = 1.1 * (self.radius(left) + self.radius(piece)).max(count * self.radius(piece) / PI);
@@ -106,6 +110,7 @@ impl Sim {
             let (position, velocity) = (along(self.position[i], distance, way), along(self.velocity[i], speed, way));
             self.add_body(position, velocity, piece, lost.part(1.0 / count), first + k);
             *self.heat.last_mut().unwrap() = self.heat[i];
+            *self.air.last_mut().unwrap() = Air { inside: (1.0 - left / before) / count * air.inside, out: 0.0 }; // the air around it is lost
         }
         let merges = self.history.merges.len();
         self.history.breaks.push(Break { year: self.time, body: self.id[i], before, left, first, count: count as u32, merges });

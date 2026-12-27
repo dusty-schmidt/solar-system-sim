@@ -15,6 +15,8 @@ const KEPT: f64 = 0.5;
 /// Everything in degrees above the surroundings. The starting bodies are molten (ASSUMPTION), and hotter than HOTTEST rock becomes vapour.
 const MOLTEN: f64 = 1600.0;
 const HOTTEST: f64 = 4000.0;
+/// From this many degrees on rock is soft or liquid.
+pub const MELTS: f64 = 1200.0;
 /// Aluminium-26: what all of it gives, in joules per kilogram of rock, and the time in years in which a third of it is left (a half-life of 717,000).
 const ALUMINIUM: f64 = 6.9e6;
 const ALUMINIUM_TAU: f64 = 1.034e6;

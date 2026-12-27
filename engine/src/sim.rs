@@ -7,7 +7,9 @@
 //!
 //! This is the "Wisdom-Holman" method. It allows long steps without orbits slowly growing or shrinking.
 //! Between those come close passes, collisions and the gas, each in its own file.
+use crate::air::Air;
 use crate::card::Card;
+use crate::climate::Climate;
 use crate::close_passes::{Group, Touch};
 use crate::disk::make_disk;
 use crate::gas::Gas;
@@ -31,10 +33,12 @@ pub struct Sim {
     pub velocity: Vec<Vector>, // from the centre of mass of everything, which the star moves around a little too
     pub mass: Vec<f64>,
     pub matter: Vec<Matter>,
-    pub heat: Vec<f64>,        // degrees that the inside is warmer than the surroundings, if it were all rock
-    pub id: Vec<u32>,          // stays the same when other bodies disappear and the lists get shorter
-    pub pull: Vec<Vector>,     // of all other bodies together: change of velocity per year
-    pub previous: Vec<Vector>, // position at the start of this step
+    pub heat: Vec<f64>,                // degrees that the inside is warmer than the surroundings, if it were all rock
+    pub air: Vec<Air>,                 // gases in it and around it
+    pub climate: Vec<Option<Climate>>, // of planets, as last worked out
+    pub id: Vec<u32>,                  // stays the same when other bodies disappear and the lists get shorter
+    pub pull: Vec<Vector>,             // of all other bodies together: change of velocity per year
+    pub previous: Vec<Vector>,         // position at the start of this step
 
     pub star_mass: f64,
     pub gas: Gas,
@@ -99,6 +103,8 @@ impl Sim {
             mass: Vec::new(),
             matter: Vec::new(),
             heat: Vec::new(),
+            air: Vec::new(),
+            climate: Vec::new(),
             id: Vec::new(),
             pull: Vec::new(),
             previous: Vec::new(),
@@ -159,6 +165,8 @@ impl Sim {
         self.gas(step);
         self.seconds.gas += clock.elapsed().as_secs_f64();
         self.cool();
+        self.breathe();
+        self.work_out_climates();
         self.record_growth();
         self.record_moons();
         self.look_for_late_stage();
@@ -253,6 +261,8 @@ impl Sim {
         self.mass.push(mass);
         self.matter.push(matter);
         self.heat.push(0.0);
+        self.air.push(Air::in_rock(&matter));
+        self.climate.push(None);
         self.id.push(id);
         self.pull.push([0.0; 3]);
         self.previous.push(position);
@@ -265,6 +275,8 @@ impl Sim {
         keep_rest(&mut self.mass, gone);
         keep_rest(&mut self.matter, gone);
         keep_rest(&mut self.heat, gone);
+        keep_rest(&mut self.air, gone);
+        keep_rest(&mut self.climate, gone);
         keep_rest(&mut self.id, gone);
         keep_rest(&mut self.pull, gone);
         keep_rest(&mut self.previous, gone);

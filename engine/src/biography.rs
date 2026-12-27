@@ -155,7 +155,7 @@ impl Sim {
             },
             "moonOf": moon_of, "moons": moons,
             "layers": self.matter[i].layer_ends(mass).into_iter().map(|(kind, end)| json!({ "kind": kind, "end": end })).collect::<Vec<_>>(),
-            "field": self.magnetic_field(i),
+            "air": self.can_have_air(i).then(|| self.air_above(i)),
             "materials": materials, "elements": elements,
             "temperature": temperature, "surface": surface, "heat": self.glow(i),
             "born": born, "zones": zones.map(|_| (0..ZONES).map(zone_list).collect::<Vec<_>>()),
@@ -163,6 +163,14 @@ impl Sim {
             "pieceOf": piece_of.map(|b| json!({ "id": b.body, "t": b.year })), "breaks": breaks.len(),
             "growth": growth, "impacts": impacts, "mergers": mergers,
         })
+    }
+
+    /// What the air above each piece of ground weighs, in bar, and the share of each gas in it.
+    fn air_above(&self, i: usize) -> Value {
+        let climate = self.climate(i, self.star_velocity());
+        let bars = climate.pressure();
+        let gases = [("Carbon dioxide", climate.carbon), ("Steam", climate.steam), ("Nitrogen and others", climate.nitrogen)];
+        json!({ "bars": bars, "gases": gases.iter().filter(|g| g.1 > 0.0).map(|g| json!({ "name": g.0, "share": g.1 / bars })).collect::<Vec<_>>() })
     }
 
     /// One moon as the page draws it: its orbit around the planet, and where it is on it now.
