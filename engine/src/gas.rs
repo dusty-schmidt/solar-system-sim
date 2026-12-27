@@ -12,6 +12,11 @@ use crate::vectors::*;
 use serde::{Deserialize, Serialize};
 use std::f64::consts::PI;
 
+/// A core has gas around it from the start. What keeps that from shrinking and drawing in more is heat, and the heat comes from rock and ice that keep
+/// falling in. With this much of it, in Earths per year, a core of 10 Earths can just hold up its gas. Lighter ones can with less: the mass goes as the
+/// rain to the power 0.25 (Ikoma et al. 2000; they give 0.2 to 0.3). So a core starts to pull in gas when it is heavy, or when nothing falls in any more.
+const RAIN_FOR_TEN: f64 = 1e-6;
+const RAIN_POWER: f64 = 0.25;
 /// How fast the gas around a core cools, which makes room for more: a core of one Earth mass becomes 2.7 times as heavy in this many years, and heavier
 /// ones much faster (Ikoma, Nakazawa & Emori 2000, ApJ 537, 1013). ASSUMPTION: as much dust in that gas as between the stars.
 const COOLING: f64 = 1e8;
@@ -29,6 +34,17 @@ pub struct Gas {
     pub first_giant: bool,
 }
 
+/// How many years a planet of this mass needs for that, at the real pace.
+fn cooling_time(mass: f64) -> f64 {
+    COOLING * (mass / EARTH).powf(-2.5)
+}
+
+/// What `solids` that just fell onto a planet of this mass add to its rain. Bodies here are few and large, and stand for many small ones. The gas
+/// remembers the heat for as long as it takes to cool, so the rain is an average over that time.
+pub fn rain_of(solids: f64, mass: f64) -> f64 {
+    solids / EARTH / cooling_time(mass)
+}
+
 impl Sim {
     pub fn gas(&mut self, years: f64) {
         // With less gas to pull on the bodies, they are held less tightly. The books must know.
@@ -42,6 +58,10 @@ impl Sim {
     }
 
     fn grow_giants(&mut self, years: f64) {
+        let pace = self.settings.gas_pace();
+        for (rain, mass) in self.rain.iter_mut().zip(&self.mass) {
+            *rain *= (-years * pace / cooling_time(*mass)).exp();
+        }
         let growing = self.inflows(years);
         if growing.is_empty() {
             return;
@@ -94,9 +114,7 @@ impl Sim {
             return Vec::new();
         }
         let mut flow = self.gas_flow(years);
-        let mut growing: Vec<usize> = (0..self.count())
-            .filter(|&i| self.mass[i] - self.matter[i].gas >= s.crit_core && self.has_gas_at(length(self.position[i])))
-            .collect();
+        let mut growing: Vec<usize> = (0..self.count()).filter(|&i| self.cools(i) && self.has_gas_at(length(self.position[i]))).collect();
         if growing.is_empty() || flow <= 0.0 {
             return Vec::new();
         }
@@ -105,13 +123,18 @@ impl Sim {
         let caught = |i: usize| {
             let mass = self.mass[i];
             // At first the gas around the planet must cool before there is room for more. The heavier the planet, the faster that goes.
-            let growth_time = COOLING * (mass / EARTH).powf(-2.5) / s.gas_pace();
+            let growth_time = cooling_time(mass) / s.gas_pace();
             let room = mass * (years / growth_time).min(1.0).exp_m1();
             let more = room.min(flow * self.share_caught(mass, length(self.position[i])));
             flow -= more;
             (i, more)
         };
         growing.into_iter().map(caught).collect()
+    }
+
+    /// Whether the rain on this planet is too weak to hold up its gas.
+    fn cools(&self, i: usize) -> bool {
+        self.mass[i] / EARTH > 10.0 * (self.rain[i] / RAIN_FOR_TEN).powf(RAIN_POWER)
     }
 
     /// Which part of the gas that flows past a planet of this mass ends up in it (formulas 1 to 4 and 25 to 28 of Tanaka et al. 2020).

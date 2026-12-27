@@ -76,6 +76,8 @@ struct Lists {
     #[serde(default)]
     heat: Vec<f64>,
     #[serde(default)]
+    rain: Vec<f64>,
+    #[serde(default)]
     air: Vec<Air>,
     #[serde(default)]
     climate: Vec<Option<Climate>>,
@@ -102,6 +104,7 @@ impl Lists {
             co2: part(|m| m.co2),
             co: part(|m| m.co),
             heat: heat.to_vec(),
+            rain: Vec::new(),
             air: Vec::new(),
             climate: Vec::new(),
         }
@@ -204,6 +207,7 @@ impl Sim {
             state: State { collisions: Collisions { bounces: self.bounces }, gas: self.gas.clone(), history: self.history.clone() },
             id: self.id.clone(),
             bodies: Lists {
+                rain: self.rain.clone(),
                 air: self.air.clone(),
                 climate: self.climate.clone(),
                 ..Lists::new(&self.position, &self.velocity, &self.mass, &self.matter, &self.heat)
@@ -252,6 +256,9 @@ impl Sim {
             sim.add_body(position, velocity, mass, matter, save.id[i]);
         }
         sim.heat = save.bodies.heat;
+        if save.bodies.rain.len() == n {
+            sim.rain = save.bodies.rain; // not followed before version 1.28
+        }
         if save.bodies.air.len() == n && save.bodies.climate.len() == n {
             sim.air = save.bodies.air;
             sim.climate = save.bodies.climate;
