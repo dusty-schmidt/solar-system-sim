@@ -18,39 +18,46 @@ const FULL = 19; // star radius at which the other bodies stop growing along, or
 const JUPITER = 0.7, JUPITER_MASS = 318 * EARTH; // radius of a body of this mass, in star radii (really 0.1)
 const FLATTER = 0.2; // radius grows as mass to this power (really about a third), or small bodies would vanish next to large ones
 const SMALLEST = 0.75; // radius in page pixels
-// What sets a planet apart from the small bodies: it is at least this many times larger than the smallest dot, shines in its own colour, and has
-// a day and a night side once it is large enough on the screen. Small bodies are dimmer. A body gets there little by little as it grows, from a tenth of a planet's mass on.
-const PLANET = 2.2, HALO = 3.5; // smallest radius in SMALLEST, reach of the shine in planet radii
-const DULL = 0.75; // brightness of the small bodies
+// Zoomed out so far that the star has its smallest size, the smallest dots shrink a little too, or a crowded disk would run together.
+const FINEST = 0.6; // and this is the least of SMALLEST that is left
+const smallestDot = (rIn, scale) => SMALLEST * Math.min(1, Math.max(FINEST, Math.sqrt(STAR * rIn * scale / SMALLEST_STAR)));
+// What sets a planet apart from the small bodies: it is at least this many times larger than the smallest dot, is brighter, has a thin
+// dark ring that keeps it apart from a crowd behind it, and has a day and a night side once it is large enough on the screen. Small bodies are dimmer. A body gets there little by little as it grows, from a tenth of a planet's mass on.
+const PLANET = 2.6, RING = 0.8; // smallest radius in smallest dots; width of the ring in page pixels
+const DULL = 0.65; // brightness of the small bodies
 const DIM = 0.3; // brightness of all others while some bodies are highlighted
 const planetLike = (mass, planet) => { const t = Math.min(1, Math.max(0, 1 + Math.log10(mass / planet))); return t * t * (3 - 2 * t); };
 const bodyRadius = mass => JUPITER * Math.min(1, (mass / JUPITER_MASS) ** FLATTER);
+const SKY = [5, 7, 13].map(v => v / 255); // the background
 const SHARPEST = 2; // screen pixels per page pixel; phones often have 3, but the eye hardly sees that
 
 // Runs once for each body: where on the screen, and how large. The screen goes from -1 to 1 in both directions.
 const PLACE = `
-  const float PLANET = ${PLANET.toFixed(2)}, HALO = ${HALO.toFixed(2)}, DULL = ${DULL.toFixed(2)};
+  const float PLANET = ${PLANET.toFixed(2)}, DULL = ${DULL.toFixed(2)};
   attribute vec2 place; attribute float radius; attribute float planet; attribute vec3 color; attribute float light;
-  uniform vec2 center, zoom; uniform float full, smallest;
+  uniform vec2 center, zoom; uniform float full, smallest; uniform mediump float ring;
   varying vec3 tint; varying float pixels, size, grown; varying vec2 sunward;
   void main() {
     gl_Position = vec4((place - center) * zoom, 0.0, 1.0);
     size = max(smallest * mix(1.0, PLANET, planet), radius * full);
-    pixels = 2.0 * size * mix(1.0, HALO, planet) + 1.0;
+    pixels = 2.0 * (size + ring) + 1.0;
     gl_PointSize = pixels;
-    grown = planet; tint = light * mix(color * DULL, mix(color, vec3(1.0), 0.15), planet);
+    grown = planet; tint = light * mix(color * DULL, mix(color, vec3(1.0), 0.2), planet);
     sunward = vec2(-place.x, place.y) / max(length(place), 0.001); // on the screen y points down
   }`;
 // Runs for each pixel of the square around a body, and leaves out what is outside the circle. The edge fades over one pixel.
 const PAINT = `
   precision mediump float;
+  const vec3 SKY = vec3(${SKY.map(v => v.toFixed(3))});
+  uniform mediump float ring;
   varying vec3 tint; varying float pixels, size, grown; varying vec2 sunward;
   void main() {
     vec2 from = (gl_PointCoord - 0.5) * pixels; float middle = length(from); // distance from the middle
-    float inside = clamp(size + 0.5 - middle, 0.0, 1.0), shine = pow(clamp(1.0 - 2.0 * middle / pixels, 0.0, 1.0), 2.0);
+    float inside = clamp(size + 0.5 - middle, 0.0, 1.0), ringed = clamp(size + ring + 0.5 - middle, 0.0, 1.0);
     float day = clamp(0.8 + 0.6 * dot(from, sunward) / size, 0.25, 1.0); // brightest on the side of the star
     float round = grown * smoothstep(8.0, 20.0, size); // on a dot of a few pixels, a night side would only look like a piece missing
-    gl_FragColor = vec4(tint * mix(0.8 * grown * shine, mix(1.0, day, round), inside), inside);
+    float covered = mix(inside, ringed, grown);
+    gl_FragColor = vec4(tint * mix(1.0, day, round) * inside + SKY * (covered - inside), covered);
   }`;
 
 // The star has its own two programs, which draw a square: a chip can only draw points up to a limited size, and leaves out one whose middle is
@@ -84,7 +91,7 @@ export class Renderer {
   }
   prepare() {
     const { gl } = this;
-    this.bodies = this.program(PLACE, PAINT, { place: 0, radius: 1, planet: 2, color: 3, light: 5 }, ['center', 'zoom', 'full', 'smallest']);
+    this.bodies = this.program(PLACE, PAINT, { place: 0, radius: 1, planet: 2, color: 3, light: 5 }, ['center', 'zoom', 'full', 'smallest', 'ring']);
     this.star = this.program(PLACE_STAR, PAINT_STAR, { corner: 4 }, ['center', 'zoom', 'screen', 'star']);
     this.lists = Object.fromEntries([['place', 2, gl.FLOAT], ['radius', 1, gl.FLOAT], ['planet', 1, gl.FLOAT], ['color', 3, gl.UNSIGNED_BYTE], ['corner', 2, gl.FLOAT], ['light', 1, gl.FLOAT]].map(([name, count, type], at) => {
       const buffer = gl.createBuffer();
@@ -95,7 +102,7 @@ export class Renderer {
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); // the order to draw in
     this.send('corner', new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    gl.clearColor(5 / 255, 7 / 255, 13 / 255, 1);
+    gl.clearColor(...SKY, 1);
     this.masses = this.looks = this.lit = null; // send everything again
   }
   // Builds a program from its two parts. `lists`: the place of each list it reads. `uniforms`: the values that are the same for a whole drawing.
@@ -121,19 +128,19 @@ export class Renderer {
     if (this.masses !== f.m || this.iceLine !== f.cfg.iceLine) this.sendLooks(f);
     const lit = highlighted(f, view);
     this.sendLight(f, lit);
-    const { bodies, star } = this, starSize = starRadius(f.cfg.rIn, camera.scale), full = Math.min(FULL, starSize);
+    const { bodies, star } = this, starSize = starRadius(f.cfg.rIn, camera.scale), full = Math.min(FULL, starSize), smallest = smallestDot(f.cfg.rIn, camera.scale);
     const zoom = [2 * camera.scale / width, 2 * camera.scale / height];
     this.send('place', f.pos, gl.STREAM_DRAW);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.useProgram(bodies.program);
     gl.uniform2f(bodies.center, camera.cx, camera.cy); gl.uniform2f(bodies.zoom, ...zoom);
-    gl.uniform1f(bodies.full, full * sharpness); gl.uniform1f(bodies.smallest, SMALLEST * sharpness);
+    gl.uniform1f(bodies.full, full * sharpness); gl.uniform1f(bodies.smallest, smallest * sharpness); gl.uniform1f(bodies.ring, RING * sharpness);
     gl.drawElements(gl.POINTS, f.m.length, gl.UNSIGNED_SHORT, 0);
     gl.useProgram(star.program); // the star last, so no crowd of bodies hides it
     gl.uniform2f(star.center, camera.cx, camera.cy); gl.uniform2f(star.zoom, ...zoom);
     gl.uniform2f(star.screen, w, h); gl.uniform1f(star.star, starSize * sharpness);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    const text = this.text, radius = i => Math.max(SMALLEST * (f.m[i] >= f.planet ? PLANET : 1), full * this.radius[i]);
+    const text = this.text, radius = i => Math.max(smallest * (f.m[i] >= f.planet ? PLANET : 1), full * this.radius[i]);
     text.setTransform(sharpness, 0, 0, sharpness, 0, 0); text.clearRect(0, 0, width, height);
     drawLabels(text, f, view, width, height, radius, lit);
   }
