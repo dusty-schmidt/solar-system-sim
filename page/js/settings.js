@@ -23,17 +23,14 @@ export const BOXES = {
 // Starting points offered on the page. Each lists only what differs from the defaults. The heavy disks are packed less towards the star:
 // more material there only makes giants where rocky planets could be (results/NOTES.md).
 export const PRESETS = {
-  default: { label: 'Default', config: {} },
-  quick: { label: 'Quick look (few bodies)', config: { n: 300 } },
-  'quick-giants': { label: 'Quick giants', config: { n: 300, diskMass: 400 * EARTH, diskSlope: 1 } },
+  default: { label: 'Standard disk', config: {} },
+  small: { label: 'Everything starts small', config: { n: 10000, sizeRange: 10 } }, // the heaviest has 0.8 times the mass of the Moon
+  rubble: { label: 'Big bodies among rubble', config: { n: 5000, sizeRange: 10000 } },
+  giants: { label: 'Gas giants', config: { diskMass: 240 * EARTH, diskSlope: 1 } },
+  'quick-giants': { label: 'Gas giants, quick (300 bodies)', config: { n: 300, diskMass: 400 * EARTH, diskSlope: 1 } },
   slower: { label: 'Slower growth, closer to real', config: { radiusInflation: 10 } },
-  'slower-giants': { label: 'Slower growth, heavy disk', config: { radiusInflation: 10, diskMass: 240 * EARTH, diskSlope: 1 } },
-  'heavy-disk': { label: 'Heavy disk', config: { diskMass: 240 * EARTH, diskSlope: 1 } },
-  crowd: { label: 'Crowd (10,000 bodies)', config: { n: 10000 } },
-  equal: { label: 'Equal bodies', config: { sizeRange: 1 } },
-  rubble: { label: 'Planets among rubble (5,000 bodies)', config: { n: 5000, sizeRange: 10000 } },
-  'small-star': { label: 'Small star', config: { starMass: 0.5 } },
-  'big-star': { label: 'Big star', config: { starMass: 2 } },
+  'small-star': { label: 'Small star (half the Sun)', config: { starMass: 0.5 } },
+  'big-star': { label: 'Big star (twice the Sun)', config: { starMass: 2 } },
 };
 
 // The settings that have a box, with defaults for those that are not given.

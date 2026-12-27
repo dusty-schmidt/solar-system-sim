@@ -21,6 +21,8 @@ of 0.01 yr is too long to work out orbit and star one after the other. So:
 - All sizes at once: dN/dm ~ m^-1.6 (`sizeSlope`), the slope that simulations of planetesimals forming in clumps of pebbles give
   (Simon et al. 2016, arXiv:1512.00009: 1.6 +- 0.1). So most bodies are small and most of the mass is in the big ones.
 - The heaviest is 100 times the lightest (`sizeRange`, an ASSUMPTION; a real disk spans far more). Size does not depend on distance.
+- With a few thousand bodies the heaviest ones start far too heavy, because they share the mass of the whole disk. By default only 26% of the mass is in bodies lighter than the Moon,
+  and with a `sizeRange` of 10,000 and 5,000 bodies 15%. In the preset Everything starts small (10,000 bodies, `sizeRange` 10) it is all of it.
 - Not every pull is worked out in every step (engine/src/gravity.rs). Two bodies that pass close are followed in many small steps. A heavy body, one in ten at the start,
   pulls and is pulled in every step. Two light bodies farther apart, by far the most pairs, pull on each other every 4th step (`lightPullsEvery`), and then 4 times as strongly.
   A push every few steps is how the method works anyway (Saha & Tremaine 1994, AJ 108, 1962). Checks: results/NOTES.md. Runs from before version 1.15 go on with every pull in every step.
@@ -110,9 +112,9 @@ A planet's pull alone cannot keep a visitor: what a body gains in speed on the w
   formed (Oka et al. 2011, arXiv:1106.2682), kinds of asteroids are mixed across the belt (DeMeo & Carry 2014, arXiv:1408.2787), and disks
   seen around other stars fit a fading edge better than a cut-off one (Hughes et al. 2008, arXiv:0801.4763).
 - Solids: 30 Earth masses by default, close to the minimum-mass solar nebula out to 12 AU (about 29, from 7.1 and 30 g/cm^2
-  at 1 AU, falling as r^-1.5; Hayashi 1981). The Heavy disk preset has 240.
+  at 1 AU, falling as r^-1.5; Hayashi 1981). The preset Gas giants has 240.
 - How steeply the solids per area fall with distance is `diskSlope`, 1.5 by default as in Hayashi 1981. Then 2.1 of the 30 Earth masses start inside 1.5 AU, and 4.6 inside
-  the snow line; with 1, the default before version 1.13 and still that of the heavy presets, 0.9 and 2.4. The gas always falls as r^-1, because the simple rule for its pull needs that.
+  the snow line; with 1, the default before version 1.13 and still that of the presets with gas giants, 0.9 and 2.4. The gas always falls as r^-1, because the simple rule for its pull needs that.
 - Gas: 100 times the solids, spread as r^-1 out to 30 AU (gasExtent), decaying as exp(-t/gasTau), 3000 yr by default.
 - Star mass also moves the snow line as mass^2 and shortens the step for heavier stars, and disk mass sets the gas, unless
   iceLine, dt or gasDiskMass is given (engine/src/settings.rs). Above about 2.1 Suns nearly all of the disk is inside the snow line: little ice.

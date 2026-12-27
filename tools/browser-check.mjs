@@ -104,6 +104,8 @@ try {
   // Presets: pick one, change it, save it under a name, find it again after a restart of the engine, delete it.
   await main.choose('quick-giants');
   check((await main.value('n')) === '300' && (await main.value('diskMass')) === '400' && (await main.js('F.cfg.n')) === 2500, 'a preset fills in the settings and leaves the run alone');
+  await main.choose('small');
+  check((await main.value('sizeRange')) === '10' && (await main.text('#summary')).includes('the biggest 10x as heavy as the smallest'), 'the mix of sizes is one number');
   await main.choose('slower');
   check((await main.value('radiusInflation')) === '10' && (await main.text('#summary')).includes('10x too wide'), 'growth can be slowed down');
   await main.choose('quick-giants');
@@ -228,7 +230,7 @@ try {
   // A run saved to a file and loaded again.
   await main.js("URL.createObjectURL = blob => { window.saved = blob.text(); return '#'; }"); await main.press('export');
   check(await main.until('window.saved'), 'a run can be saved to a file');
-  await main.choose('quick'); await main.press('restart'); await main.until('F.cfg.pullsFrom === 0');
+  await main.choose('default'); await main.press('restart'); await main.until('F.cfg.pullsFrom === 0');
   await main.js(`saved.then(text => { const files = new DataTransfer(); files.items.add(new File([text], 'run.json'));
     const box = document.getElementById('import'); box.files = files.files; box.dispatchEvent(new Event('change')); })`);
   check((await main.until('F.cfg.pullsFrom > 0')) && (await main.js('JSON.stringify([F.t, F.n, F.diag.mergers])')) === before, 'and loaded again');
