@@ -49,12 +49,16 @@ impl Sim {
     /// A box for each body, wide enough that two boxes overlap if the bodies may get within `LOOK_AHEAD` times their close distance
     /// during the next `years`, and at least `room` wide on every side. With `reach` for each body the sum is always enough:
     /// the close distance depends on the masses and distances of both, and one body cannot be much farther out than the other.
+    /// Two bodies too light to pull on each other (`pullsFrom`) only matter if they touch. So such a body gets just its `room`, and the
+    /// others get enough reach for both. That keeps the many small boxes small.
     fn reach_boxes(&self, years: f64, room: &[f64]) -> Vec<Box2> {
         let hill = |mass: f64| LOOK_AHEAD * 3.0 * (mass / (3.0 * self.star_mass)).cbrt();
         let widest = hill(self.mass.iter().copied().fold(0.0, f64::max));
+        let lightest = self.settings.pulls_from;
         let one = |i: usize| {
             let (p, v) = (self.position[i], self.velocity[i]);
-            let reach = (1.0 + 1e-9) * (hill(self.mass[i]) * length(p) + widest * years * length(v)) / (1.0 - widest);
+            let hills = if self.mass[i] < lightest { 0.0 } else { hill(self.mass[i]) + hill(lightest) };
+            let reach = if hills == 0.0 { 0.0 } else { (1.0 + 1e-9) * (hills * length(p) + 2.0 * widest * years * length(v)) / (1.0 - widest) };
             let wide = if widest < 0.9 { reach.max(room[i]) } else { 1e300 };
             Box2::around([p[0], p[1]], [p[0] + years * v[0], p[1] + years * v[1]], wide)
         };
@@ -79,7 +83,7 @@ impl Sim {
         let boxes = self.reach_boxes(years, &room);
         self.nearby = find_pairs(&boxes, |i, j| {
             let closest = self.closest(i, j, years);
-            closest < room[i] + room[j] || closest < LOOK_AHEAD * self.close_distance(i, j)
+            closest < room[i] + room[j] || (self.pull_on_each_other(i, j) && closest < LOOK_AHEAD * self.close_distance(i, j))
         });
     }
 
