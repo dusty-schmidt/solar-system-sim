@@ -1,6 +1,6 @@
 # What the experiments showed
 
-All of these were made with the earlier version in JavaScript, which the engine reproduced until version 1.25 changed the gas. The full tables are in the git history, before version 0.9.21.
+All of these were made with the earlier version in JavaScript, which the engine reproduced until version 1.26 changed the gas. The full tables are in the git history, before version 0.9.21.
 Runs are chaotic: single planets differ after the smallest change, so only averages can be compared.
 
 ## What grows
@@ -171,13 +171,13 @@ So the gas's pull at least doubles the stirring, and more so when it fades slowl
 - After about 2,000 years hardly anything new is caught, so most giants end without a moon. Not yet tested: many thousands of bodies until the gas is gone.
 - The energy error reached 5e-3 in one of these runs, where 16 bodies fell into the star, and 1.2e-2 in one on the owner's computer with 10 of them: the weakness that version 1.10.1 improves (Close to the star).
 
-Since version 1.25 how dense that gas is follows from how fast the giant pulls in gas (PHYSICS.md, Moons), and `moonGas` is gone. The table under Physics instead of chosen numbers has the moons since then.
+Since version 1.26 how dense that gas is follows from how fast the giant pulls in gas (PHYSICS.md, Moons), and `moonGas` is gone. The table under Physics instead of chosen numbers has the moons since then.
 
 ## Physics instead of chosen numbers
-Version 1.25.0 works out the drag, the headwind, the gas around giants, how fast cores pull in gas, what a grazing hit does and how much denser the disk is beyond the snow line from published formulas. Pairs of runs
-with the same seeds, 1.22.0 against 1.25.0:
+Version 1.26.0 works out the drag, the headwind, the gas around giants, how fast cores pull in gas, what a grazing hit does and how much denser the disk is beyond the snow line from published formulas. Pairs of runs
+with the same seeds, 1.22.0 against 1.26.0:
 
-| 300 bodies, 400 Earth masses, 3,500 years, four seeds | 1.22.0 | 1.25.0 |
+| 300 bodies, 400 Earth masses, 3,500 years, four seeds | 1.22.0 | 1.26.0 |
 |---|---|---|
 | mergers | 142 to 154 | 157 to 283 |
 | grazing hits | 9 to 16 | 25 to 106 |

@@ -1,7 +1,7 @@
 //! Two short runs, recorded: where each started, and where it was some years later. The engine must still get to the same place, so a change that
 //! should not touch the physics, such as one for speed, cannot do so unseen. It need not be the same to the last digit, because computers round sines differently.
 //! The starts come from the first version, which ran in the browser, so this also checks that its files can still be loaded.
-//! The ends were recorded again with version 1.25, which changed how the gas and grazing hits work.
+//! The ends were recorded again with version 1.26, which changed how the gas and grazing hits work.
 use solar_engine::sim::Sim;
 use solar_engine::vectors::*;
 

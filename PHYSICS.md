@@ -3,7 +3,7 @@
 What the simulation computes, what it assumes and where it is wrong. Accuracy tests: results/NOTES.md.
 
 ## Real, shortcut or guess
-The rule (owner, 2026-12-27): what appears comes from real physics, and what cannot be modelled well is left out. Every rule and number was checked for version 1.25. They fall into four groups:
+The rule (owner, 2026-12-27): what appears comes from real physics, and what cannot be modelled well is left out. Every rule and number was checked for version 1.26. They fall into four groups:
 
 | | what | which |
 |---|---|---|
@@ -12,7 +12,7 @@ The rule (owner, 2026-12-27): what appears comes from real physics, and what can
 | Shortcut | not real, there because no computer could do it otherwise | the growth speed-up (bodies 50 times too wide, and all the gas does except gravity 1,000 times faster), at most 12 pieces per hit, a few thousand bodies that start as heavy as moons, 0.1 AU as the edge of the star, the late stage |
 | Guess | no good source for the exact number | `blur`, how strongly the gas is stirred (0.001; disks have 0.0001 to 0.01), where the gas starts (0.5 AU), from which mass gas is pulled in (10 Earths; models give 5 to 20), how gradually giants get narrower, the first small wobbles of the orbits, ice and rock equally dense |
 
-Each guess is marked ASSUMPTION below. The largest departure from reality by far is the growth speed-up. Chosen by hand until version 1.25 and gone since: the strength of the drag and how it changes with distance, the headwind, the density of the gas
+Each guess is marked ASSUMPTION below. The largest departure from reality by far is the growth speed-up. Chosen by hand until version 1.26 and gone since: the strength of the drag and how it changes with distance, the headwind, the density of the gas
 around giants, the speed left after a bounce, and how much denser the solids are beyond the snow line. Heat, surfaces and materials have their own assumptions, listed there.
 
 ## Method
@@ -98,7 +98,7 @@ A planet's pull alone cannot keep a visitor: what a body gains in speed on the w
   bodies down by the same law as the gas around the star. That captures bodies, as in Suetsugu & Ohtsuki 2016 (arXiv:1604.08373).
 - How dense it is follows from how much gas falls in. It lands within 1/48 of a Hill radius, because gas from farther out has too much spin (Ward & Canup 2010, AJ 140, 1168), and spreads from there, most of it into
   the planet and the rest outwards. The more slowly it spreads, the more piles up (Canup & Ward 2002, AJ 124, 3404). For a growing Jupiter that makes it a few hundred times denser than the gas around the star at a tenth of a Hill
-  radius, and thousands of times closer in. Until version 1.25 this was a number chosen by hand.
+  radius, and thousands of times closer in. Until version 1.26 this was a number chosen by hand.
 - Around a light core this gas is too warm for its weak pull to form a flat disk, and it hardly turns. The formulas are rough there.
 - When no more gas falls in, because the wind takes all of it, the disk is gone.
 - ASSUMPTIONS: it is as warm as the gas around the star at that distance (close to a planet it is warmer, so thinner), and is stirred as much (alpha 0.001). It has no pull of its own, so it makes no waves that carry heavy moons inwards.
@@ -167,7 +167,7 @@ the light of the star, and never changes the motion.
   compared with that of sound and on how sticky the gas is, in the form given by Tanigawa et al. 2014 (arXiv:1401.4218).
 - The density follows from the mass of the gas and how thick it is: 3.4e-10 g/cm^3 at 1 AU in the usual disk, and much less farther out and above the middle.
 - The headwind: the pressure of the gas carries part of its weight, so it goes round slower than a body, by 0.15% at 1 AU and more farther out (45 m/s there). This follows from how warm and how spread out it is.
-- What it does: bodies this large are hardly slowed down. One of 1% of an Earth with an orbit stretched by 0.01 needs about 15 million years, and 15,000 with the speed-up. Until version 1.25 it took 2,000, about seven times too fast.
+- What it does: bodies this large are hardly slowed down. One of 1% of an Earth with an orbit stretched by 0.01 needs about 15 million years, and 15,000 with the speed-up. Until version 1.26 it took 2,000, about seven times too fast.
 - Left out: that heavy bodies hold some gas around them and so catch more wind (Inaba & Ikoma 2003), and that a gap thins out the gas for others.
 - `dragStrength` (1 = real) is for trying things out.
 
