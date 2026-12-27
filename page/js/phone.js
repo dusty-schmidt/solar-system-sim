@@ -14,10 +14,10 @@ export class Phone {
       if (!menu.hidden) openMenu(false);
       this.open(this.tab === id ? null : id);
     };
-    // On a phone the headings do not fold anything. The one with the latest news stays visible under the sky, and opens the rest.
+    // On a phone the heading of a sheet does not fold anything, but puts the sheet away.
     for (const { dataset: { opens: id } } of tabs) document.querySelector(`#${id}.fold > summary`)?.addEventListener('click', e => {
       if (!this.on) return;
-      e.preventDefault(); this.open(this.tab === id ? null : id);
+      e.preventDefault(); this.open(null);
     });
     this.onChange(() => { document.getElementById('speedBox').open = this.on; this.open(null); });
   }
