@@ -242,8 +242,8 @@ impl Show {
             Request::Select { id } => {
                 self.selected.remove(&message.viewer);
                 if let Some(id) = id {
+                    let _ = message.answer.send(self.detail(id)); // the first time right away, then with everyone else's
                     self.selected.insert(message.viewer, (id, message.answer.clone()));
-                    self.detail_next = Instant::now();
                 }
                 Ok(())
             }
@@ -369,10 +369,15 @@ impl Show {
         write_safely(&self.folder.join("memory.json"), &serde_json::to_string(&self.memory).unwrap());
     }
 
+    fn detail(&self, id: u32) -> String {
+        json!({ "type": "detail", "detail": self.sim.biography(id) }).to_string()
+    }
+
     fn send_details(&mut self) {
-        let sim = &self.sim;
+        let mut selected = std::mem::take(&mut self.selected);
         // A viewer who has left does not take the answer, and is forgotten.
-        self.selected.retain(|_, (id, answer)| answer.send(json!({ "type": "detail", "detail": sim.biography(*id) }).to_string()).is_ok());
+        selected.retain(|_, (id, answer)| answer.send(self.detail(*id)).is_ok());
+        self.selected = selected;
     }
 
     fn make_picture(&mut self) {
@@ -407,13 +412,14 @@ impl Show {
             "planet": sim.settings.planet_mass(), "diag": self.diagnostics, "events": events, "error": self.error,
             "playing": self.memory.playing, "speed": self.memory.speed, "pace": self.memory.auto.as_ref().map(|_| self.pace()),
             "fastest": 1.0 / self.year_takes, "actual": self.progress.speed.unwrap_or(self.pace()).min(self.pace()),
-            "cycle": self.memory.auto.as_ref().map(|a| a.cycle), "presets": self.memory.presets,
+            "cycle": self.memory.auto.as_ref().map(|a| a.cycle),
         });
         self.pictures += 1;
         let picture = Picture {
             number: self.pictures,
             frame: pack(&header, places.into_iter().flat_map(|[x, y, _]| [x, y]).flat_map(|v| (v as f32).to_le_bytes())), // seen from above
             bodies: self.bodies.clone(),
+            presets: json!({ "type": "presets", "presets": self.memory.presets }).to_string(),
         };
         *self.screen.picture.lock().unwrap() = Arc::new(picture);
         self.screen.bell.notify_all();

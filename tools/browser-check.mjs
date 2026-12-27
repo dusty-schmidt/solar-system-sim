@@ -15,9 +15,9 @@ if (!chrome) { console.error('No Chrome or Chromium found. Set CHROME=/path/to/b
 if (!existsSync(engineFile)) { console.error('The engine is not built yet. Run: cd engine && cargo build --release'); process.exit(1); }
 
 const port = 20000 + Math.floor(Math.random() * 20000), folder = mkdtempSync(join(tmpdir(), 'solar-sim-check-'));
-const HERE = `http://127.0.0.1:${port}/`, AWAY = `http://another-device.localhost:${port}/`; // the same engine under another name, as from a stranger's phone
+const HERE = `http://127.0.0.1:${port}/`, AWAY = `http://127.0.0.1:${port + 3}/`; // the public port, as from a friend's phone
 const TAILSCALE = `http://localhost:${port + 2}/`; // and as from the owner's phone
-const startEngine = () => spawn(engineFile, [`--port=${port}`, `--data=${join(folder, 'data')}`, '--no-open', '--processor', '--threads=2'], { stdio: 'inherit' });
+const startEngine = () => spawn(engineFile, [`--port=${port}`, `--public-port=${port + 3}`, `--data=${join(folder, 'data')}`, '--no-open', '--processor', '--threads=2'], { stdio: 'inherit' });
 let engine = startEngine();
 const browser = spawn(chrome, ['--headless=new', '--no-sandbox', '--enable-unsafe-swiftshader', `--remote-debugging-port=${port + 1}`, `--user-data-dir=${join(folder, 'browser')}`, '--window-size=1300,900', 'about:blank'], { stdio: 'ignore' });
 
@@ -38,7 +38,7 @@ const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if
 
 // Runs in the page before its own code. Remembers the newest picture (F) and details (D), and answers yes to every question.
 const SPY = `window.confirm = () => true; const parse = JSON.parse; JSON.parse = (...a) => {
-  const m = parse(...a); if (m?.type === 'frame') { window.F = m; window.pictures = (window.pictures ?? 0) + 1; } if (m?.type === 'detail') window.D = m.detail; return m; };`;
+  const m = parse(...a); if (m?.type === 'frame') { window.F = m; window.pictures = (window.pictures ?? 0) + 1; } if (m?.type === 'detail') window.D = m.detail; if (m?.type === 'presets') window.P = m.presets; return m; };`;
 
 // One browser tab, controlled through Chrome's debugging connection.
 async function openTab(url, phone = false) {
@@ -118,10 +118,11 @@ try {
   await main.js("document.getElementById('speed').blur()");
   check(await main.until("document.getElementById('yearTakes').textContent.startsWith('As fast as it can.') && F.actual < 100 && Math.abs(F.actual / F.fastest - 1) < 0.5"), 'the page shows the speed that is really reached');
 
-  // A device from outside the owner's network sees the same run, but cannot change it.
+  // A friend who comes in through the public port sees the same run, but cannot change it.
   const phone = await openTab(AWAY, true);
-  check(await phone.until("document.body.classList.contains('watching') && F.cfg.n === 300 && F.t > 20"), 'another device shows the same run');
+  check(await phone.until("document.body.classList.contains('watching') && F.cfg.n === 300 && F.t > 20"), "a friend's phone shows the same run");
   check(await phone.js("[...document.querySelectorAll('.control button, .control input, #viewOnly')].every(e => e.offsetParent === null)"), 'it has no controls, nor a switch for them');
+  check((await main.js('Object.keys(P).length')) === 1 && await phone.js('window.P === undefined'), "and it is not told the owner's presets");
   await phone.js('window.pictures = 0'); await wait(2000);
   const few = (await phone.js('window.pictures')) / 2;
   check(few >= 2 && few <= 6, `it gets about 5 pictures per second, to spare mobile internet (${few})`);
@@ -235,7 +236,7 @@ try {
     return JSON.stringify(all.sort((a, b) => b.m - a.m)[0]); })()`;
   // Ask the engine directly for a picture, to know where the bodies are.
   const peek = `new Promise(done => { import('/js/engine.js').then(({ Engine }) => { const none = () => {};
-    const link = new Engine({ hello: none, lost: none, detail: none, error: none, frame: f => { window.E = { bodies: f, pos: f.pos }; link.on.frame = none; link.socket.onclose = none; link.socket.close(); done(); } }); }); })`;
+    const link = new Engine({ hello: none, lost: none, presets: none, detail: none, error: none, frame: f => { window.E = { bodies: f, pos: f.pos }; link.on.frame = none; link.socket.onclose = none; link.socket.close(); done(); } }); }); })`;
   for (const [tab, name] of [[main, 'the computer'], [phone, 'a phone']]) {
     await tab.send('Page.bringToFront');
     await tab.js(peek);

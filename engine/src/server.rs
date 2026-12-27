@@ -1,6 +1,9 @@
 //! Sends the page and the pictures to browsers. Everyone sees the same run. A browser on this computer can control it,
 //! and so can the owner's other devices, which come in through Tailscale.
 //!
+//! There can be a second door on a port of its own, for the public internet (README.md, Show it to friends). Whoever comes in
+//! there can only watch, whatever they send along, and there is a limit to how much work they can cause.
+//!
 //! Every connection has a thread of its own. Most just ask for a file; a page then opens one more connection, a "web socket",
 //! that stays open and carries messages both ways.
 use crate::page;
@@ -13,6 +16,7 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 use std::sync::mpsc::{Sender, channel};
 use std::time::{Duration, Instant};
 use tungstenite::protocol::{Role, WebSocketConfig};
@@ -25,10 +29,51 @@ const PAUSE_FOR_OTHERS: Duration = Duration::from_millis(200);
 const BYTES_PER_SECOND: f64 = 200e3;
 /// Pictures on their way to a viewer. With more, a slow connection would fill up with old ones, and the viewer fall behind.
 const ON_THEIR_WAY: usize = 2;
+/// A viewer who has not said for this long that a picture arrived is gone, or has a connection that is of no use.
+const GIVE_UP: Duration = Duration::from_secs(60);
 const LARGEST_RUN: usize = 256 * 1024 * 1024; // a saved run sent by the page, in bytes
+const LARGEST_WISH: usize = 1024; // the same for someone who only watches, and has nothing long to say
+/// Looking up the story of a body takes the time of the simulation, so someone who only watches can ask for a few per second.
+const PAUSE_BETWEEN_WISHES: Duration = Duration::from_millis(250);
+
+/// ASSUMPTIONS: what a home connection and this computer can spare for the public door. All its viewers share the bytes.
+const PUBLIC_BYTES_PER_SECOND: f64 = 2e6;
+const PUBLIC_VIEWERS: usize = 30;
+const PUBLIC_CONNECTIONS: usize = 150; // viewers, and files that are being sent
+
+/// Which way someone came in.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Door {
+    Home,   // this computer and the owner's Tailscale network
+    Public, // everyone
+}
+
+/// How many there are now of something. Each one holds a `Place`, and leaves when that is dropped.
+#[derive(Clone, Default)]
+pub struct Count(Arc<AtomicUsize>);
+struct Place(Count);
+
+impl Count {
+    fn enter(&self) -> Place {
+        self.0.fetch_add(1, Relaxed);
+        Place(self.clone())
+    }
+    fn now(&self) -> usize {
+        self.0.load(Relaxed)
+    }
+}
+
+impl Drop for Place {
+    fn drop(&mut self) {
+        self.0.0.fetch_sub(1, Relaxed);
+    }
+}
 
 #[derive(Clone)]
 pub struct Server {
+    pub door: Door,
+    pub connections: Count,    // at this door
+    pub viewers: Count,        // those of them that stay to watch
     pub page: Option<PathBuf>, // a folder with the files of the page, instead of the copies in the program
     pub screen: Arc<Screen>,
     pub show: Sender<Message>,
@@ -41,24 +86,29 @@ struct Ask {
 
 impl Server {
     pub fn run(self, listener: TcpListener) {
-        for (viewer, stream) in listener.incoming().enumerate() {
+        for stream in listener.incoming() {
             let Ok(stream) = stream else { continue };
+            let place = self.connections.enter();
+            if self.door == Door::Public && self.connections.now() > PUBLIC_CONNECTIONS {
+                continue; // hangs up
+            }
             let server = self.clone();
             std::thread::spawn(move || {
                 // Connections break all the time, for example when a phone goes to sleep. The page opens a new one.
-                let _ = server.answer(stream, viewer);
+                let _ = server.answer(stream);
+                drop(place);
             });
         }
     }
 
-    fn answer(&self, mut stream: TcpStream, viewer: usize) -> std::io::Result<()> {
+    fn answer(&self, mut stream: TcpStream) -> std::io::Result<()> {
         stream.set_read_timeout(Some(Duration::from_secs(10)))?;
         stream.set_write_timeout(Some(Duration::from_secs(30)))?;
         let Some(ask) = read_request(&stream)? else {
             return respond(&mut stream, "400 Bad Request", "text/plain", b"");
         };
         if ask.path == "/live" {
-            return self.watch(stream, &ask, viewer);
+            return self.watch(stream, &ask);
         }
         if ask.path == "/settings.json" {
             return respond(&mut stream, "200 OK", "application/json", settings::LIST.as_bytes());
@@ -70,10 +120,16 @@ impl Server {
     }
 
     /// Sends pictures until the viewer leaves.
-    fn watch(&self, mut stream: TcpStream, ask: &Ask, viewer: usize) -> std::io::Result<()> {
+    fn watch(&self, mut stream: TcpStream, ask: &Ask) -> std::io::Result<()> {
         let Some(key) = ask.headers.get("sec-websocket-key").filter(|_| ask.from_our_page()) else {
             return respond(&mut stream, "403 Forbidden", "text/plain", b"");
         };
+        let _place = self.viewers.enter();
+        if self.door == Door::Public && self.viewers.now() > PUBLIC_VIEWERS {
+            return respond(&mut stream, "503 Service Unavailable", "text/plain", b"Too many viewers");
+        }
+        let here = self.door == Door::Home && ask.from_this_computer();
+        let control = here || (self.door == Door::Home && ask.from_tailscale());
         let accept = derive_accept_key(key.as_bytes());
         write!(
             stream,
@@ -81,17 +137,23 @@ impl Server {
         )?;
         stream.set_read_timeout(Some(Duration::from_millis(1)))?;
         stream.set_nodelay(true)?;
-        let limits = WebSocketConfig::default().max_message_size(Some(LARGEST_RUN)).max_frame_size(Some(LARGEST_RUN));
+        let largest = Some(if control { LARGEST_RUN } else { LARGEST_WISH });
+        let limits = WebSocketConfig::default().max_message_size(largest).max_frame_size(largest);
         let mut socket = WebSocket::from_raw_socket(stream, Role::Server, Some(limits));
 
-        let here = ask.from_this_computer();
-        let control = here || ask.from_tailscale();
+        static LAST_VIEWER: AtomicUsize = AtomicUsize::new(0);
+        let viewer = 1 + LAST_VIEWER.fetch_add(1, Relaxed); // a number of their own, whatever the door
         let (answer, answers) = channel::<String>();
         let ended = |e: Error| std::io::Error::other(e);
         socket.send(json!({ "type": "hello", "here": here, "control": control }).to_string().into()).map_err(ended)?;
         let (mut seen, mut on_their_way, mut last, mut pause) = (0, 0, None::<Instant>, Duration::ZERO);
         let mut known = Arc::default(); // the bodies that the viewer knows about
+        let mut presets = String::new(); // and the presets
+        let (mut wish, mut last_wish) = (None, None::<Instant>); // of someone who only watches: only the newest one counts
         loop {
+            if on_their_way == ON_THEIR_WAY && last.is_some_and(|sent| sent.elapsed() > GIVE_UP) {
+                return Ok(());
+            }
             // Wait for a new picture, but not for long: the viewer may have something to say.
             let ready = on_their_way < ON_THEIR_WAY && last.is_none_or(|sent| sent.elapsed() >= pause);
             let patience = Duration::from_millis(if ready { 50 } else { 5 });
@@ -100,12 +162,17 @@ impl Server {
             let picture = wait.0.clone();
             drop(wait);
             if ready && picture.number != seen {
+                if control && picture.presets != presets {
+                    presets = picture.presets.clone();
+                    socket.send(presets.clone().into()).map_err(ended)?;
+                }
                 if !Arc::ptr_eq(&picture.bodies, &known) {
                     socket.send(differences(&known, &picture.bodies).into()).map_err(ended)?;
                     known = picture.bodies.clone();
                 }
                 if !here {
-                    pause = PAUSE_FOR_OTHERS.max(Duration::from_secs_f64(picture.frame.len() as f64 / BYTES_PER_SECOND));
+                    let share = if self.door == Door::Public { PUBLIC_BYTES_PER_SECOND / self.viewers.now() as f64 } else { f64::INFINITY };
+                    pause = PAUSE_FOR_OTHERS.max(Duration::from_secs_f64(picture.frame.len() as f64 / BYTES_PER_SECOND.min(share)));
                 }
                 socket.send(picture.frame.clone().into()).map_err(ended)?;
                 seen = picture.number;
@@ -121,9 +188,10 @@ impl Server {
                 match socket.read() {
                     Ok(tungstenite::Message::Text(text)) => match serde_json::from_str::<Request>(&text) {
                         Ok(Request::Arrived) => on_their_way = on_their_way.saturating_sub(1),
-                        Ok(request) if control || matches!(request, Request::Select { .. }) => {
+                        Ok(request) if control => {
                             let _ = self.show.send(Message { viewer, request, answer: answer.clone() });
                         }
+                        Ok(request @ Request::Select { .. }) => wish = Some(request),
                         Ok(_) => {}
                         Err(e) => {
                             let _ = answer.send(json!({ "type": "error", "message": e.to_string() }).to_string());
@@ -133,6 +201,12 @@ impl Server {
                     Err(Error::Io(e)) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) => break,
                     Err(e) => return Err(ended(e)),
                 }
+            }
+            if last_wish.is_none_or(|asked| asked.elapsed() >= PAUSE_BETWEEN_WISHES)
+                && let Some(request) = wish.take()
+            {
+                let _ = self.show.send(Message { viewer, request, answer: answer.clone() });
+                last_wish = Some(Instant::now());
             }
         }
     }
@@ -219,5 +293,64 @@ mod tests {
         assert!(ask("127.0.0.1:8765", "http://127.0.0.1:8765", &[]).from_our_page());
         assert!(!ask("127.0.0.1:8765", "https://example.com", &[]).from_our_page());
         assert!(!ask("127.0.0.1:8765", "", &[]).from_our_page());
+    }
+
+    /// Opens a server on a free port and connects to it, claiming to be the owner in every way there is.
+    fn visit(door: Door) -> (WebSocket<TcpStream>, std::sync::mpsc::Receiver<Message>) {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let mut stream = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+        let (show, inbox) = channel();
+        let server = Server { door, connections: Count::default(), viewers: Count::default(), page: None, screen: Arc::default(), show };
+        std::thread::spawn(move || server.run(listener));
+        stream.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
+        stream
+            .write_all(
+                b"GET /live HTTP/1.1\r\nHost: localhost\r\nOrigin: http://localhost\r\nTailscale-User-Login: owner@example.com\r\n\
+                  Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n",
+            )
+            .unwrap();
+        let (mut answer, mut byte) = (Vec::new(), [0]);
+        while !answer.ends_with(b"\r\n\r\n") {
+            stream.read_exact(&mut byte).unwrap();
+            answer.push(byte[0]);
+        }
+        (WebSocket::from_raw_socket(stream, Role::Client, None), inbox)
+    }
+
+    const CONTROLS: [&str; 8] = [
+        r#"{"type":"play","value":true}"#,
+        r#"{"type":"speed","value":5}"#,
+        r#"{"type":"auto","value":true}"#,
+        r#"{"type":"new","cfg":{}}"#,
+        r#"{"type":"load","run":"{}"}"#,
+        r#"{"type":"savePreset","name":"mine","cfg":{}}"#,
+        r#"{"type":"deletePreset","name":"mine"}"#,
+        r#"{"type":"export"}"#,
+    ];
+
+    #[test]
+    fn nobody_controls_the_run_through_the_public_door() {
+        let (mut visitor, inbox) = visit(Door::Public);
+        let hello = visitor.read().unwrap().into_text().unwrap();
+        assert!(hello.contains(r#""control":false"#) && hello.contains(r#""here":false"#), "{hello}");
+        for text in CONTROLS.into_iter().chain([r#"{"type":"select","id":7}"#]) {
+            visitor.send(text.into()).unwrap();
+        }
+        let first = inbox.recv_timeout(Duration::from_secs(10)).unwrap();
+        assert!(matches!(first.request, Request::Select { id: Some(7) }), "looking at a body is all that gets through");
+        assert!(inbox.recv_timeout(Duration::from_millis(500)).is_err());
+        // Nor can they send something huge.
+        let _ = visitor.send(" ".repeat(LARGEST_WISH + 1).into());
+        assert!(visitor.read().is_err(), "the engine hangs up");
+    }
+
+    #[test]
+    fn the_owner_does_through_the_other_one() {
+        let (mut owner, inbox) = visit(Door::Home);
+        assert!(owner.read().unwrap().into_text().unwrap().contains(r#""control":true"#));
+        for text in CONTROLS {
+            owner.send(text.into()).unwrap();
+            inbox.recv_timeout(Duration::from_secs(10)).unwrap();
+        }
     }
 }

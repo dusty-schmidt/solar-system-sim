@@ -34,11 +34,12 @@ const engine = new Engine({
     motion = here ? null : new Motion();
     if (disconnected) await lookForUpdate();
     disconnected = false;
-    status(control ? '' : 'Watching. The run is controlled on the computer it runs on, and on devices in its Tailscale network.');
+    status('');
     if (here) bringOldPresets();
     if (view.selected !== null) select(view.selected);
   },
   lost() { disconnected = true; status('No connection to the engine. Trying again...'); },
+  presets(next) { ownPresets = next.presets; listPresets(); }, // only on devices that may control the run
   frame(next) { arrived = next; motion?.add(next); render(); },
   detail({ detail: d }) { if (d.id === view.selected) detail.show(d); },
   export({ t, run }) {
@@ -61,7 +62,7 @@ $('update').onclick = () => location.reload();
 let allowed = false; // whether the engine lets this device control the run
 function showControls() {
   $('viewOnly').checked = localStorage.getItem('solar-sim-view-only') === 'yes';
-  $('viewOnlyLabel').hidden = !allowed;
+  $('deviceSection').hidden = !allowed;
   document.body.classList.toggle('watching', !allowed || $('viewOnly').checked);
 }
 $('viewOnly').onchange = e => { localStorage.setItem('solar-sim-view-only', e.target.checked ? 'yes' : 'no'); showControls(); };
@@ -133,16 +134,16 @@ function showMotion() {
 function showPicture(next) {
   const before = frame, first = !before, other = first || next.cfg.seed !== before.cfg.seed || next.cfg.rOut !== before.cfg.rOut || next.t < before.t;
   frame = next;
-  if (first || JSON.stringify(next.presets) !== JSON.stringify(before.presets)) listPresets();
   if (other) { camera.fit(frame.cfg); if (!edited) showConfig(frame.cfg); if (!first) select(null); } // another device may have started it: keep what is being filled in here
   showRun();
 }
 
 // ---- settings and presets for a new run ----
-const presetConfig = id => id.startsWith('my:') ? frame?.presets[id.slice(3)] : PRESETS[id]?.config;
+let ownPresets = {}; // by name
+const presetConfig = id => id.startsWith('my:') ? ownPresets[id.slice(3)] : PRESETS[id]?.config;
 function listPresets() {
   const group = (label, options) => { const g = document.createElement('optgroup'); g.label = label; g.append(...options); return g; };
-  const chosen = $('preset').value, own = Object.keys(frame?.presets ?? {}).sort((a, b) => a.localeCompare(b)).map(name => new Option(name, `my:${name}`));
+  const chosen = $('preset').value, own = Object.keys(ownPresets).sort((a, b) => a.localeCompare(b)).map(name => new Option(name, `my:${name}`));
   $('preset').replaceChildren(...(own.length ? [group('Your presets', own)] : []),
     group('Built in', Object.entries(PRESETS).map(([id, p]) => new Option(p.label, id))), new Option('Custom', 'custom'));
   $('preset').value = chosen;
@@ -153,7 +154,7 @@ function showConfig(cfg) { // fills the boxes, and names the preset they belong 
   for (const [k, { ofStar }] of Object.entries(BOXES)) $(k).value = ofStar ? +millionths(all[k], all.starMass).toPrecision(4) : tidy(all[k]);
   showPreset(cfg);
 }
-function showPreset(cfg, id = [...Object.keys(frame?.presets ?? {}).map(name => `my:${name}`), ...Object.keys(PRESETS)].find(k => sameConfig(cfg, presetConfig(k))) ?? 'custom') {
+function showPreset(cfg, id = [...Object.keys(ownPresets).map(name => `my:${name}`), ...Object.keys(PRESETS)].find(k => sameConfig(cfg, presetConfig(k))) ?? 'custom') {
   const c = complete(cfg);
   $('preset').value = id; $('deletePreset').hidden = !id.startsWith('my:');
   $('summary').textContent = [`${c.n.toLocaleString('en')} bodies`, c.sizeRange === 1 ? 'all equal' : c.sizeRange !== SETTINGS.sizeRange.default && `the biggest ${tidy(c.sizeRange).toLocaleString('en')}x as heavy as the smallest`, c.giantWidth !== SETTINGS.giantWidth.default && `giants ${tidy(c.giantWidth)}x too wide`, c.dragStrength !== 1 && `gas drag x ${tidy(c.dragStrength)}`, c.pieces !== SETTINGS.pieces.default && (c.pieces ? `up to ${c.pieces} pieces per hit` : 'bodies never break'), c.moonGas !== SETTINGS.moonGas.default && `gas around giants ${tidy(c.moonGas)}`, c.gasPull !== SETTINGS.gasPull.default && (c.gasPull ? `pull of the gas x ${tidy(c.gasPull)}` : 'gas without gravity'),
@@ -177,7 +178,7 @@ $('settings').oninput = e => { if (e.target !== $('presetName')) { edited = true
 $('saveForm').onsubmit = e => {
   e.preventDefault();
   const name = $('presetName').value.trim();
-  if (!name || (Object.hasOwn(frame.presets, name) && !confirm(`Replace your preset "${name}"?`))) return;
+  if (!name || (Object.hasOwn(ownPresets, name) && !confirm(`Replace your preset "${name}"?`))) return;
   engine.send({ type: 'savePreset', name, cfg: readBoxes() }); $('presetName').value = ''; status(`Preset "${name}" saved`);
 };
 $('deletePreset').onclick = () => {

@@ -19,12 +19,14 @@ Examples:
   solar-system-sim stop
 
 Settings: SOLAR_SIM_PORT (default 8765), SOLAR_SIM_BROWSER (default firefox),
+SOLAR_SIM_PUBLIC_PORT (default 10 higher: there people can only watch, see Show it to friends in README.md),
 SOLAR_SIM_DATA (folder for the saved run, default ~/.local/share/solar-system-sim).
 USAGE
 }
 
 root=$(dirname "$(dirname "$(readlink -f "$0")")")
 port=${SOLAR_SIM_PORT:-8765}
+public=${SOLAR_SIM_PUBLIC_PORT:-$((port + 10))}
 browser=${SOLAR_SIM_BROWSER:-firefox}
 data=${SOLAR_SIM_DATA:-$HOME/.local/share/solar-system-sim}
 url="http://127.0.0.1:$port/"
@@ -46,12 +48,12 @@ start() {
     build
     systemctl --user reset-failed "$unit.service" 2>/dev/null || true
     systemd-run --user --quiet --collect --unit="$unit" --description="Solar system simulator" \
-      "$root/engine/target/release/solar-engine" --port="$port" --data="$data" --no-open
+      "$root/engine/target/release/solar-engine" --port="$port" --public-port="$public" --data="$data" --no-open
     tries=0
     until serving; do
       tries=$((tries + 1))
       if [ "$tries" -gt 50 ]; then
-        echo "It did not start. Is something else using port $port? See: journalctl --user -u $unit" >&2
+        echo "It did not start. Is something else using port $port or $public? See: journalctl --user -u $unit" >&2
         exit 1
       fi
       sleep 0.1
