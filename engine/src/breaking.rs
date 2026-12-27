@@ -104,6 +104,7 @@ impl Sim {
             let way = along(ways[0].map(|x| angle.cos() * x), angle.sin(), ways[1]);
             let (position, velocity) = (along(self.position[i], distance, way), along(self.velocity[i], speed, way));
             self.add_body(position, velocity, piece, matter.part(piece / before), first + k);
+            *self.heat.last_mut().unwrap() = self.heat[i];
         }
         let merges = self.history.merges.len();
         self.history.breaks.push(Break { year: self.time, body: self.id[i], before, left, first, count: count as u32, merges });

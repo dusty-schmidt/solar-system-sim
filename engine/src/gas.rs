@@ -5,6 +5,7 @@
 //! limit has to be set: the planet's own gap slows it down, and it stops when the wind takes all that is left (Tanaka, Murase & Tanigawa,
 //! arXiv:1907.02627).
 use crate::gas_pull::{STIRRING, gap, thickness};
+use crate::heat::FALLING_GAS;
 use crate::settings::*;
 use crate::sim::Sim;
 use crate::vectors::*;
@@ -21,9 +22,6 @@ pub struct Gas {
     #[serde(rename = "giant")]
     pub first_giant: bool,
 }
-
-/// How long the gas lasts in reality, in years: the setting `gasTau` for bodies of real size.
-const REAL_LIFE: f64 = 3e6;
 
 impl Sim {
     pub fn gas(&mut self, years: f64) {
@@ -42,7 +40,7 @@ impl Sim {
         // What has gone from the disk since the last time. The wind took its part, and the rest was on its way to the star.
         // Growth is sped up, so the gas has a shorter life here, and the wind must be stronger in the same proportion.
         let lost = self.gas.left * (years / s.gas_tau).exp_m1();
-        let wind = s.gas_wind * self.star_mass * REAL_LIFE / s.gas_tau * years;
+        let wind = s.gas_wind * self.star_mass * s.gas_pace() * years;
         let mut flow = lost - wind;
         let mut growing: Vec<usize> = (0..self.count())
             .filter(|&i| self.mass[i] - self.matter[i].gas >= s.crit_core && self.has_gas_at(length(self.position[i])))
@@ -71,6 +69,7 @@ impl Sim {
             self.velocity[i] = along(self.velocity[i], more / (mass + more), subtract(gas_velocity, self.velocity[i]));
             self.mass[i] += more;
             self.matter[i].gas += more;
+            self.mix_heat(i, more / (mass + more), FALLING_GAS);
             self.gas.taken += more;
             gained = along(subtract(gained, momentum), self.mass[i], self.velocity[i]);
             if !self.gas.first_giant && self.matter[i].gas >= 0.5 * self.mass[i] {

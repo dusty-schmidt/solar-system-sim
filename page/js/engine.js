@@ -1,11 +1,15 @@
 // The connection to the engine, which does all the calculating. It sends pictures about 20 times a second, or up to 5 to other devices; engine/src/picture.rs packs them.
 const RETRY = 1000; // milliseconds
 
+// How hot a body is and what its surface is like, a byte for each, in the order in which they come (`Look` in engine/src/picture.rs).
+const LOOKS = ['glow', 'warmth', 'air', 'sea', 'ice'];
+const looks = list => Object.fromEntries(LOOKS.map(name => [name, list()]));
+
 export class Engine {
   // on: functions to call with what comes in: hello, presets, frame, detail, export, error, and lost when the connection breaks.
   constructor(on) { this.on = on; this.connect(); }
   connect() {
-    this.bodies = { id: new Uint32Array(), m: new Float32Array(), gas: new Float32Array(), origin: new Float32Array() }; // the engine tells everything again
+    this.bodies = { id: new Uint32Array(), m: new Float32Array(), gas: new Float32Array(), origin: new Float32Array(), ...looks(() => new Uint8Array()) }; // the engine tells everything again
     this.socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/live`);
     this.socket.binaryType = 'arraybuffer';
     this.socket.onmessage = ({ data }) => {
@@ -16,14 +20,14 @@ export class Engine {
   }
   send(request) { if (this.socket.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify(request)); }
 
-  // A picture is a JSON text and then lists of 32-bit numbers. Masses, gas and origins come separately, and only those that have changed.
+  // A picture is a JSON text and then lists of 32-bit numbers. Masses, gas, origins and looks come separately, and only those that have changed.
   unpack(data) {
     const length = new DataView(data).getUint32(0, true), header = JSON.parse(new TextDecoder().decode(new Uint8Array(data, 4, length)));
     let at = 4 + length;
-    const take = (count, List = Float32Array) => { const list = new List(data, at, count); at += 4 * count; return list; };
+    const take = (count, List = Float32Array) => { const list = new List(data, at, count); at += list.byteLength; return list; };
     if (header.type === 'bodies') {
       const { n, gone, changed } = header, left = take(gone, Uint32Array), places = take(changed, Uint32Array);
-      this.bodies = update(this.bodies, n, left, places, { id: take(changed, Uint32Array), m: take(changed), gas: take(changed), origin: take(changed) });
+      this.bodies = update(this.bodies, n, left, places, { id: take(changed, Uint32Array), m: take(changed), gas: take(changed), origin: take(changed), ...looks(() => take(changed, Uint8Array)) });
     } else {
       this.on.frame({ ...header, ...this.bodies, pos: take(2 * header.n) });
       this.send({ type: 'arrived' }); // the engine waits for this, so that on a slow connection no old pictures pile up

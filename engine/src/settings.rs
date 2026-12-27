@@ -10,6 +10,8 @@ use std::f64::consts::PI;
 pub const G: f64 = 4.0 * PI * PI;
 /// Mass of the Earth, in Suns.
 pub const EARTH: f64 = 1.0 / 332946.0;
+/// How long the gas lasts in reality, in years: the setting `gasTau` for bodies of real size.
+const GAS_LASTS: f64 = 3e6;
 /// Mass of the gas over the mass of the solids in a young disk.
 const GAS_TO_SOLIDS: f64 = 100.0;
 
@@ -164,6 +166,11 @@ impl Settings {
     /// Clearly more than anything had at the start.
     pub fn grown_mass(&self) -> f64 {
         (5.0 * self.average_mass()).max(2.0 * self.starting_masses()[0])
+    }
+
+    /// How many times faster than in reality the gas fades. Everything else that belongs to the growth speed-up, and is not gravity, follows it.
+    pub fn gas_pace(&self) -> f64 {
+        GAS_LASTS / self.gas_tau
     }
 
     /// A body counts as a planet once it has grown and has about the mass of Mercury.

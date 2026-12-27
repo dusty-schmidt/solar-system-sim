@@ -20,6 +20,7 @@ Things to change first, and what to look for:
 3. In `gravity.rs`, make the pull fall with the distance instead of its square. Do orbits survive? What does `cargo test` say?
 4. In `moons.rs`, let the gas around a giant turn the other way (`gas_velocity`). Which moons are left, and where?
 5. In `collisions.rs`, let every hit bounce. Do planets still form?
+6. In `heat.rs`, make `COOLING` ten times longer. How long do planets glow, and where do seas appear last?
 
 ## Reading the engine
 Everything is in `engine/src/`. Start with `settings.rs` and `sim.rs`; the other files are what one step in `sim.rs` calls. In this order:
@@ -43,6 +44,8 @@ Everything is in `engine/src/`. Start with `settings.rs` and `sim.rs`; the other
 | `pairs.rs` | finding bodies near each other without looking at every pair |
 | `close_passes.rs` | bodies that pass so close to each other or the star that one step is too long |
 | `energy.rs` | the books: is anything lost? |
+| `heat.rs` | how hot each body is: hits warm it, then it cools |
+| `surface.rs` | what a planet has on its surface: air, seas, ice or clouds |
 | `materials.rs`, `history.rs`, `biography.rs` | what bodies are made of, what happened to them, and both for one body as shown on the page |
 | `save.rs` | saving a run and loading it |
 | `show.rs` | keeps the run going at the chosen speed, and makes the pictures for the page |
@@ -82,7 +85,8 @@ The engine sends a picture 20 times a second to a browser on the same computer, 
 | `camera.js`, `renderer.js` | from AU to pixels and back; the drawing |
 | `labels.js` | what is drawn over the bodies: names, the ring around the chosen one, orbits of moons |
 | `planets.js` | the list of planets |
-| `colors.js` | the colour of a body |
+| `colors.js` | the colours of a body: where it formed, what it has become, and how hot it is |
+| `surfaces.js` | what a planet looks like from close by: craters, seas, cloud bands, lava |
 | `motion.js` | smooth motion between pictures, on other devices |
 | `detail.js` | the window about one body |
 

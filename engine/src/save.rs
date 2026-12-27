@@ -68,10 +68,12 @@ struct Lists {
     organics: Vec<f64>,
     co2: Vec<f64>,
     co: Vec<f64>,
+    #[serde(default)]
+    heat: Vec<f64>,
 }
 
 impl Lists {
-    fn new(position: &[Vector], velocity: &[Vector], mass: &[f64], matter: &[Matter]) -> Lists {
+    fn new(position: &[Vector], velocity: &[Vector], mass: &[f64], matter: &[Matter], heat: &[f64]) -> Lists {
         let axis = |list: &[Vector], k: usize| list.iter().map(|v| v[k]).collect();
         let part = |of: fn(&Matter) -> f64| matter.iter().map(of).collect();
         Lists {
@@ -90,12 +92,14 @@ impl Lists {
             organics: part(|m| m.organics),
             co2: part(|m| m.co2),
             co: part(|m| m.co),
+            heat: heat.to_vec(),
         }
     }
 
     fn complete(&mut self) -> bool {
         let n = self.m.len();
         self.gas.resize(n, 0.0); // older files leave it out
+        self.heat.resize(n, 0.0); // before version 1.20 it was not followed, so such a run goes on cold
         let all = [&self.x, &self.y, &self.z, &self.vx, &self.vy, &self.vz, &self.ice, &self.metal, &self.sulfide, &self.oxides];
         all.iter().chain(&[&self.organics, &self.co2, &self.co]).all(|list| list.len() == n)
     }
@@ -189,7 +193,7 @@ impl Sim {
             events: self.events.iter().map(|(t, text)| Event { t: *t, text: text.clone() }).collect(),
             state: State { collisions: Collisions { bounces: self.bounces }, gas: self.gas.clone(), history: self.history.clone() },
             id: self.id.clone(),
-            bodies: Lists::new(&self.position, &self.velocity, &self.mass, &self.matter),
+            bodies: Lists::new(&self.position, &self.velocity, &self.mass, &self.matter, &self.heat),
         })
         .unwrap()
     }
@@ -237,6 +241,7 @@ impl Sim {
             let (position, velocity, mass, matter) = save.bodies.entry(i);
             sim.add_body(position, velocity, mass, matter, save.id[i]);
         }
+        sim.heat = save.bodies.heat;
         sim.star_mass = save.star_mass;
         sim.average_mass = save.m0;
         sim.time = save.t;

@@ -4,7 +4,7 @@
 use crate::auto::{Auto, HOLD_SECONDS, pace, settled};
 use crate::card::Card;
 use crate::disk::Random;
-use crate::picture::{Body, Picture, Screen, pack};
+use crate::picture::{Body, Look, Picture, Screen, pack};
 use crate::settings::*;
 use crate::sim::Sim;
 use crate::vectors::{along, length};
@@ -17,6 +17,8 @@ use std::sync::mpsc::{Receiver, Sender};
 use std::time::{Duration, Instant};
 
 const PICTURE_EVERY: Duration = Duration::from_millis(50);
+/// How often the bodies are looked at again to see how far they have cooled.
+const LOOKS_EVERY: Duration = Duration::from_secs(1);
 /// Slowest and fastest speed to ask for, in simulated years per second. No computer reaches the fastest, so it means: as fast as possible.
 const SPEEDS: (f64, f64) = (1e-4, 1e3);
 const DETAIL_EVERY: Duration = Duration::from_secs(1);
@@ -113,6 +115,8 @@ pub struct Show {
     save_next: Instant,
     bodies: Arc<Vec<Body>>,
     bodies_changes: usize,
+    looks_next: Instant,
+    origins: HashMap<u32, f64>,
     pictures: usize,
     error: Option<String>,
 }
@@ -152,6 +156,8 @@ impl Show {
             save_next: now + SAVE_EVERY,
             bodies: Arc::default(),
             bodies_changes: usize::MAX,
+            looks_next: now,
+            origins: HashMap::new(),
             pictures: 0,
             error,
         }
@@ -388,16 +394,28 @@ impl Show {
             self.diagnostics = sim.diagnostics();
             self.diagnostics_next = Instant::now() + (30 * clock.elapsed()).max(Duration::from_secs(1));
         }
-        if self.bodies_changes != sim.changes {
+        let changed = self.bodies_changes != sim.changes;
+        if changed {
             self.bodies_changes = sim.changes;
-            let origins = sim.history.origins();
+            self.origins = sim.history.origins();
+        }
+        // They also cool down, but slowly.
+        if changed || Instant::now() >= self.looks_next {
+            self.looks_next = Instant::now() + LOOKS_EVERY;
+            let (origins, star) = (&self.origins, sim.star_velocity());
+            let large = 0.1 * sim.settings.planet_mass();
             let body = |i: usize| {
                 let id = sim.id[i];
                 // A body from an old save without a record: where it is now is the best guess.
                 let origin = origins.get(&id).copied().unwrap_or(length(sim.position[i]));
-                Body { id, mass: sim.mass[i] as f32, gas: sim.matter[i].gas as f32, origin: origin as f32 }
+                let look =
+                    if sim.mass[i] < large { Look::small(sim.glow(i)) } else { Look::planet(sim.glow(i), sim.surface(i, origin, star)) };
+                Body { id, mass: sim.mass[i] as f32, gas: sim.matter[i].gas as f32, origin: origin as f32, look }
             };
-            self.bodies = Arc::new((0..sim.count()).map(body).collect());
+            let bodies: Vec<Body> = (0..sim.count()).map(body).collect();
+            if bodies != *self.bodies {
+                self.bodies = Arc::new(bodies); // new ones, so they get sent
+            }
         }
 
         // At a slow pace a step comes only every few seconds, so in between every body is drawn a little farther along its way.

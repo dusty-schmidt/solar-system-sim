@@ -9,6 +9,7 @@ macro_rules! copies {
 const FILES: &[(&str, &[u8])] = copies! {
     "index.html" "phone.css" "style.css" "version.js"
     "js/camera.js" "js/colors.js" "js/detail.js" "js/engine.js" "js/labels.js" "js/main.js" "js/motion.js" "js/phone.js" "js/planets.js" "js/readouts.js" "js/renderer.js" "js/settings.js"
+    "js/surfaces.js"
 };
 
 /// The kind of a file, as browsers want it, and its content.

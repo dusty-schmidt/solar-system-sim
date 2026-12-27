@@ -1,6 +1,7 @@
 //! What happens when bodies touch each other, or fall into the star.
 use crate::breaking::Hit;
 use crate::close_passes::Touch;
+use crate::heat::warmth_of_hit;
 use crate::history::Merger;
 use crate::pairs::touched;
 use crate::settings::*;
@@ -11,8 +12,9 @@ use std::f64::consts::PI;
 
 enum Outcome {
     Nothing,
-    Merge(Option<Broken>),
-    Bounce(Vector, Option<Broken>), // the change of their speed relative to each other, and what is left of the smaller one
+    // Both start with how many degrees warmer the hit makes the two.
+    Merge(f64, Option<Broken>),
+    Bounce(f64, Vector, Option<Broken>), // the change of their speed relative to each other, and what is left of the smaller one
 }
 /// The mass that stays in one piece, and two directions in the plane of the hit.
 struct Broken {
@@ -56,16 +58,19 @@ impl Sim {
             }
             match self.outcome(i, j, start, end) {
                 Outcome::Nothing => {}
-                Outcome::Merge(broken) => {
+                Outcome::Merge(warmth, broken) => {
                     let (big, small) = self.larger_first(i, j);
                     self.merge(big, small);
+                    self.warm(big, warmth);
                     gone[small] = true;
                     if let Some(Broken { left, ways }) = broken {
                         self.break_up(big, left, ways);
                     }
                 }
-                Outcome::Bounce(change, broken) => {
+                Outcome::Bounce(warmth, change, broken) => {
                     self.bounce(i, j, change);
+                    self.warm(i, warmth);
+                    self.warm(j, warmth);
                     if let Some(Broken { left, ways }) = broken {
                         self.break_up(self.larger_first(i, j).1, left, ways);
                     }
@@ -144,16 +149,20 @@ impl Sim {
         let largest_left = if can_break { hit.largest_left() } else { mass };
         let ways = || [direction, across(direction, sideways)];
 
+        let warmth = warmth_of_hit(self.mass[i], self.mass[j], hit.speed_squared);
         if grazing && !fast {
-            return Outcome::Merge(None);
+            return Outcome::Merge(warmth, None);
         }
         if !grazing || largest_left < hit.masses[0] {
-            return Outcome::Merge((largest_left < mass).then(|| Broken { left: largest_left, ways: ways() }));
+            return Outcome::Merge(warmth, (largest_left < mass).then(|| Broken { left: largest_left, ways: ways() }));
         }
         let broken = can_break.then(|| Broken { left: hit.small_one_left(), ways: ways() });
         let towards = -dot(speed, now) / distance;
         let push = if towards > 0.0 { (1.0 + self.settings.restitution) * towards } else { 0.0 }; // else they have already passed
-        Outcome::Bounce(now.map(|e| -e / distance * push), broken)
+        // Only the speed straight towards each other is slowed down, so only that leaves heat.
+        let straight = 1.0 - off_centre * off_centre;
+        let warmth = warmth * straight * (1.0 - self.settings.restitution.powi(2));
+        Outcome::Bounce(warmth, now.map(|e| -e / distance * push), broken)
     }
 
     /// The merged body is at the average position and has the average velocity, where the heavier one counts for more.
@@ -169,6 +178,7 @@ impl Sim {
         self.position[big] = along(self.position[big], share, apart);
         self.velocity[big] = along(self.velocity[big], share, speed);
         self.mass[big] = mass;
+        self.mix_heat(big, share, self.heat[small]);
         let matter = self.matter[small];
         self.matter[big] += matter;
         self.mergers += 1;

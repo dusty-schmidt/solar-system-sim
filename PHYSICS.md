@@ -94,6 +94,32 @@ A planet's pull alone cannot keep a visitor: what a body gains in speed on the w
   Pieces cannot carry off more energy than the two bodies came with, so after a slow hit everything falls back.
 - Bodies with gas never break: the formulas are for rock and ice.
 
+## Heat (engine/src/heat.rs)
+A record for the looks only: it never changes the motion. It is given in degrees above the surroundings.
+- A hit turns the energy of the two bodies into heat: half their reduced mass times the speed squared, shared out over both. Heavier planets are hit faster, so they melt and small bodies do not.
+  After a grazing hit only the speed that the bounce takes away counts.
+- Rock also carries aluminium-26, which is radioactive (half-life 717,000 years). All of it together gives 6.9 million joules per kilogram: 1.2% of the rock is aluminium (Lodders 2003),
+  52 millionths of that are aluminium-26 (Jacobsen et al. 2008), and each atom gives 3.12 MeV. It melted real planetesimals larger than about 20 km that formed in the first 2 million years
+  (see the review by Lichtenberg et al. 2022, arXiv:2203.10023). That is why the disk starts out glowing.
+- Ice takes heat to melt and boil, 3 million joules per kilogram, before its rock can get hot. So the icy outer bodies stay dark.
+- Every body loses the same part of its heat each year. ASSUMPTION: two thirds in 1 million years for an Earth, and less time for a smaller one, in proportion to its size. In models a molten Earth takes
+  a few million years to become solid (Hamano et al. 2013, Nature 497, 607). Heavier planets are not slower, because what can be seen of a giant is its top.
+- Cooling is as much too fast here as growth is, or nothing would ever cool down: 1,000 times in a usual run, so an Earth glows for one or two thousand years after its last big hit.
+- ASSUMPTIONS: half of the energy of a hit stays in the body. The starting bodies are molten (1,600 degrees). Gas that falls onto a giant is 1,200 degrees hot. Nothing gets hotter than 4,000, because then rock is vapour.
+- What glows on the page is the heat inside, as if there were no crust on top. A real planet gets a dark crust much sooner.
+
+## Surfaces (engine/src/surface.rs)
+Worked out from the mass, the water and the warmth of a planet at its distance from the star, and only for the looks as well.
+- Air: a planet keeps it if light from the star is weaker than a constant times (escape speed)^4 (Zahnle & Catling 2017, arXiv:1702.03386). ASSUMPTION: the line runs through Mars, and gets there gradually.
+- Seas need air, and a place between 0.97 and 1.70 AU around a star like ours (Kopparapu et al. 2013, arXiv:1301.6674). Closer in, the water boils away and dry, hot clouds are left, as on Venus. Farther out it freezes.
+  On rock that is still hot, water is steam.
+- How much of a planet is under water is an ASSUMPTION: from nothing at 0.001% of its mass to everything at 0.3%. The Earth has about 0.02%.
+- Rock from inside the snow line brings a little water too, or no planet there would ever have a sea. ASSUMPTION: 0.1% from 0.6 snow lines on, and less closer in as distance^4.
+  Estimates differ widely: 0.001% inside 2 AU in Raymond et al. 2004 (arXiv:astro-ph/0308159), 0.08 to 0.54% in meteorites like the Earth's building blocks (Piani et al. 2020, Science 369, 1110).
+- Giants have clouds of ammonia, of water, or none, depending on the warmth (Sudarsky et al. 2000, arXiv:astro-ph/9910504). Those with less gas than rock and ice are blue, like Neptune.
+- The warmth is that of the young disk (Materials, below), also after the gas is gone. For a planet like the Earth that comes out about right.
+- For the eye only: the pattern of land, craters and bands, the tar on ice, and the tilt of the axis are random, but always the same for the same planet.
+
 ## Approximations
 - Starts with planetesimals, not micron dust.
 - Close encounters: a pair that comes close is moved in many small steps (Chambers 1999, engine/src/close_passes.rs).

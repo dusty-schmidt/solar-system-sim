@@ -115,9 +115,11 @@ type a name and press **Save preset**. Your presets are listed first. Saving und
 - **Change the seed** for a different starting disk. The same settings and seed start the same system.
 - **Scroll to zoom out** (pinch on a phone) to find planets that were thrown far out.
 
-Colours show where a body's material formed: red and orange close to the star, where it is all rock, through pale around the ice line, to blue
-far out, where half of it is ice. Bodies that merge get a colour in between, so an odd one out has travelled. Violet is gas. Small differences
-between neighbours are only there to look natural. Planets are brighter than the rest.
+Colours of small bodies show where their material formed: red and orange close to the star, where it is all rock, through pale around the ice line, to blue
+far out, where half of it is ice. Bodies that merge get a colour in between, so an odd one out has travelled. Small differences between neighbours are only there to look natural.
+
+Hot bodies glow, from dark red to yellow. The inner disk starts molten and calms down, and a big hit melts a planet again. Once it has cooled, you see what it has become: bare rock with craters,
+a desert, a world under hot clouds, one with seas, a frozen one, or a giant with bands of clouds. That follows from its mass, its distance from the star and the water it was built with. Click a planet to see it from close by.
 
 **Planets**, at the left, lists every planet from the star outwards, with its mass, its distance and its number of moons. **Show all** names them all in the sky and dims everything else.
 Masses are compared with the star, because that means something in any system: 1 is a millionth of the star's mass. In our own solar system the Earth is 3 and Jupiter nearly 1,000.
