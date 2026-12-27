@@ -11,7 +11,7 @@ import { Phone } from './phone.js';
 import { Renderer } from './renderer.js';
 import { PlanetList } from './planets.js';
 import { FULL_SPEED, STEPS, showReadouts } from './readouts.js';
-import { BOXES, PRESETS, SETTINGS, complete, millionths, num, sameConfig } from './settings.js';
+import { AGAIN, BOXES, DRAWN, PRESETS, RANDOM, SETTINGS, complete, millionths, num, sameConfig, withBoxes } from './settings.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('view'), camera = new Camera(canvas);
@@ -136,32 +136,35 @@ function showMotion() {
 function showPicture(next) {
   const before = frame, first = !before, other = first || next.cfg.seed !== before.cfg.seed || next.cfg.rOut !== before.cfg.rOut || next.t < before.t;
   frame = next;
-  if (other) { if (!first) select(null); camera.fit(frame.cfg); if (!edited) showConfig(frame.cfg); } // another device may have started it: keep what is being filled in here
+  if (other) { if (!first) select(null); camera.fit(frame.cfg); if (!edited) showConfig(frame.cfg, $('preset').value === 'custom' ? AGAIN : undefined); } // another device may have started it: keep what is being filled in here
   showRun();
 }
 
 // ---- settings and presets for a new run ----
 let ownPresets = {}; // by name
-const presetConfig = id => id.startsWith('my:') ? ownPresets[id.slice(3)] : PRESETS[id]?.config;
+let shown = {}; // the settings that the boxes were filled with. Not all of them have a box
+const presetConfig = id => id === RANDOM || id === AGAIN ? frame?.cfg ?? {} : id.startsWith('my:') ? ownPresets[id.slice(3)] : PRESETS[id]?.config;
 function listPresets() {
   const group = (label, options) => { const g = document.createElement('optgroup'); g.label = label; g.append(...options); return g; };
   const chosen = $('preset').value, own = Object.keys(ownPresets).sort((a, b) => a.localeCompare(b)).map(name => new Option(name, `my:${name}`));
-  $('preset').replaceChildren(...(own.length ? [group('Your presets', own)] : []),
+  $('preset').replaceChildren(new Option('A random system', RANDOM), new Option('This system again', AGAIN), ...(own.length ? [group('Your presets', own)] : []),
     group('Built in', Object.entries(PRESETS).map(([id, p]) => new Option(p.label, id))), new Option('Custom', 'custom'));
   $('preset').value = chosen;
-  showPreset(readBoxes());
+  showPreset(readBoxes(), chosen === RANDOM || chosen === AGAIN ? chosen : undefined);
 }
-function showConfig(cfg) { // fills the boxes, and names the preset they belong to
+function showConfig(cfg, id) { // fills the boxes, and names the preset they belong to
   const all = complete(cfg);
+  shown = cfg;
   for (const [k, { ofStar }] of Object.entries(BOXES)) $(k).value = ofStar ? +millionths(all[k], all.starMass).toPrecision(4) : tidy(all[k]);
-  showPreset(cfg);
+  showPreset(cfg, id);
 }
-function showPreset(cfg, id = [...Object.keys(ownPresets).map(name => `my:${name}`), ...Object.keys(PRESETS)].find(k => sameConfig(cfg, presetConfig(k))) ?? 'custom') {
-  const c = complete(cfg);
+function showPreset(cfg, id = [...Object.keys(ownPresets).map(name => `my:${name}`), ...Object.keys(PRESETS)].find(k => sameConfig(cfg, presetConfig(k))) ?? (edited ? 'custom' : RANDOM)) {
+  const c = complete(cfg), random = id === RANDOM;
   $('preset').value = id; $('deletePreset').hidden = !id.startsWith('my:');
-  $('summary').textContent = [`${c.n.toLocaleString('en')} bodies`, c.sizeRange === 1 ? 'all equal' : c.sizeRange !== SETTINGS.sizeRange.default && `the biggest ${tidy(c.sizeRange).toLocaleString('en')}x as heavy as the smallest`, c.giantWidth !== SETTINGS.giantWidth.default && `giants ${tidy(c.giantWidth)}x too wide`, c.dragStrength !== 1 && `gas drag x ${tidy(c.dragStrength)}`, c.pieces !== SETTINGS.pieces.default && (c.pieces ? `up to ${c.pieces} pieces per hit` : 'bodies never break'), c.gasPull !== SETTINGS.gasPull.default && (c.gasPull ? `pull of the gas x ${tidy(c.gasPull)}` : 'gas without gravity'),
+  for (const k of DRAWN) $(k).disabled = random;
+  $('summary').textContent = [random && 'A star and a disk drawn from the spread that astronomers measured, so every run is another kind of system', `${c.n.toLocaleString('en')} bodies`, c.sizeRange === 1 ? 'all equal' : c.sizeRange !== SETTINGS.sizeRange.default && `the biggest ${tidy(c.sizeRange).toLocaleString('en')}x as heavy as the smallest`, c.giantWidth !== SETTINGS.giantWidth.default && `giants ${tidy(c.giantWidth)}x too wide`, c.dragStrength !== 1 && `gas drag x ${tidy(c.dragStrength)}`, c.pieces !== SETTINGS.pieces.default && (c.pieces ? `up to ${c.pieces} pieces per hit` : 'bodies never break'), c.gasPull !== SETTINGS.gasPull.default && (c.gasPull ? `pull of the gas x ${tidy(c.gasPull)}` : 'gas without gravity'),
     c.pullsFrom && `below ${num(millionths(c.pullsFrom, c.starMass))} they ignore each other`,
-    `solids of ${num(millionths(c.diskMass, c.starMass))} millionths of the star`, c.diskSlope !== SETTINGS.diskSlope.default && `packed towards the star: ${tidy(c.diskSlope)}`, c.starMass !== 1 && `star of ${tidy(c.starMass)} x the usual mass`, c.radiusInflation !== SETTINGS.radiusInflation.default && `slower growth (bodies ${tidy(c.radiusInflation)}x too wide)`, `seed ${c.seed}`].filter(Boolean).join(', ');
+    ...(random ? [] : [`solids of ${num(millionths(c.diskMass, c.starMass))} millionths of the star`, `out to ${num(cfg.rOut ?? SETTINGS.rOut.default)} AU`, c.diskSlope !== SETTINGS.diskSlope.default && `packed towards the star: ${tidy(c.diskSlope)}`, c.starMass !== 1 && `star of ${num(c.starMass)} x the usual mass`, `seed ${c.seed}`]), c.radiusInflation !== SETTINGS.radiusInflation.default && `slower growth (bodies ${tidy(c.radiusInflation)}x too wide)`].filter(Boolean).join(', ');
 }
 function readBoxes() { // kept within their limits; an empty box means its default
   const read = (k, { whole, min, max }, scale = 1) => {
@@ -169,14 +172,14 @@ function readBoxes() { // kept within their limits; an empty box means its defau
     return whole ? Math.round(v) : v;
   };
   const star = read('starMass', BOXES.starMass);
-  return Object.fromEntries(Object.entries(BOXES).map(([k, box]) => [k, read(k, box, box.ofStar ? 1e-6 * star : 1)]));
+  return withBoxes(shown, Object.fromEntries(Object.entries(BOXES).map(([k, box]) => [k, read(k, box, box.ofStar ? 1e-6 * star : 1)])));
 }
 $('preset').onchange = () => {
   const cfg = presetConfig($('preset').value);
   edited = true;
-  if (cfg) showConfig(cfg); else { $('settings').open = true; showPreset(readBoxes(), 'custom'); }
+  if (cfg) showConfig(cfg, $('preset').value); else { $('settings').open = true; showPreset(readBoxes(), 'custom'); }
 };
-$('settings').oninput = e => { if (e.target !== $('presetName')) { edited = true; showPreset(readBoxes()); } };
+$('settings').oninput = e => { if (e.target !== $('presetName')) { edited = true; showPreset(readBoxes(), $('preset').value === RANDOM ? RANDOM : undefined); } };
 $('saveForm').onsubmit = e => {
   e.preventDefault();
   const name = $('presetName').value.trim();
@@ -188,7 +191,7 @@ $('deletePreset').onclick = () => {
   if (confirm(`Delete your preset "${name}"?`)) { engine.send({ type: 'deletePreset', name }); status(`Preset "${name}" deleted`); }
 };
 $('restart').onclick = () => {
-  if (confirm('Start a new run? It replaces the one that is running now.')) { status(''); edited = false; engine.send({ type: 'new', cfg: presetConfig($('preset').value) ?? readBoxes() }); } // a preset is exact, the boxes are rounded
+  if (confirm('Start a new run? It replaces the one that is running now.')) { status(''); edited = false; engine.send({ type: 'new', cfg: readBoxes(), draw: $('preset').value === RANDOM }); }
 };
 
 // ---- controls of the run ----

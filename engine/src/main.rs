@@ -1,5 +1,6 @@
 //! Starts the engine. Without options it shows the simulation in the browser, at http://127.0.0.1:8765/.
-//! `solar-engine measure` runs without a page and prints how long each part of a step takes.
+//! `solar-engine measure` runs without a page and prints how long each part of a step takes, and `solar-engine survey` grows many systems and
+//! counts their giants.
 use solar_engine::card::Card;
 use solar_engine::launch::{PORTS, already_runs, listen, open_browser};
 use solar_engine::picture::Screen;
@@ -7,6 +8,7 @@ use solar_engine::server::{Count, Door, Server};
 use solar_engine::settings::Settings;
 use solar_engine::show::{Message, Request, Show};
 use solar_engine::sim::{Seconds, Sim};
+use solar_engine::survey::survey;
 use std::ops::RangeInclusive;
 use std::path::PathBuf;
 use std::sync::{Arc, mpsc::channel};
@@ -14,7 +16,8 @@ use std::time::Instant;
 
 const HELP: &str = "usage: solar-engine [--port=8765] [--data=FOLDER] [--page=FOLDER] [--no-open] [--public-port=NUMBER]
        solar-engine measure [--steps=1000] [--SETTING=VALUE ...]     settings.json lists the settings
-Both: --threads=8, --processor (do not use the graphics card), --any-card (also one imitated by software)
+       solar-engine survey [--systems=20] [--from=1] [--SETTING=VALUE ...]     draws systems and counts giants
+All: --threads=8, --processor (do not use the graphics card), --any-card (also one imitated by software)
 --no-open does not open the browser; --page reads the page from a folder instead of the program itself
 --public-port opens a second port where people can only watch, to put on the internet (README.md, Show it to friends)";
 
@@ -51,11 +54,10 @@ fn main() {
     rayon::ThreadPoolBuilder::new().num_threads(threads).build_global().unwrap();
     let any = options.take("any-card").is_some();
     let card = if options.take("processor").is_some() { None } else { Card::find(any) };
-    if options.0.first().is_some_and(|o| o == "measure") {
-        options.0.remove(0);
-        measure(options, card);
-    } else {
-        show(options, card);
+    match options.0.first().map(String::as_str) {
+        Some("measure") => measure(options, card),
+        Some("survey") => count_giants(options),
+        _ => show(options, card),
     }
 }
 
@@ -112,16 +114,26 @@ fn show(mut options: Options, card: Option<Card>) {
     Show::new(data, card, inbox, screen).run();
 }
 
-fn measure(mut options: Options, card: Option<Card>) {
-    let steps = options.number("steps", 1000).max(1);
+fn count_giants(mut options: Options) {
+    let (first, systems) = (options.number("from", 1), options.number("systems", 20));
+    survey(&given_settings(&options), first, systems).unwrap_or_else(|e| stop(&e));
+}
+
+/// What is left after the command and its own options: --SETTING=VALUE.
+fn given_settings(options: &Options) -> serde_json::Map<String, serde_json::Value> {
     let mut given = serde_json::Map::new();
-    for option in &options.0 {
+    for option in &options.0[1..] {
         let Some((name, value)) = option.strip_prefix("--").and_then(|o| o.split_once('=')) else {
             stop(&format!("Unknown option: {option}"))
         };
         given.insert(name.to_string(), serde_json::from_str(value).unwrap_or_else(|_| stop(&format!("Bad value: {option}"))));
     }
-    let settings = Settings::new(&given).unwrap_or_else(|e| stop(&e));
+    given
+}
+
+fn measure(mut options: Options, card: Option<Card>) {
+    let steps = options.number("steps", 1000).max(1);
+    let settings = Settings::new(&given_settings(&options)).unwrap_or_else(|e| stop(&e));
     let gravity_on = card.as_ref().map_or("the processor".to_string(), |c| c.name.clone());
     let mut sim = Sim::new(settings, card);
     let start = sim.count();

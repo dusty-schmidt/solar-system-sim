@@ -2,6 +2,7 @@
 //! planets hitting or just missing each other, and races through the quiet years in between. A settled system makes way for a new one.
 //! The numbers are choices about viewing, not physics.
 use crate::disk::Random;
+use crate::draw::{draw, new_seed};
 use crate::orbits::move_along_orbit;
 use crate::settings::{G, Settings};
 use crate::sim::Sim;
@@ -34,32 +35,23 @@ pub const HOLD_SECONDS: f64 = 600.0;
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Auto {
-    pub base: Map<String, Value>, // the settings that the systems vary around
+    pub base: Map<String, Value>, // the settings that all systems share
     pub cycle: usize,
 }
 
 impl Auto {
     pub fn around(s: &Settings) -> Auto {
-        let base = json!({ "n": s.n, "sizeRange": s.size_range, "pullsFrom": s.pulls_from,
-            "diskMass": s.disk_mass, "diskSlope": s.disk_slope, "starMass": s.star_mass, "radiusInflation": s.radius_inflation, "giantWidth": s.giant_width,
-            "dragStrength": s.drag_strength, "gasPull": s.gas_pull, "pieces": s.pieces });
+        let base = json!({ "n": s.n, "sizeRange": s.size_range, "pullsFrom": s.pulls_from, "radiusInflation": s.radius_inflation,
+            "giantWidth": s.giant_width, "dragStrength": s.drag_strength, "gasPull": s.gas_pull, "pieces": s.pieces });
         let Value::Object(base) = base else { unreachable!() };
         Auto { base, cycle: 1 }
     }
 
-    /// The next system: a new random disk, with up to twice the solids and 1.25 times the star of the base, or that much less.
-    pub fn next(&mut self, random: &mut Random) -> Map<String, Value> {
+    /// The next system: another star with another disk (draw.rs). Only how it is worked out stays the same, such as the number of bodies.
+    pub fn next(&mut self, random: &mut Random) -> Result<Settings, String> {
         self.cycle += 1;
         self.base.retain(|name, _| !name.starts_with("particle")); // before version 1.5 there were light particles as well
-        let mut next = self.base.clone();
-        let mut vary = |name: &str, factor: f64, least: f64, most: f64| {
-            let value = self.base[name].as_f64().unwrap() * factor.powf(2.0 * random.next() - 1.0);
-            next.insert(name.to_string(), Value::from(value.clamp(least, most)));
-        };
-        vary("diskMass", 2.0, 1e-9, 0.05);
-        vary("starMass", 1.25, 0.1, 3.0);
-        next.insert("seed".to_string(), Value::from(1.0 + (random.next() * 1e9).floor()));
-        next
+        Settings::new(&draw(&self.base, new_seed(random))?)
     }
 }
 
@@ -239,8 +231,7 @@ mod tests {
         let mut random = Random::new(1.0);
         let mut auto = Auto::around(&Settings::new(&Map::new()).unwrap());
         for _ in 0..100 {
-            let next = Settings::new(&auto.next(&mut random)).unwrap();
-            assert!(next.n == 2500 && next.star_mass >= 0.8 && next.star_mass <= 1.25);
+            assert_eq!(auto.next(&mut random).unwrap().n, 2500);
         }
         assert_eq!(auto.cycle, 101);
     }

@@ -10,8 +10,6 @@ use std::f64::consts::PI;
 pub const G: f64 = 4.0 * PI * PI;
 /// Mass of the Earth, in Suns.
 pub const EARTH: f64 = 1.0 / 332946.0;
-/// How long the gas lasts in reality, in years: the setting `gasTau` for bodies of real size.
-const GAS_LASTS: f64 = 3e6;
 /// Mass of the gas over the mass of the solids in a young disk.
 const GAS_TO_SOLIDS: f64 = 100.0;
 
@@ -25,7 +23,7 @@ const USUAL_SPEEDUP: f64 = 1000.0;
 /// How many times slower than usual planets grow, if bodies are this many times wider than real. Wider bodies hit each other more often.
 /// Everything the gas does is slowed by the same factor (`follow` below). Otherwise the gas would be gone before there are planets.
 /// ASSUMPTION: growth speeds up as a fixed power of the width, the one that gives 1 for real sizes. PHYSICS.md says how well that holds.
-fn slowdown(inflation: f64) -> f64 {
+pub fn slowdown_of(inflation: f64) -> f64 {
     (USUAL_INFLATION / inflation).powf(USUAL_SPEEDUP.ln() / USUAL_INFLATION.ln())
 }
 
@@ -102,7 +100,7 @@ impl Settings {
             value.clamp(rule.min.unwrap(), rule.max.unwrap())
         };
         let star = number("starMass");
-        let (inflation, slower) = (number("radiusInflation"), slowdown(number("radiusInflation")));
+        let (inflation, slower) = (number("radiusInflation"), slowdown_of(number("radiusInflation")));
         let follow = [
             ("gasDiskMass", within_limits("gasDiskMass", GAS_TO_SOLIDS * number("diskMass"))),
             // ASSUMPTION: a star shines as mass^4, which moves the snow line as mass^2 in a thin disk.
@@ -127,7 +125,7 @@ impl Settings {
 
     /// How many times slower than usual planets grow in this run.
     pub fn slowdown(&self) -> f64 {
-        slowdown(self.radius_inflation)
+        slowdown_of(self.radius_inflation)
     }
 
     /// How many times more solids there are per area far beyond the snow line than inside it: the same rock, and the ice on top.
@@ -165,8 +163,8 @@ impl Settings {
         (5.0 * self.average_mass()).max(2.0 * self.starting_masses()[0])
     }
 
-    /// How many times faster than in reality the gas fades. Everything else that belongs to the growth speed-up, and is not gravity, follows it.
+    /// How many times faster than in reality planets grow and the gas fades. Everything else that belongs to the growth speed-up, and is not gravity, follows it.
     pub fn gas_pace(&self) -> f64 {
-        GAS_LASTS / self.gas_tau
+        USUAL_SPEEDUP / self.slowdown()
     }
 }

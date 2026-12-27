@@ -64,6 +64,16 @@ fn ring_mass(s: &Settings, from: f64, to: f64, distance: f64) -> f64 {
     edges * thinning(s, distance) * (1.0 + (s.ice_boost() - 1.0) * iciness(s, distance))
 }
 
+/// How much of the solids is there, compared with a disk that begins right at the star and is icy everywhere. What is missing is the ice inside the
+/// snow line, which is vapour, and what would be closer in than the disk begins.
+pub fn solids_present(s: &Settings) -> f64 {
+    let rings = 2000;
+    let width = (outer_end(s, s.r_in, s.r_out) - s.r_in) / rings as f64;
+    let there: f64 = (0..rings).map(|k| width * ring_mass(s, s.r_in, s.r_out, s.r_in + (k as f64 + 0.5) * width)).sum();
+    // Up to rOut, without the soft edge: mass = distance^(2 - slope) / (2 - slope).
+    there / (s.ice_boost() * s.r_out.powf(2.0 - s.disk_slope) / (2.0 - s.disk_slope))
+}
+
 /// One body on a nearly round orbit, somewhere between two distances.
 pub fn place(s: &Settings, from: f64, to: f64, random: &mut Random) -> Start {
     // Try distances until one is accepted. Rings with more mass accept more often, so they end up with more bodies.
