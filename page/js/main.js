@@ -7,6 +7,7 @@ import { legendColors } from './colors.js';
 import { DetailWindow } from './detail.js';
 import { Engine } from './engine.js';
 import { Motion } from './motion.js';
+import { Phone } from './phone.js';
 import { Renderer } from './renderer.js';
 import { PlanetList } from './planets.js';
 import { FULL_SPEED, STEPS, showReadouts } from './readouts.js';
@@ -31,13 +32,14 @@ const engine = new Engine({
   async hello({ here, control }) {
     allowed = control; showControls();
     motion = here ? null : new Motion();
-    if (disconnected && !(await (await fetch('version.js')).text()).includes(`'${APP_VERSION}'`)) location.reload(); // it was updated
+    if (disconnected) await lookForUpdate();
     disconnected = false;
-    status(control ? '' : 'Watching. The run is controlled on the computer it runs on, and on devices in its Tailscale network.');
+    status('');
     if (here) bringOldPresets();
     if (view.selected !== null) select(view.selected);
   },
   lost() { disconnected = true; status('No connection to the engine. Trying again...'); },
+  presets(next) { ownPresets = next.presets; listPresets(); }, // only on devices that may control the run
   frame(next) { arrived = next; motion?.add(next); render(); },
   detail({ detail: d }) { if (d.id === view.selected) detail.show(d); },
   export({ t, run }) {
@@ -47,11 +49,20 @@ const engine = new Engine({
   },
   error({ message }) { status(message); },
 });
+// The page comes from the engine, so after an update of the engine this one is the old page. Someone may be in the middle of something, so
+// there is a button. Pages that only watch have nothing to lose, and take the new one by themselves.
+async function lookForUpdate() {
+  const [, served] = /'(.*)'/.exec(await (await fetch('version.js', { cache: 'no-store' })).text());
+  if (served === APP_VERSION) return;
+  if (!allowed) location.reload();
+  $('update').textContent = `Refresh for v${served}`; $('update').hidden = false;
+}
+$('update').onclick = () => location.reload();
 // "View only" is remembered in this browser, and changes nothing for other devices.
 let allowed = false; // whether the engine lets this device control the run
 function showControls() {
   $('viewOnly').checked = localStorage.getItem('solar-sim-view-only') === 'yes';
-  $('viewOnlyLabel').hidden = !allowed;
+  $('deviceSection').hidden = !allowed;
   document.body.classList.toggle('watching', !allowed || $('viewOnly').checked);
 }
 $('viewOnly').onchange = e => { localStorage.setItem('solar-sim-view-only', e.target.checked ? 'yes' : 'no'); showControls(); };
@@ -123,16 +134,16 @@ function showMotion() {
 function showPicture(next) {
   const before = frame, first = !before, other = first || next.cfg.seed !== before.cfg.seed || next.cfg.rOut !== before.cfg.rOut || next.t < before.t;
   frame = next;
-  if (first || JSON.stringify(next.presets) !== JSON.stringify(before.presets)) listPresets();
   if (other) { camera.fit(frame.cfg); if (!edited) showConfig(frame.cfg); if (!first) select(null); } // another device may have started it: keep what is being filled in here
   showRun();
 }
 
 // ---- settings and presets for a new run ----
-const presetConfig = id => id.startsWith('my:') ? frame?.presets[id.slice(3)] : PRESETS[id]?.config;
+let ownPresets = {}; // by name
+const presetConfig = id => id.startsWith('my:') ? ownPresets[id.slice(3)] : PRESETS[id]?.config;
 function listPresets() {
   const group = (label, options) => { const g = document.createElement('optgroup'); g.label = label; g.append(...options); return g; };
-  const chosen = $('preset').value, own = Object.keys(frame?.presets ?? {}).sort((a, b) => a.localeCompare(b)).map(name => new Option(name, `my:${name}`));
+  const chosen = $('preset').value, own = Object.keys(ownPresets).sort((a, b) => a.localeCompare(b)).map(name => new Option(name, `my:${name}`));
   $('preset').replaceChildren(...(own.length ? [group('Your presets', own)] : []),
     group('Built in', Object.entries(PRESETS).map(([id, p]) => new Option(p.label, id))), new Option('Custom', 'custom'));
   $('preset').value = chosen;
@@ -143,7 +154,7 @@ function showConfig(cfg) { // fills the boxes, and names the preset they belong 
   for (const [k, { ofStar }] of Object.entries(BOXES)) $(k).value = ofStar ? +millionths(all[k], all.starMass).toPrecision(4) : tidy(all[k]);
   showPreset(cfg);
 }
-function showPreset(cfg, id = [...Object.keys(frame?.presets ?? {}).map(name => `my:${name}`), ...Object.keys(PRESETS)].find(k => sameConfig(cfg, presetConfig(k))) ?? 'custom') {
+function showPreset(cfg, id = [...Object.keys(ownPresets).map(name => `my:${name}`), ...Object.keys(PRESETS)].find(k => sameConfig(cfg, presetConfig(k))) ?? 'custom') {
   const c = complete(cfg);
   $('preset').value = id; $('deletePreset').hidden = !id.startsWith('my:');
   $('summary').textContent = [`${c.n.toLocaleString('en')} bodies`, c.sizeRange === 1 ? 'all equal' : c.sizeRange !== SETTINGS.sizeRange.default && `the biggest ${tidy(c.sizeRange).toLocaleString('en')}x as heavy as the smallest`, c.giantWidth !== SETTINGS.giantWidth.default && `giants ${tidy(c.giantWidth)}x too wide`, c.dragStrength !== 1 && `gas drag x ${tidy(c.dragStrength)}`, c.pieces !== SETTINGS.pieces.default && (c.pieces ? `up to ${c.pieces} pieces per hit` : 'bodies never break'), c.moonGas !== SETTINGS.moonGas.default && `gas around giants ${tidy(c.moonGas)}`, c.gasPull !== SETTINGS.gasPull.default && (c.gasPull ? `pull of the gas x ${tidy(c.gasPull)}` : 'gas without gravity'),
@@ -167,7 +178,7 @@ $('settings').oninput = e => { if (e.target !== $('presetName')) { edited = true
 $('saveForm').onsubmit = e => {
   e.preventDefault();
   const name = $('presetName').value.trim();
-  if (!name || (Object.hasOwn(frame.presets, name) && !confirm(`Replace your preset "${name}"?`))) return;
+  if (!name || (Object.hasOwn(ownPresets, name) && !confirm(`Replace your preset "${name}"?`))) return;
   engine.send({ type: 'savePreset', name, cfg: readBoxes() }); $('presetName').value = ''; status(`Preset "${name}" saved`);
 };
 $('deletePreset').onclick = () => {
@@ -193,7 +204,7 @@ $('import').onchange = async e => {
 // ---- looking around: these stay on this page ----
 function select(id) {
   view.selected = id;
-  if (id === null) { detail.hide(); follow(false); } else openMenu(false);
+  if (id === null) { detail.hide(); follow(false); } else { openMenu(false); phone.open(null); }
   engine.send({ type: 'select', id });
   if (frame) list.show(frame, id);
   render();
@@ -206,17 +217,21 @@ const detail = new DetailWindow($('detail'), {
 });
 $('whole').onclick = () => { follow(false); camera.fit(frame.cfg); render(); };
 function openMenu(open) {
+  if (open) phone.open(null);
   $('menu').hidden = !open; $('menuButton').setAttribute('aria-expanded', open);
+  phone.show();
   if (frame) showRun(); // "All numbers" is only kept up to date while it can be seen
 }
 $('numbersSection').ontoggle = () => { if (frame) showRun(); };
 $('menuButton').onclick = () => openMenu($('menu').hidden);
 $('menu').querySelector('.close').onclick = () => openMenu(false);
-// Three of the readouts unfold. Each browser remembers which are open. The list of planets starts open where there is room for it.
-for (const [id, usual] of [['planets', innerWidth > 700 ? 'yes' : 'no'], ['events', 'no'], ['sizes', 'no']]) {
+const phone = new Phone({ openMenu, isSelected: () => view.selected !== null });
+// Three of the readouts unfold. On a phone they are sheets instead. Each browser remembers which are open. The list of planets starts open where there is room for it.
+for (const [id, usual] of [['planets', 'yes'], ['events', 'no'], ['sizes', 'no']]) {
   const key = `solar-sim-${id}-open`;
-  $(id).open = (localStorage.getItem(key) ?? usual) === 'yes';
-  $(id).ontoggle = () => localStorage.setItem(key, $(id).open ? 'yes' : 'no');
+  const unfold = () => { $(id).open = phone.on || (localStorage.getItem(key) ?? usual) === 'yes'; };
+  $(id).ontoggle = () => { if (!phone.on) localStorage.setItem(key, $(id).open ? 'yes' : 'no'); };
+  phone.onChange(unfold);
 }
 // Full screen, with only the system and a few numbers. Esc leaves it. The computer is asked not to blank the screen meanwhile.
 let wakeLock = null;
@@ -230,10 +245,10 @@ $('planetsView').onclick = () => {
   $('planetsView').setAttribute('aria-pressed', view.planets); localStorage.setItem('solar-sim-planets-view', view.planets ? 'yes' : 'no');
   render();
 };
-$('screen').onclick = () => document.documentElement.requestFullscreen().catch(e => status(`Full screen failed: ${e.message}`));
+$('screen').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(e => status(`Full screen failed: ${e.message}`));
 document.addEventListener('fullscreenchange', () => { document.body.classList.toggle('screen', !!document.fullscreenElement); if (frame && !view.following) camera.fit(frame.cfg); render(); keepAwake(); });
 document.addEventListener('visibilitychange', keepAwake);
-window.addEventListener('resize', () => { if (frame && !camera.moved) camera.fit(frame.cfg); render(); });
+new ResizeObserver(() => { if (frame && !camera.moved) camera.fit(frame.cfg); render(); }).observe(canvas); // also when a sheet opens on a phone
 window.addEventListener('keydown', e => { if (e.key === 'Escape') { if ($('menu').hidden) select(null); else openMenu(false); } });
 
 // Wheel or two fingers zoom, dragging moves the view, and a click picks a body.
@@ -243,7 +258,7 @@ let drag = null, pinch = 0;
 const touches = new Map();
 const spread = () => { const [p, q] = [...touches.values()]; return Math.hypot(p.x - q.x, p.y - q.y); };
 canvas.onpointerdown = e => {
-  $('speedBox').open = false; // a tap next to the slider puts it away
+  if (!phone.on) $('speedBox').open = false; // a click next to the slider puts it away
   touches.set(e.pointerId, { x: e.clientX, y: e.clientY }); canvas.setPointerCapture(e.pointerId);
   if (touches.size === 2) { pinch = spread(); drag = null; }
   else drag = { x: e.clientX, y: e.clientY, moved: false };
@@ -265,6 +280,7 @@ canvas.onpointerup = e => {
   const click = drag && !drag.moved; drag = null;
   if (!click || !frame) return;
   const box = canvas.getBoundingClientRect();
+  if (phone.tab) return phone.open(null); // the first tap beside a sheet only puts it away
   select(camera.pick(frame, e.clientX - box.left, e.clientY - box.top));
 };
 listPresets(); showConfig({});

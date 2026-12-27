@@ -1,4 +1,4 @@
-/* The look of the page. First the sky and what floats over it, then the windows (menu, details of a body), then phones. */
+/* The look of the page. First the sky and what floats over it, then the windows (menu, details of a body). phone.css changes the layout for small screens. */
 :root { color-scheme: dark; --quiet: #9aa3bd; --panel: #111522; --line: #2c3450; --blue: #338ced; --link: #8fc0f8 }
 * { box-sizing: border-box }
 [hidden] { display: none !important }
@@ -18,7 +18,7 @@ summary { cursor: pointer }
 /* Two slim columns over the sky, as far to the sides as possible. The whole system is drawn as high as the window, so on a wide screen --side is
    what is left beside it. The pointer goes through the text to the bodies behind it, except where there is something to press. */
 .column { --side: clamp(230px, calc((100vw - 100vh) / 2 - 12px), 320px); position: fixed; top: 10px; bottom: 8px; width: var(--side); display: flex; flex-direction: column; gap: 8px; pointer-events: none; color: var(--quiet); text-shadow: 0 0 3px #05070d, 0 0 6px #05070d; font-variant-numeric: tabular-nums }
-.column :is(button, summary, label, input, #log, #planetRows, .window) { pointer-events: auto }
+.column :is(button, a, summary, label, input, #log, #planetRows, .window) { pointer-events: auto }
 .fold > summary { list-style: none }
 .fold > summary::-webkit-details-marker { display: none }
 .fold > summary:hover, .fold[open] > summary { color: #dde }
@@ -30,6 +30,7 @@ summary { cursor: pointer }
 #status { color: #dde }
 #planets { position: relative; min-height: 60px }
 #planets[open] { display: flex; flex-direction: column }
+#planets[open]::details-content { display: contents } /* newer browsers put a box around what unfolds, and then the list would not shrink and scroll */
 #planets summary { padding: 4px 0 }
 #planetsView { position: absolute; top: 0; right: 0; padding: 4px 6px; border: 0; background: none }
 #planetsView:hover { color: #dde }
@@ -51,7 +52,8 @@ summary { cursor: pointer }
 
 .icon { flex: none; width: 32px; height: 32px; padding: 6px; border: 0; background: none; color: var(--quiet) }
 .icon svg { display: block; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round }
-.icon[aria-label=Play] .stop, .icon[aria-label=Pause] .go { display: none }
+.icon[aria-label=Play] .stop, .icon[aria-label=Pause] .go, body.screen .grow, body:not(.screen) .shrink { display: none }
+#tabs { display: none }
 .go { fill: currentColor }
 #icons { display: flex; justify-content: flex-end; margin: -4px -6px 0 0 }
 #pace { position: relative; display: flex; justify-content: flex-end; align-items: center }
@@ -66,11 +68,15 @@ summary { cursor: pointer }
 #sizes :is(th, td) { padding: 1px 0 1px 8px; text-align: right; white-space: nowrap }
 #sizes :is(th, td):first-child { padding-left: 0; text-align: left }
 #sizes td:nth-child(3) { width: 45px }
+#about { align-self: flex-end; font-size: 11px }
+#about a { color: inherit }
+#update { border-color: var(--link); color: var(--link); font-size: 13px }
 #sizes i { display: block; height: 6px; border-radius: 0 3px 3px 0; background: var(--blue) }
 
-/* Without controls, on devices that only watch and in full screen, one line takes the place of the speed. */
+/* Without controls, on devices that only watch and in full screen, one line takes the place of the speed. The way out of full screen stays:
+   a phone has no Esc key. */
 #caption { display: none; color: #7d86a3 }
-body.watching .control, body.screen :is(#pace, #icons, #planets, #events, #sizes, .window) { display: none !important }
+body.watching .control, body.screen :is(#pace, #whole, #menuButton, #planets, #events, #sizes, #about, .window) { display: none !important }
 body:is(.watching, .screen) #caption { display: block; text-align: right }
 
 /* In the right column: the menu and the details of a body. The menu goes before the details, which come back when it closes. They take the room that is left, and scroll if they need more. */
@@ -134,33 +140,3 @@ input[type=number] { flex: none; width: 76px }
 .cross line { stroke: var(--quiet) }
 #detail svg:hover .cross { visibility: visible }
 .tip { position: absolute; z-index: 2; padding: 3px 7px; border-radius: 4px; background: var(--line); pointer-events: none; white-space: nowrap }
-
-/* Phones, and other narrow windows: no room beside the sky. The columns dissolve, and their parts go to the edges above and below: the year and
-   the buttons at the top, the news and three things that unfold at the bottom. The menu and the details come up from the bottom edge. */
-@media (max-width: 700px) {
-  body { display: grid; grid-template: auto 1fr auto auto auto auto / auto 1fr auto auto; gap: 0 12px; padding: 6px 12px 4px }
-  .column { display: contents }
-  #now, #icons, #pace, #caption, #planets, #events, #sizes { z-index: 1 }
-  #now { grid-area: 1 / 1 / auto / span 2; min-width: 0 } /* gets what the buttons leave, whatever the size of the letters */
-  #icons { grid-area: 1 / 3 / auto / -1; align-self: start; margin: 0 -8px 0 0 }
-  #events { grid-area: 3 / 1 / auto / -1; margin: 0 }
-  #pace, #caption { grid-area: 6 / 1 / auto / span 2; justify-self: start; text-align: left !important }
-  #pace { margin-left: -10px }
-  .popup { inset: auto auto 100% 10px; width: min(300px, calc(100vw - 24px)) }
-  #planets { grid-area: 6 / 3; min-height: 0 }
-  #sizes { grid-area: 6 / 4; margin: 0; align-self: start }
-  #planets[open] { grid-area: 5 / 1 / auto / -1; margin: 0 -4px; padding: 0 4px }
-  #sizes[open] { grid-area: 4 / 1 / auto / -1; justify-self: start; text-align: left }
-  #planetRows { max-height: 26vh; max-height: 26dvh }
-  #planetRows button { padding-block: 8px }
-  #planets summary, #sizes summary, #speedBox summary { padding: 11px 0 }
-  button, .button, #preset, #presetName, input[type=number] { min-height: 36px }
-  .button { display: inline-flex; align-items: center }
-  .icon { width: 40px; height: 40px; padding: 10px }
-  #speed { height: 36px }
-  #menu > details > summary, #settings summary { padding: 10px 0 }
-  .window { position: fixed; z-index: 2; left: 0; right: 0; bottom: 0; max-height: 60vh; max-height: 60dvh; border-radius: 12px 12px 0 0; background: var(--panel) }
-  .window header { background: var(--panel) }
-  #detail { max-height: 45vh; max-height: 45dvh } /* so that the middle, with the body that is followed, can be seen */
-  .window .close { min-width: 44px; min-height: 44px }
-}

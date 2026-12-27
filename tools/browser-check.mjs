@@ -15,9 +15,9 @@ if (!chrome) { console.error('No Chrome or Chromium found. Set CHROME=/path/to/b
 if (!existsSync(engineFile)) { console.error('The engine is not built yet. Run: cd engine && cargo build --release'); process.exit(1); }
 
 const port = 20000 + Math.floor(Math.random() * 20000), folder = mkdtempSync(join(tmpdir(), 'solar-sim-check-'));
-const HERE = `http://127.0.0.1:${port}/`, AWAY = `http://another-device.localhost:${port}/`; // the same engine under another name, as from a stranger's phone
+const HERE = `http://127.0.0.1:${port}/`, AWAY = `http://127.0.0.1:${port + 3}/`; // the public port, as from a friend's phone
 const TAILSCALE = `http://localhost:${port + 2}/`; // and as from the owner's phone
-const startEngine = () => spawn(engineFile, [`--port=${port}`, `--data=${join(folder, 'data')}`, '--no-open', '--processor', '--threads=2'], { stdio: 'inherit' });
+const startEngine = () => spawn(engineFile, [`--port=${port}`, `--public-port=${port + 3}`, `--data=${join(folder, 'data')}`, '--no-open', '--processor', '--threads=2'], { stdio: 'inherit' });
 let engine = startEngine();
 const browser = spawn(chrome, ['--headless=new', '--no-sandbox', '--enable-unsafe-swiftshader', `--remote-debugging-port=${port + 1}`, `--user-data-dir=${join(folder, 'browser')}`, '--window-size=1300,900', 'about:blank'], { stdio: 'ignore' });
 
@@ -38,7 +38,7 @@ const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if
 
 // Runs in the page before its own code. Remembers the newest picture (F) and details (D), and answers yes to every question.
 const SPY = `window.confirm = () => true; const parse = JSON.parse; JSON.parse = (...a) => {
-  const m = parse(...a); if (m?.type === 'frame') { window.F = m; window.pictures = (window.pictures ?? 0) + 1; } if (m?.type === 'detail') window.D = m.detail; return m; };`;
+  const m = parse(...a); if (m?.type === 'frame') { window.F = m; window.pictures = (window.pictures ?? 0) + 1; } if (m?.type === 'detail') window.D = m.detail; if (m?.type === 'presets') window.P = m.presets; return m; };`;
 
 // One browser tab, controlled through Chrome's debugging connection.
 async function openTab(url, phone = false) {
@@ -118,10 +118,11 @@ try {
   await main.js("document.getElementById('speed').blur()");
   check(await main.until("document.getElementById('yearTakes').textContent.startsWith('As fast as it can.') && F.actual < 100 && Math.abs(F.actual / F.fastest - 1) < 0.5"), 'the page shows the speed that is really reached');
 
-  // A device from outside the owner's network sees the same run, but cannot change it.
+  // A friend who comes in through the public port sees the same run, but cannot change it.
   const phone = await openTab(AWAY, true);
-  check(await phone.until("document.body.classList.contains('watching') && F.cfg.n === 300 && F.t > 20"), 'another device shows the same run');
+  check(await phone.until("document.body.classList.contains('watching') && F.cfg.n === 300 && F.t > 20"), "a friend's phone shows the same run");
   check(await phone.js("[...document.querySelectorAll('.control button, .control input, #viewOnly')].every(e => e.offsetParent === null)"), 'it has no controls, nor a switch for them');
+  check((await main.js('Object.keys(P).length')) === 1 && await phone.js('window.P === undefined'), "and it is not told the owner's presets");
   await phone.js('window.pictures = 0'); await wait(2000);
   const few = (await phone.js('window.pictures')) / 2;
   check(few >= 2 && few <= 6, `it gets about 5 pictures per second, to spare mobile internet (${few})`);
@@ -135,7 +136,17 @@ try {
   check(await own.until("document.getElementById('play').offsetParent && document.getElementById('play').ariaLabel === 'Play'"), "the owner's phone has the controls");
   check(await own.js("document.documentElement.scrollWidth <= innerWidth && document.getElementById('menu').scrollWidth <= innerWidth"), 'and they fit on its screen');
   check(await own.js("{ const year = document.getElementById('year'), before = year.innerText; year.innerText = 'Year 1,234,567'; document.body.style.zoom = 1.4; const fits = year.scrollWidth <= year.clientWidth && year.getBoundingClientRect().right <= document.getElementById('icons').getBoundingClientRect().left; document.body.style.zoom = ''; year.innerText = before; fits; }"), 'a long year does not end up behind the buttons, also with large letters');
-  check(await own.js("{ const box = document.getElementById('speedBox'), slider = document.getElementById('speed'), away = !slider.checkVisibility({ contentVisibilityAuto: true }); box.open = true; const r = document.querySelector('.popup').getBoundingClientRect(); const fits = r.left >= 0 && r.right <= innerWidth && r.height > 0; box.open = false; away && fits; }"), 'the speed slider is tucked away, and fits when it is opened');
+  check(await own.js("{ const slider = document.getElementById('speed'), away = !slider.checkVisibility(); document.querySelector('[data-opens=speedBox]').click(); const r = document.querySelector('.popup').getBoundingClientRect(); const fits = r.left >= 0 && r.right <= innerWidth && slider.checkVisibility(); document.querySelector('[data-opens=speedBox]').click(); away && fits && !slider.checkVisibility(); }"), 'the speed slider is tucked away, and fits when it is opened');
+  // The layout for phones: every tab opens its own sheet, and the sky ends where the sheet begins.
+  check(await own.js(`(async () => {
+    const parts = ['speedBox', 'planets', 'events', 'sizes', 'menu'], shown = () => parts.filter(id => id !== 'events' && document.getElementById(id).checkVisibility()), good = [];
+    for (const id of parts) {
+      document.querySelector('[data-opens=' + id + ']').click();
+      const sheet = document.getElementById(id).getBoundingClientRect(), sky = document.getElementById('sky').getBoundingClientRect(), bar = document.querySelector('#tabs button').getBoundingClientRect();
+      good.push(shown().every(other => other === id) && sheet.height > 100 && sheet.left === 0 && sheet.right === innerWidth && Math.abs(sheet.top - sky.bottom) < 1 && Math.abs(sheet.bottom - bar.top) < 1);
+    }
+    document.querySelector('[data-opens=menu]').click();
+    return good.every(Boolean) && shown().length === 0 && document.body.scrollWidth <= innerWidth && [...document.querySelectorAll('#tabs button')].every(b => b.scrollWidth <= b.clientWidth); })()`), 'on a phone each tab opens one sheet under the sky');
   await own.press('menuButton');
   check(await own.js("[...document.querySelectorAll('#menu > details')].every(e => { e.open = true; const m = document.getElementById('menu'); return m.offsetParent === null && m.offsetHeight > 0 && m.scrollWidth <= innerWidth && document.querySelectorAll('#menu > details[open]').length === 1; })"), 'the menu fits on it too, with one section open at a time');
   await own.press('menuButton');
@@ -186,7 +197,9 @@ try {
   check(await main.until(`!${named}`), 'and they go away again');
 
   // The list of planets: choosing one there, following it, and going back.
-  const row = "document.querySelector('#planetRows button')", planet = await main.js('F.diag.planets[0]?.id');
+  const planet = await main.js('F.diag.planets[0]?.id');
+  // Found by its name, because planets can change places in the list while the run plays.
+  const row = `[...document.querySelectorAll('#planetRows button')].find(b => b.querySelector('.name').textContent === '#${planet}')`;
   check(await main.js("F.diag.planets.length > 0 && document.querySelectorAll('#planetRows button').length === F.diag.planets.length"), 'every planet is in the list');
   await main.js(`${row}.click()`);
   check(await main.until(`document.querySelector('#detail b').innerText.startsWith('#${planet} ') && ${row}.ariaPressed === 'true' && ${named}`), 'a click in the list opens the details of that planet and marks it in the sky');
@@ -205,6 +218,10 @@ try {
   check(await main.until(`document.getElementById('whole').hidden && ${offCentre} > 5`), 'one button brings the whole system back');
   await main.js(`${row}.click()`);
   check(await main.until(`document.getElementById('detail').hidden && !${named}`), 'a second click in the list lets go of the planet');
+  // A young system has dozens of planets. Copies of a row make a long list here.
+  check(await main.js(`{ const rows = document.getElementById('planetRows'), copies = Array.from({ length: 60 }, () => rows.appendChild(${row}.cloneNode(true)));
+    const fits = rows.scrollHeight > rows.clientHeight && document.getElementById('planets').getBoundingClientRect().bottom >= rows.getBoundingClientRect().bottom && rows.getBoundingClientRect().bottom < document.getElementById('events').getBoundingClientRect().top;
+    copies.forEach(copy => copy.remove()); fits; }`), 'a long list of planets scrolls and stays clear of the news');
   // Moons take long to catch, so this one is made up: its orbit appears only from close by.
   check(await main.js(`Promise.all([import('/js/labels.js'), import('/js/camera.js')]).then(([{ drawLabels }, { Camera }]) => {
     const f = { id: [1, 2], m: [9, 1], pos: [0, 0, 0.01, 0], diag: { planets: [{ id: 1, moons: [{ id: 2, a: 0.01, e: 0, nearest: 0 }] }] } };
@@ -219,7 +236,7 @@ try {
     return JSON.stringify(all.sort((a, b) => b.m - a.m)[0]); })()`;
   // Ask the engine directly for a picture, to know where the bodies are.
   const peek = `new Promise(done => { import('/js/engine.js').then(({ Engine }) => { const none = () => {};
-    const link = new Engine({ hello: none, lost: none, detail: none, error: none, frame: f => { window.E = { bodies: f, pos: f.pos }; link.on.frame = none; link.socket.onclose = none; link.socket.close(); done(); } }); }); })`;
+    const link = new Engine({ hello: none, lost: none, presets: none, detail: none, error: none, frame: f => { window.E = { bodies: f, pos: f.pos }; link.on.frame = none; link.socket.onclose = none; link.socket.close(); done(); } }); }); })`;
   for (const [tab, name] of [[main, 'the computer'], [phone, 'a phone']]) {
     await tab.send('Page.bringToFront');
     await tab.js(peek);
@@ -227,7 +244,7 @@ try {
     check(await tab.js('E.bodies.origin.length === E.bodies.m.length && E.bodies.origin.every(d => d >= F.cfg.rIn && d <= F.cfg.rOut * F.cfg.blur)'), 'every body has a place where it formed, for its colour');
     await tab.click(big.x, big.y);
     check(await tab.until(`!document.getElementById('detail').hidden && document.querySelector('#detail b').innerText.startsWith('#${big.id} ')`), `clicking a body on ${name} opens its details`);
-    check(await tab.js("document.getElementById('menu').hidden = false; const away = document.getElementById('detail').offsetHeight === 0; document.getElementById('menu').hidden = true; away && document.getElementById('detail').offsetHeight > 0"), 'the menu goes before them, and they come back');
+    check(await tab.js("document.getElementById('menuButton').click(); const away = document.getElementById('detail').offsetHeight === 0; document.getElementById('menuButton').click(); away && document.getElementById('detail').offsetHeight > 0"), 'the menu goes before them, and they come back');
     check(await tab.js('Math.abs(D.materials.reduce((a, m) => a + m.share, 0) - 1) < 1e-9 && D.mergers > 0'), 'materials add up and mergers are listed');
     check(await tab.js("document.getElementById('detail').scrollWidth <= innerWidth && document.querySelectorAll('#detail svg path').length === 1"), 'the growth chart is drawn and everything fits');
     // Catching a moon and breaking a body take long, so these are made up.
@@ -246,8 +263,12 @@ try {
   const before = await main.js('JSON.stringify([F.t, F.n, F.diag.mergers])');
   engine.kill('SIGTERM'); await new Promise(r => engine.on('exit', r));
   check(await main.until("document.getElementById('status').innerText.startsWith('No connection')"), 'the page says when the engine is gone');
-  await main.js('F = null'); engine = startEngine();
+  await main.js("F = null; const load = window.fetch; window.fetch = (name, ...rest) => name === 'version.js' ? Promise.resolve(new Response(\"export const APP_VERSION = '99.0.0';\")) : load(name, ...rest)");
+  engine = startEngine();
   check((await main.until('F')) && (await main.js('JSON.stringify([F.t, F.n, F.diag.mergers])')) === before, 'the run comes back after a restart');
+  check(await main.until("document.getElementById('update').offsetHeight > 0 && document.getElementById('update').innerText === 'Refresh for v99.0.0'"), 'a page from before an update offers to refresh');
+  await main.press('update'); await wait(500);
+  check((await main.until('window.F')) && await main.js("document.getElementById('update').hidden"), 'and is the new page after that');
   check(await phone.until(`F.t === ${JSON.parse(before)[0]}`), 'the phone connects again too');
   await main.choose('my:My <b>test</b>');
   check((await main.value('n')) === '300' && (await main.value('pullsFrom')) === '0.1', 'so do saved presets');
@@ -266,8 +287,10 @@ try {
   check(await main.until("document.getElementById('speed').disabled && F.playing && F.pace <= 0.1"), 'auto mode plays at its own pace');
   const button = JSON.parse(await main.js("{ const b = document.getElementById('screen'); JSON.stringify(b.getBoundingClientRect()) }"));
   await main.click(button.x + button.width / 2, button.y + button.height / 2);
-  check(await main.until("['pace', 'icons', 'planets', 'events', 'sizes'].every(id => getComputedStyle(document.getElementById(id)).display === 'none') && document.getElementById('caption').innerText.startsWith('cycle 1') && document.getElementById('year').offsetHeight > 0"), 'full screen shows the system, the year and a caption');
-  await main.js('document.exitFullscreen()'); await main.press('auto');
+  check(await main.until("['pace', 'menuButton', 'about', 'planets', 'events', 'sizes'].every(id => getComputedStyle(document.getElementById(id)).display === 'none') && document.getElementById('caption').innerText.startsWith('cycle 1') && document.getElementById('year').offsetHeight > 0"), 'full screen shows the system, the year and a caption');
+  await main.press('screen');
+  check(await main.until("!document.fullscreenElement && document.getElementById('pace').offsetHeight > 0"), 'the same button leaves full screen');
+  await main.press('auto');
   check(await main.until("!document.getElementById('speed').disabled && F.pace === null"), 'auto mode switches off');
   check(errors.length === 0, `no page errors${errors.length ? `: ${errors.join(' | ')}` : ''}`);
 } catch (e) {

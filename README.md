@@ -20,8 +20,8 @@ On Windows, in PowerShell:
 Then type `solar-system-sim`. It opens in your browser: press **Play**. Keep the terminal open while you use it. To stop, press Ctrl+C there: that saves
 the run, and the next start goes on from it. (If you just close the window on Windows, you can lose up to the last 5 minutes.)
 
-To update, stop it and run the same command again. Your run and your presets are kept. The version is at the top of the **Menu**, next to a link
-to this repository.
+To update, stop it and run the same command again. Your run and your presets are kept. The version is at the bottom right, next to a link
+to this repository. A page that was open during the update shows a **Refresh** button there.
 
 It works on PCs with an Intel or AMD processor and on all Macs. The system has to be Windows 10, macOS 11, or a Linux from about 2022 (such as Ubuntu 22.04),
 or newer. For anything else, such as a Raspberry Pi, build it yourself.
@@ -98,8 +98,9 @@ type a name and press **Save preset**. Your presets are listed first. Saving und
 - **Change the star.** Try the Small star and Big star presets. Around half the usual mass the ice line, and the giants, sit much closer in. Around twice that mass only the outer edge is icy.
 - **Follow a planet.** Click it in the list at the left, or in the sky, and everything else dims. Press **Follow** and zoom in: it stays in the middle while it goes around the star.
   Dragging the view lets go of it, and the round button at the top right brings the whole system back.
+- **On a phone** the same things are behind the tabs at the bottom: Speed, Planets, News, Masses and Menu. Tap the sky to put a sheet away. Turn the phone and the sheet moves beside the sky.
 - **Click any body** to see what it is made of, how it grew, where its material came from and what hit it.
-- **Leave it on a screen.** Tap the speed at the top right and tick **auto**, then press the full screen button at the top right (Esc leaves it). The pace follows the action: down to
+- **Leave it on a screen.** Tap the speed at the top right and tick **auto**, then press the full screen button at the top right (it also leaves full screen). The pace follows the action: down to
   one year every 17 minutes while bodies collide, up to one every 10 seconds when it is quiet. After two to three days,
   once the system has settled, a new one starts, with the solids and star varied around the settings you began with. It
   goes on without a page open, and carries on where it was when you start the engine again. The speed slider
