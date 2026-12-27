@@ -93,7 +93,8 @@ impl Sim {
             self.event(format!("#{} was hit so hard that {count} pieces broke off", self.id[i]));
         }
         self.mass[i] = left;
-        self.matter[i] = matter.part(left / before);
+        let lost = matter.outside(before, before - left);
+        self.matter[i] = matter.without(&lost);
 
         // Far enough out not to touch each other or the body, and with the speed they have there on their way out.
         let distance = 1.1 * (self.radius(left) + self.radius(piece)).max(count * self.radius(piece) / PI);
@@ -103,7 +104,7 @@ impl Sim {
             let angle = 2.0 * PI * (k as f64 + 0.5) / count;
             let way = along(ways[0].map(|x| angle.cos() * x), angle.sin(), ways[1]);
             let (position, velocity) = (along(self.position[i], distance, way), along(self.velocity[i], speed, way));
-            self.add_body(position, velocity, piece, matter.part(piece / before), first + k);
+            self.add_body(position, velocity, piece, lost.part(1.0 / count), first + k);
             *self.heat.last_mut().unwrap() = self.heat[i];
         }
         let merges = self.history.merges.len();

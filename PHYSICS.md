@@ -99,8 +99,7 @@ A planet's pull alone cannot keep a visitor: what a body gains in speed on the w
 - Hits that graze (the centre of the smaller body misses the larger one) and are fast enough bounce; the speed that takes is about 1.1 to 1.6 escape speeds, depending on the angle and the two masses
   (Genda et al. 2012, arXiv:1003.4384). The larger body stays whole, the smaller one may break. All other hits merge into what is left of both, and the rest flies off.
 - Speeds are those that bodies of real size would hit with. They are fifty times too wide, so they touch earlier, but gain the missing speed in the sum.
-- The rest flies off as equal pieces, evenly spread on a circle in the plane of the hit, 1.1 times faster than they need to escape, as in those papers. Each has the average mix of what broke:
-  that a metal core holds together better than the rock around it is left out.
+- The rest flies off as equal pieces, evenly spread on a circle in the plane of the hit, 1.1 times faster than they need to escape, as in those papers. They are made of the outside of what broke: see Inside.
 - ASSUMPTIONS: no piece is lighter than the lightest starting body, and there are at most `pieces` (12) of them, so a run does not drown in rubble. So the lightest bodies never break, and no dust is made.
   Pieces cannot carry off more energy than the two bodies came with, so after a slow hit everything falls back.
 - Bodies with gas never break: the formulas are for rock and ice.
@@ -118,6 +117,15 @@ A record for the looks only: it never changes the motion. It is given in degrees
 - Cooling is as much too fast here as growth is, or nothing would ever cool down: 1,000 times in a usual run, so an Earth glows for one or two thousand years after its last big hit.
 - ASSUMPTIONS: half of the energy of a hit stays in the body. The starting bodies are molten (1,600 degrees). Gas that falls onto a giant is 1,200 degrees hot. Nothing gets hotter than 4,000, because then rock is vapour.
 - What glows on the page is the heat inside, as if there were no crust on top. A real planet gets a dark crust much sooner.
+
+## Inside (engine/src/inside.rs)
+Metal in the middle, rock around it, then water and ice, then gas. A record as well.
+- When a body melts, heavy things sink. ASSUMPTION: this has happened in every body, because all start out molten. Real icy bodies far out can stay mixed.
+- When two bodies merge, their cores become one. When some of the mass flies off, the lightest goes first and metal last. That is the first of two simple rules that Marcus et al. (2010, arXiv:1007.3212) compared with
+  simulations of single collisions: it keeps slightly too much of the core, within about 15%. This is one way to get a planet that is mostly metal, like Mercury.
+- Layers have one density each, those of the Earth for metal and rock. That puts the edge of the core of the Earth and of Mercury about where it is.
+- Magnetic field: a rough guess in words. It takes liquid metal that is stirred while the core loses heat. ASSUMPTION: that lasts 8 billion years for an Earth and less for lighter planets in proportion to their mass; Mars had
+  a field for at least 0.8 billion years. Left out: heavy planets whose surface is one rigid shell may have none (Gaidos et al. 2010, arXiv:1005.3523), and Venus has none for reasons that are still debated.
 
 ## Surfaces (engine/src/surface.rs)
 One record per planet: temperature of the ground, air, seas and ice. The numbers beside the picture and the picture itself both come from it. It is worked out from the mass, the water and

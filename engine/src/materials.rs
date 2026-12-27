@@ -21,7 +21,7 @@ pub struct Matter {
 }
 
 impl Matter {
-    /// What a piece with this share of the mass is made of: the same mix.
+    /// This share of it, with the same mix.
     pub fn part(&self, share: f64) -> Matter {
         Matter {
             ice: share * self.ice,
@@ -33,6 +33,13 @@ impl Matter {
             co2: share * self.co2,
             co: share * self.co,
         }
+    }
+}
+
+impl Matter {
+    pub fn without(mut self, less: &Matter) -> Matter {
+        self += less.part(-1.0);
+        self
     }
 }
 

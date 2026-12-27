@@ -19,7 +19,7 @@ export class DetailWindow {
     this.el = el; this.reopen = reopen; this.cache = {};
     el.innerHTML = `<header><b></b><button class="close" aria-label="Close details">&times;</button></header>
       <div class="actions"><button class="follow" aria-pressed="false" title="Keeps it in the middle, also while you zoom. Dragging the sky lets go.">Follow</button> <button class="close-up" title="Close enough to see its moons. Press again for the inner ones.">Zoom in</button> <button class="back">Whole system</button></div>
-      ${section('summary')}${section('moons')}${section('materials')}<details><summary>Single elements</summary>${section('elements')}</details>${['growth', 'origin', 'impacts'].map(section).join('')}<div class="tip" hidden></div>`;
+      ${section('summary')}${section('moons')}${section('inside')}${section('materials')}<details><summary>Single elements</summary>${section('elements')}</details>${['growth', 'origin', 'impacts'].map(section).join('')}<div class="tip" hidden></div>`;
     this.title = el.querySelector('b'); this.tip = el.querySelector('.tip');
     el.querySelector('.close').onclick = onClose;
     this.follow = el.querySelector('.follow'); this.follow.onclick = onFollow;
@@ -38,7 +38,7 @@ export class DetailWindow {
     const { gone } = d;
     this.follow.hidden = this.closeUp.hidden = this.el.querySelector('details').hidden = !!gone;
     this.set('summary', gone ? fate(d) : summary(d));
-    for (const [k, f] of Object.entries({ moons, materials, elements, growth, origin, impacts })) this.set(k, gone ? '' : f(d));
+    for (const [k, f] of Object.entries({ moons, inside, materials, elements, growth, origin, impacts })) this.set(k, gone ? '' : f(d));
   }
   set(k, html) {
     const s = this.el.querySelector(`[data-s=${k}]`);
@@ -84,6 +84,13 @@ function moons(d) {
     <table><tr><th>Moon</th><th>Its mass</th><th>Million km</th><th>Days</th></tr>
     ${d.moons.map(m => `<tr><td>${link(m.id)}</td><td>${num(m.mass)}</td><td>${num(m.a * AU)}</td><td>${num(m.days)}${m.backwards ? ', backwards' : ''}</td></tr>`).join('')}</table>
     <p class="note">The planet and the moons are drawn far larger than they are.</p>`;
+}
+// A cut through the middle. The layers are drawn from the outside in, each on top of the one before.
+function inside(d) {
+  const R = 50, metal = d.materials.filter(m => m.group === 'metal').reduce((a, m) => a + m.share, 0);
+  const ring = ({ kind, end }) => `<circle style="fill:${COLORS[kind]}" r="${R * end}" data-tip="${GROUPS[kind]}: up to ${pct(end)} of the way from the middle to the top"/>`;
+  return `<h4>Inside</h4><div class="inside"><svg viewBox="-52 -52 104 104" role="img" aria-label="A cut through the middle">${[...d.layers].reverse().map(ring).join('')}</svg>
+    <p>${d.layers[0]?.kind === 'metal' ? `Metal core: ${pct(metal)} of the mass, reaching ${pct(d.layers[0].end)} of the way up.` : 'No metal core.'}<br>Magnetic field: ${d.field.toLowerCase()}.</p></div>`;
 }
 function materials(d) {
   const parts = Object.keys(COLORS).map(g => ({ g, share: d.materials.filter(m => m.group === g).reduce((a, m) => a + m.share, 0) })).filter(p => p.share > 0);

@@ -47,6 +47,7 @@ Everything is in `engine/src/`. Start with `settings.rs` and `sim.rs`; the other
 | `late.rs` | the late stage: when it begins, and what makes the last millions of years quick to work out |
 | `energy.rs` | the books: is anything lost? |
 | `heat.rs` | how hot each body is: hits warm it, then it cools |
+| `inside.rs` | the layers of a body, from the metal core to the gas on top |
 | `surface.rs` | what a planet has on its surface: air, seas, ice or clouds |
 | `materials.rs`, `history.rs`, `biography.rs` | what bodies are made of, what happened to them, and both for one body as shown on the page |
 | `save.rs` | saving a run and loading it |

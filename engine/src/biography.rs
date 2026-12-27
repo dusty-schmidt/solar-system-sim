@@ -154,6 +154,8 @@ impl Sim {
                 "years": bound.then(|| orbit.years(self.star_mass)),
             },
             "moonOf": moon_of, "moons": moons,
+            "layers": self.matter[i].layer_ends(mass).into_iter().map(|(kind, end)| json!({ "kind": kind, "end": end })).collect::<Vec<_>>(),
+            "field": self.magnetic_field(i),
             "materials": materials, "elements": elements,
             "temperature": temperature, "surface": surface, "heat": self.glow(i),
             "born": born, "zones": zones.map(|_| (0..ZONES).map(zone_list).collect::<Vec<_>>()),
