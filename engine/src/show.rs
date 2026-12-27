@@ -399,7 +399,8 @@ impl Show {
         let ahead = self.owed.min(sim.settings.dt);
         let star = sim.star_velocity();
         let drawn = |(position, velocity): (&[f64; 3], &[f64; 3])| along(along(*position, ahead, *velocity), -ahead, star);
-        let bodies = sim.position.iter().zip(&sim.velocity).map(drawn);
+        let mut places: Vec<[f64; 3]> = sim.position.iter().zip(&sim.velocity).map(drawn).collect();
+        sim.turn_moons(&mut places, ahead);
         let events: Vec<Value> = sim.events.iter().rev().take(12).rev().map(|(t, text)| json!({ "t": t, "text": text })).collect();
         let header = json!({
             "type": "frame", "t": sim.time, "shown": sim.time + ahead, "n": sim.count(), "cfg": sim.settings,
@@ -411,7 +412,7 @@ impl Show {
         self.pictures += 1;
         let picture = Picture {
             number: self.pictures,
-            frame: pack(&header, bodies.flat_map(|[x, y, _]| [x, y]).flat_map(|v| (v as f32).to_le_bytes())), // seen from above
+            frame: pack(&header, places.into_iter().flat_map(|[x, y, _]| [x, y]).flat_map(|v| (v as f32).to_le_bytes())), // seen from above
             bodies: self.bodies.clone(),
         };
         *self.screen.picture.lock().unwrap() = Arc::new(picture);
@@ -422,13 +423,12 @@ impl Show {
 impl Sim {
     fn diagnostics(&self) -> Value {
         let (energy, spin) = self.unexplained();
-        let giants = self.matter.iter().zip(&self.mass).filter(|(matter, mass)| matter.gas >= 0.5 * **mass).count();
         let moons = self.history.moons.values().filter(|moon| moon.lasting(self.time)).count();
         json!({
             "mergers": self.mergers, "hitRuns": self.bounces, "broken": self.history.breaks.len(), "accreted": self.fallen, "flung": self.history.flung.len(), "starMass": self.star_mass,
             "diskMass": self.mass.iter().sum::<f64>(), "iceMass": self.matter.iter().map(|m| m.ice).sum::<f64>(),
-            "gasMass": self.matter.iter().map(|m| m.gas).sum::<f64>(), "gasLeft": self.gas.left, "giants": giants, "moons": moons,
-            "largestEarth": self.mass.iter().copied().fold(0.0, f64::max) / EARTH, "dE": energy, "dL": spin,
+            "gasMass": self.matter.iter().map(|m| m.gas).sum::<f64>(), "gasLeft": self.gas.left, "moons": moons,
+            "largest": self.mass.iter().copied().fold(0.0, f64::max), "planets": self.planet_list(), "dE": energy, "dL": spin,
             "gravity": self.card.as_ref().map_or(format!("{} processor threads", rayon::current_num_threads()), |c| c.name.clone()),
         })
     }

@@ -36,9 +36,11 @@ export class Motion {
     while (this.pictures.length > 2 && this.pictures[1].shown < this.year) this.pictures.shift();
     const [a, b = a] = this.pictures;
     if (a === b || this.year >= b.shown) return { ...b, from: b };
-    if (this.a !== a || this.b !== b) { this.a = a; this.b = b; this.bodies = paths(a, b, matching(a.id, b.id)); }
+    if (this.a !== a || this.b !== b) { this.a = a; this.b = b; this.bodies = paths(a, b, matching(a.id, b.id)); this.moons = moonPaths(a, b); }
     const part = (this.year - a.shown) / (b.shown - a.shown);
-    return { ...b, t: this.year, pos: along(this.bodies, part), from: b };
+    const pos = along(this.bodies, part);
+    turnMoons(pos, this.moons, part);
+    return { ...b, t: this.year, pos, from: b };
   }
 }
 
@@ -63,6 +65,25 @@ function paths(a, b, places) {
     list[4 * i] = r0; list[4 * i + 1] = angle0; list[4 * i + 2] = r - r0; list[4 * i + 3] = turn + TURN * Math.round((expected - turn) / TURN);
   }
   return list;
+}
+
+// Moons go round their planet on the way, often many times between two pictures. Its orbit tells about how far each one gets.
+function moonPaths(a, b) {
+  const seen = (f, planet, moon) => { const x = f.pos[2 * moon] - f.pos[2 * planet], y = f.pos[2 * moon + 1] - f.pos[2 * planet + 1]; return [Math.hypot(x, y), Math.atan2(y, x)]; };
+  return b.diag.planets.flatMap(planet => planet.moons.flatMap(({ id, days, backwards }) => {
+    const [p0, m0, p1, m1] = [a.id.indexOf(planet.id), a.id.indexOf(id), b.id.indexOf(planet.id), b.id.indexOf(id)];
+    if (Math.min(p0, m0, p1, m1) < 0) return [];
+    const [[r0, angle0], [r1, angle1]] = [seen(a, p0, m0), seen(b, p1, m1)];
+    const expected = (backwards ? -1 : 1) * TURN * 365.25 * (b.shown - a.shown) / days, turn = angle1 - angle0;
+    return [{ planet: p1, moon: m1, r0, angle0, further: r1 - r0, turn: turn + TURN * Math.round((expected - turn) / TURN) }];
+  }));
+}
+
+function turnMoons(places, moons, part) {
+  for (const { planet, moon, r0, angle0, further, turn } of moons) {
+    const r = r0 + part * further, angle = angle0 + part * turn;
+    places[2 * moon] = places[2 * planet] + r * Math.cos(angle); places[2 * moon + 1] = places[2 * planet + 1] + r * Math.sin(angle);
+  }
 }
 
 function along(paths, part) {

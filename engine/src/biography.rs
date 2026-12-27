@@ -1,4 +1,4 @@
-//! Everything the page shows about one body, worked out from its state and its history.
+//! Everything the page shows about one body, worked out from its state and its history. Masses are in millionths of the star's mass.
 use crate::disk::outer_end;
 use crate::history::{Birth, Break, Change};
 use crate::materials::*;
@@ -61,7 +61,7 @@ impl Sim {
     fn end_of(&self, id: u32) -> Value {
         let h = &self.history;
         if let Some(m) = h.merges.iter().find(|m| m.lost() == id) {
-            json!({ "into": m.kept(), "t": m.year(), "mass": m.mass_lost() / EARTH })
+            json!({ "into": m.kept(), "t": m.year(), "mass": self.millionths(m.mass_lost()) })
         } else if let Some((year, _)) = h.star.iter().find(|fall| fall.1 == id) {
             json!({ "t": year })
         } else if let Some((year, _)) = h.flung.iter().find(|left| left.1 == id) {
@@ -96,7 +96,7 @@ impl Sim {
         // Where the solids came from: the mass that started in each zone of the disk.
         let width = (outer_end(s, s.r_in, s.r_out) - s.r_in) / ZONES as f64;
         let zone = |distance: f64| (((distance - s.r_in) / width).max(0.0) as usize).min(ZONES - 1);
-        let in_zones = h.built_from(|&Birth(from, mass)| std::array::from_fn(|k| if k == zone(from) { mass / EARTH } else { 0.0 }));
+        let in_zones = h.built_from(|&Birth(from, mass)| std::array::from_fn(|k| if k == zone(from) { self.millionths(mass) } else { 0.0 }));
         let zones: Option<&[f64; ZONES]> = in_zones.get(&id);
         let zone_list =
             |k: usize| json!({ "from": s.r_in + k as f64 * width, "to": s.r_in + (k + 1) as f64 * width, "mass": zones.map(|all| all[k]) });
@@ -115,11 +115,11 @@ impl Sim {
         growth.extend(samples);
         growth.push((self.time, mass));
         growth.sort_by(|a, b| a.0.total_cmp(&b.0));
-        let growth: Vec<(f64, f64)> = growth.into_iter().map(|(year, mass)| (year, mass / EARTH)).collect();
+        let growth: Vec<(f64, f64)> = growth.into_iter().map(|(year, mass)| (year, self.millionths(mass))).collect();
 
         let mergers = own.len();
         own.sort_by(|a, b| b.mass_lost().total_cmp(&a.mass_lost()));
-        let impact = |m: &&crate::history::Merger| json!({ "t": m.year(), "from": m.lost(), "mass": m.mass_lost() / EARTH, "before": m.mass_kept() / EARTH });
+        let impact = |m: &&crate::history::Merger| json!({ "t": m.year(), "from": m.lost(), "mass": self.millionths(m.mass_lost()), "before": self.millionths(m.mass_kept()) });
         let impacts: Vec<Value> = own.iter().take(8).map(impact).collect();
 
         // A moon goes round the star together with its planet, so what it does there is what the planet does.
@@ -141,7 +141,7 @@ impl Sim {
         let bound = orbit.size > 0.0;
         let (materials, elements) = shares(mass, &self.matter[i]);
         json!({
-            "id": id, "kind": self.kind(i), "mass": mass / EARTH, "t": self.time, "since": first.0, "estimated": h.estimated,
+            "id": id, "kind": self.kind(i), "mass": self.millionths(mass), "t": self.time, "since": first.0, "estimated": h.estimated,
             "orbit": {
                 "a": orbit.size, "e": orbit.stretch, "inc": orbit.tilt, "r": length(self.position[around_star]),
                 "years": bound.then(|| orbit.years(self.star_mass)),
@@ -157,16 +157,16 @@ impl Sim {
     }
 
     /// One moon as the page draws it: its orbit around the planet, and where it is on it now.
-    fn moon_orbit(&self, planet: usize, moon: usize) -> Value {
+    pub fn moon_orbit(&self, planet: usize, moon: usize) -> Value {
         let orbit = self.orbit_around(planet, moon);
         let [x, y, _] = subtract(self.position[moon], self.position[planet]);
         json!({
-            "id": self.id[moon], "mass": self.mass[moon] / EARTH, "a": orbit.size, "e": orbit.stretch, "nearest": orbit.nearest,
+            "id": self.id[moon], "mass": self.millionths(self.mass[moon]), "a": orbit.size, "e": orbit.stretch, "nearest": orbit.nearest,
             "backwards": orbit.tilt > PI / 2.0, "days": 365.25 * orbit.years(self.mass[planet] + self.mass[moon]), "x": x, "y": y,
         })
     }
 
-    fn kind(&self, i: usize) -> &'static str {
+    pub fn kind(&self, i: usize) -> &'static str {
         let (mass, m) = (self.mass[i], &self.matter[i]);
         if self.planet_of(i).is_some() {
             "Moon"

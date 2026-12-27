@@ -1,6 +1,6 @@
 // Everything that is written on the page about the run: the few lines that float over the sky, and "All numbers" in the menu.
 import { APP_VERSION } from '../version.js';
-import { EARTH, SETTINGS, earths } from './settings.js';
+import { SETTINGS, millionths, num } from './settings.js';
 
 const $ = id => document.getElementById(id);
 
@@ -34,13 +34,13 @@ function showSpeed(f) {
 }
 
 function showNow(f) {
-  const { giants, moons } = f.diag;
+  const { moons, planets: { length: planets } } = f.diag;
   $('year').textContent = `Year ${Math.floor(f.t).toLocaleString('en')}`;
-  $('counts').textContent = [count(f.n, 'body', 'bodies'), planets > 0 && count(planets, 'planet') + (giants > 0 ? ` (${count(giants, 'giant')})` : ''), moons > 0 && count(moons, 'moon')]
+  $('counts').textContent = [count(f.n, 'body', 'bodies'), planets > 0 && count(planets, 'planet'), moons > 0 && count(moons, 'moon')]
     .filter(Boolean).map(part => part.replaceAll(' ', '\u00a0')).join('\u00a0\u00b7 '); // lines break only between the parts
   // Takes the place of the speed where that is hidden: in full screen, and on devices that only watch.
-  $('caption').textContent = [f.pace !== null && `cycle ${f.cycle}`, `${+f.cfg.starMass.toPrecision(2)} x Sun`, `${earths(f.cfg.diskMass)} Earth masses of solids`,
-    !f.playing ? 'paused' : `${span(f.actual)} per second`, `v${APP_VERSION}`].filter(Boolean).join('  \u00b7  ');
+  $('caption').textContent = [f.pace !== null && `cycle ${f.cycle}`, f.cfg.starMass !== 1 && `star of ${+f.cfg.starMass.toPrecision(2)} x the usual mass`,
+    !f.playing ? 'paused' : `${span(f.actual)} / s`, `v${APP_VERSION}`].filter(Boolean).join('  \u00b7  ');
 }
 
 // The newest event is always there; the ones before it unfold.
@@ -50,17 +50,16 @@ function showNews(events) {
   $('log').textContent = older.join('\n');
 }
 
-// "Where the mass is": at the start nearly all of it is in small bodies, at the end in a few planets. Bounds in Earth masses.
-const SIZES = [['lighter than the Moon', 0.0123], ['Moon to Mars', 0.107], ['Mars to Earth', 1], ['Earth to Neptune', 17.1], ['heavier than Neptune', Infinity]];
-let weighed = null, planets = 0;
+// "Masses": at the start nearly all of it is in small bodies, at the end in a few planets. Bounds in millionths of the star's mass.
+const SIZES = [['under 0.1', 0.1], ['0.1 - 1', 1], ['1 - 10', 10], ['10 - 100', 100], ['over 100', Infinity]];
+let weighed = null;
 function weigh(f) {
-  weighed = f.m; planets = 0;
+  weighed = f.m;
   const groups = SIZES.map(() => ({ bodies: 0, mass: 0 }));
   let all = 0;
   for (const m of f.m) {
-    const group = groups[SIZES.findIndex(([, below]) => m / EARTH < below)];
+    const group = groups[SIZES.findIndex(([, below]) => millionths(m, f.diag.starMass) < below)];
     group.bodies++; group.mass += m; all += m;
-    if (m >= f.planet) planets++;
   }
   $('sizes').querySelector('tbody').replaceChildren(...groups.map(({ bodies, mass }, k) => {
     const share = all && mass / all, bar = document.createElement('i');
@@ -75,11 +74,11 @@ function row(...cells) {
 }
 
 function showNumbers(f, drawn) {
-  const d = f.diag, earth = mass => `${(+(mass / EARTH).toPrecision(3)).toLocaleString('en')} Earths`;
+  const d = f.diag, mass = m => num(millionths(m, d.starMass));
   const groups = {
     'What became of them': [['merged', d.mergers], ['bounced off', d.hitRuns], ['broke', d.broken], ['fell into the star', d.accreted], ['flung out', d.flung]],
-    'Mass': [['star', `${d.starMass.toFixed(6)} Suns`], ['solids at the start', `${earth(f.cfg.diskMass)} (usual ${earths(SETTINGS.diskMass.default)})`], ['all bodies', earth(d.diskMass)], ['heaviest body', earth(d.largestEarth * EARTH)], ['ice in them', `${(100 * d.iceMass / d.diskMass).toFixed(1)}%`], ['gas in them', earth(d.gasMass)],
-      ['gas around the star', earth(d.gasLeft)], ['it fades in about', `${(+f.cfg.gasTau.toPrecision(2)).toLocaleString('en')} years`]],
+    'Mass, in millionths of the star': [['star (1 = usual)', d.starMass.toFixed(6)], ['solids at the start', `${mass(f.cfg.diskMass)} (usual ${num(millionths(SETTINGS.diskMass.default, 1))})`], ['all bodies', mass(d.diskMass)], ['heaviest body', mass(d.largest)], ['ice in them', `${(100 * d.iceMass / d.diskMass).toFixed(1)}%`], ['gas in them', mass(d.gasMass)],
+      ['gas around the star', mass(d.gasLeft)], ['it fades in about', `${(+f.cfg.gasTau.toPrecision(2)).toLocaleString('en')} years`]],
     'The computing': [['energy error', d.dE.toExponential(1)], ['spin error', d.dL.toExponential(1)], ['gravity by', d.gravity], ...(drawn ? [['drawn', drawn]] : [])],
   };
   $('numbers').replaceChildren(...Object.entries(groups).flatMap(([title, lines]) => {

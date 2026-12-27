@@ -131,6 +131,14 @@ fn drop_old_settings(cfg: &mut Map<String, Value>) -> Result<(), String> {
     Ok(())
 }
 
+/// Before version 1.16 the news compared masses with the Earth, which means nothing in another system.
+fn without_earths(text: String) -> String {
+    match text.split_once(", now ") {
+        Some((event, mass)) if mass.ends_with("Earth masses") => event.to_string(),
+        _ => text,
+    }
+}
+
 /// Turns the light particles of an old file into bodies. True if there were any.
 fn particles_to_bodies(save: &mut Value) -> Option<bool> {
     for name in ["particles", "particleShare", "clumping", "particleIn", "particleOut"] {
@@ -238,7 +246,7 @@ impl Sim {
         sim.fallen = save.accreted;
         sim.gas = save.state.gas;
         sim.history = save.state.history;
-        sim.events = save.events.into_iter().map(|e| (e.t, e.text)).collect();
+        sim.events = save.events.into_iter().map(|e| (e.t, without_earths(e.text))).collect();
         sim.books.start = save.initial;
         for change in save.lost.values() {
             sim.books.explain([0.0; 4], *change);

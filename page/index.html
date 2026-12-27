@@ -2,29 +2,38 @@
 <html lang="en">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Solar system formation</title>
 <link rel="icon" href="data:,"><link rel="stylesheet" href="style.css">
-<!-- The sky fills the window. A few numbers and icons float on top of it, and what is needed less often unfolds: the news, the speed slider,
-     the table of masses and the menu. Only devices that may control the run show what has the class "control". -->
+<!-- The sky fills the window. Two slim columns float at its edges, so that the middle stays clear. Left: what there is, and what happens.
+     Right: what you can do, and details. On a phone there is no room beside the sky, and style.css puts everything above and below it.
+     Only devices that may control the run show what has the class "control". -->
 <div id="sky"><canvas id="view"></canvas><canvas id="names"></canvas></div>
 
-<div id="top">
+<div id="left" class="column">
   <div id="now">
     <div id="year"></div>
     <div id="counts"></div>
     <div id="status" role="status"></div>
   </div>
-  <button id="planetsView" class="icon" aria-pressed="false" aria-label="Planets view" title="Planets view: puts a name and mass on every planet, and dims everything else. Only on this device.">
-    <svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="4.5"/><ellipse cx="10" cy="10" rx="9" ry="3" transform="rotate(-20 10 10)"/></svg></button>
-  <button id="screen" class="icon" aria-label="Full screen" title="Full screen: only the system and a few numbers. Esc leaves it.">
-    <svg viewBox="0 0 20 20"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/></svg></button>
-  <button id="menuButton" class="icon" aria-expanded="false" aria-controls="menu" aria-label="Menu" title="Menu">
-    <svg viewBox="0 0 20 20"><path d="M3 5h14M3 10h14M3 15h14"/></svg></button>
+  <details id="planets" class="fold"><summary>Planets</summary>
+    <button id="planetsView" aria-pressed="false" title="Names all planets, and dims everything else. Only on this device.">show all</button>
+    <div class="heads"><span>mass</span><span>AU</span><span>moons</span></div>
+    <div id="planetRows"></div>
+    <p class="note">Mass in millionths of the star.</p>
+  </details>
+  <details id="events" class="fold"><summary></summary><div id="log"></div></details>
 </div>
 
-<div id="bottom">
-  <details id="events"><summary></summary><div id="log"></div></details>
+<div id="right" class="column">
+  <div id="icons">
+    <button id="whole" class="icon" aria-label="Whole system" title="Back to the whole system" hidden>
+      <svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="1.5"/><circle cx="10" cy="10" r="7.5"/></svg></button>
+    <button id="screen" class="icon" aria-label="Full screen" title="Full screen: only the system and a few numbers. Esc leaves it.">
+      <svg viewBox="0 0 20 20"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/></svg></button>
+    <button id="menuButton" class="icon" aria-expanded="false" aria-controls="menu" aria-label="Menu" title="Menu">
+      <svg viewBox="0 0 20 20"><path d="M3 5h14M3 10h14M3 15h14"/></svg></button>
+  </div>
   <div id="pace" class="control">
     <button id="play" class="icon" aria-label="Play"><svg viewBox="0 0 20 20"><path class="go" d="M6 4l10 6-10 6z"/><path class="stop" d="M7 4v12M13 4v12"/></svg></button>
-    <details id="speedBox"><summary title="Change the speed"><span id="speedv"></span> per second<span id="autoOn"> &middot; auto</span></summary>
+    <details id="speedBox" class="fold"><summary title="Change the speed"><span id="speedv"></span> / s<span id="autoOn"> &middot; auto</span></summary>
       <div class="popup">
         <input id="speed" type="range" min="0" step="1" aria-label="Speed">
         <label title="Leave it running: slow while bodies collide, faster when it is quiet, and a new system once this one has settled."><input id="auto" type="checkbox">auto</label>
@@ -33,53 +42,56 @@
     </details>
   </div>
   <div id="caption"></div>
-  <details id="sizes"><summary>Where the mass is</summary>
-    <table><thead><tr><th>each body is</th><th>bodies</th><th colspan="2">share of mass</th></tr></thead><tbody></tbody></table>
+
+  <div id="detail" class="window" role="dialog" aria-label="Body details" hidden></div>
+
+  <aside id="menu" class="window" aria-label="Menu" hidden>
+    <header><b>Menu</b> <span><a id="code" href="https://github.com/dusty-schmidt/solar-system-sim" target="_blank" rel="noopener">GitHub</a> <span id="version"></span></span>
+      <button class="close" aria-label="Close menu">&times;</button></header>
+    <!-- Sections with the same name: opening one closes the others, so the menu stays short. -->
+    <details name="menu" class="control" open><summary>New run</summary>
+      <select id="preset" aria-label="Preset"></select>
+      <p id="summary" class="note"></p>
+      <button id="restart">Start this run</button> <button id="deletePreset" hidden>Delete this preset</button>
+      <details id="settings"><summary>Change settings</summary>
+        <label>bodies <input id="n" type="number" min="2" max="50000"></label>
+        <label>solids, millionths of the star <input id="diskMass" type="number" step="any"></label>
+        <label title="How strongly the starting material is packed towards the star. 0 spreads it evenly over the disk, 1 gives every ring of the same width the same, and 1.5 is usual. More means more material for rocky planets, but in a heavy disk mostly more giants.">packed towards the star <input id="diskSlope" type="number" min="0" max="3" step="0.1"></label>
+        <label>star mass (1 = usual, 0.1-3) <input id="starMass" type="number" min="0.1" max="3" step="0.1"></label>
+        <label title="The mix of sizes at the start, as one number: how many times heavier the biggest body is than the smallest. 1 makes them all equal. 10,000 gives a few big ones among a lot of rubble. The total stays the same, so with a smaller number the biggest one starts lighter.">biggest body weighs this many times the smallest <input id="sizeRange" type="number" min="1" max="10000"></label>
+        <label>seed <input id="seed" type="number"></label>
+        <details><summary>Gravity and size</summary>
+          <label title="How many times too wide the bodies are, from 50 (usual, fast) to 1 (real). The gas lasts longer to match.">growth speed-up (1 = real) <input id="radiusInflation" type="number" min="1" max="50" step="any"></label>
+          <label title="How many times too wide gas giants are. Wide ones swallow what comes near, narrow ones fling it away. 1.3 is real, because gas takes more room than rock.">giants too wide by (1.3 = real) <input id="giantWidth" type="number" min="1" max="50" step="any"></label>
+          <label title="How strongly the gas calms orbits. With less, what a giant has stirred up stays stirred up.">gas drag, x usual (0 = none) <input id="dragStrength" type="number" min="0" max="100" step="any"></label>
+          <label title="Giants that pull in gas have a disk of it around them. It slows bodies down that fly through it, so the giant can keep them as moons. It also makes moons sink towards the planet.">gas around giants (100 = usual, 0 = none) <input id="moonGas" type="number" min="0" max="1000" step="any"></label>
+          <label title="The gas has gravity too. It turns orbits slowly, makes those of planets rounder, and carries heavy planets towards the star. While it fades, giants stir the bodies next to them more.">pull of the gas (1 = real, 0 = none) <input id="gasPull" type="number" min="0" max="10" step="any"></label>
+          <label title="Fast hits break bodies. This is how many pieces can fly off at most in one hit. More pieces look better and take more work.">pieces per hit, at most (0 = never break) <input id="pieces" type="number" min="0" max="100"></label>
+          <label title="Two bodies that are both lighter than this do not pull on each other. That saves work with very many bodies. 0 means that everything pulls on everything.">small ones ignore each other below, millionths of the star <input id="pullsFrom" type="number" min="0" step="any"></label>
+        </details>
+        <form id="saveForm"><input id="presetName" placeholder="name for these settings" aria-label="Preset name" maxlength="40" required> <button>Save preset</button></form>
+      </details>
+    </details>
+    <details name="menu" id="numbersSection"><summary>All numbers</summary><table id="numbers"></table></details>
+    <details name="menu"><summary>Colours and help</summary>
+      <p>The colour shows where a body's material formed:</p>
+      <div id="colors"></div>
+      <div class="ends"><span>near: rock</span><span>far: with ice</span></div>
+      <p><span class="gas">&#9679; gas</span> (size = mass, planets shine)</p>
+      <p>Click a planet in the list, or any body in the sky: the rest is dimmed, and its details open. <b>Follow</b> keeps it in the middle while you zoom. Moons are drawn with their orbits once you are close enough.</p>
+      <p>Scroll or pinch to zoom, drag to move.</p>
+      <p>Masses are in millionths of the mass of the star, so they mean the same in every system. A gas giant of 1,000 has a thousandth of its star. Distances are in AU: at 1 AU from a star of mass 1, one round takes a year.</p>
+      <p class="note">Planetesimals, not dust. Bodies are wider than real ones, so that planets grow in thousands of years instead of millions. Ice line, gas and collision settings are assumptions; see README.</p>
+    </details>
+    <details name="menu" id="deviceSection"><summary>Files and this device</summary>
+      <p class="control"><button id="export">Export this run</button> <label class="button">Import a run<input id="import" type="file" accept=".json"></label></p>
+      <label id="viewOnlyLabel" title="Hides the controls here, against accidental taps. Other devices keep theirs."><input id="viewOnly" type="checkbox">view only on this device</label>
+    </details>
+  </aside>
+
+  <details id="sizes" class="fold"><summary title="All bodies, sorted by their own mass, and the share of the total mass that each group has">Masses</summary>
+    <table><thead><tr><th>mass</th><th>bodies</th><th colspan="2">share</th></tr></thead><tbody></tbody></table>
+    <p class="note">In millionths of the star.</p>
   </details>
 </div>
-
-<div id="detail" class="window" role="dialog" aria-label="Body details" hidden></div>
-
-<aside id="menu" class="window" aria-label="Menu" hidden>
-  <header><b>Menu</b> <span><a id="code" href="https://github.com/dusty-schmidt/solar-system-sim" target="_blank" rel="noopener">GitHub</a> <span id="version"></span></span>
-    <button class="close" aria-label="Close menu">&times;</button></header>
-  <!-- Sections with the same name: opening one closes the others, so the menu stays short. -->
-  <details name="menu" class="control" open><summary>New run</summary>
-    <select id="preset" aria-label="Preset"></select>
-    <p id="summary" class="note"></p>
-    <button id="restart">Start this run</button> <button id="deletePreset" hidden>Delete this preset</button>
-    <details id="settings"><summary>Change settings</summary>
-      <label>bodies <input id="n" type="number" min="2" max="50000"></label>
-      <label>solids, Earth masses <input id="diskMass" type="number" step="any"></label>
-      <label title="How strongly the starting material is packed towards the star. 0 spreads it evenly over the disk, 1 gives every ring of the same width the same, and 1.5 (usual) is the estimate for our solar system. More means more material for rocky planets, but in a heavy disk mostly more giants.">packed towards the star <input id="diskSlope" type="number" min="0" max="3" step="0.1"></label>
-      <label>star, x Sun (0.1-3) <input id="starMass" type="number" min="0.1" max="3" step="0.1"></label>
-      <label title="The mix of sizes at the start, as one number: how many times heavier the biggest body is than the smallest. 1 makes them all equal. 10,000 gives a few big ones among a lot of rubble. The total stays the same, so with a smaller number the biggest one starts lighter.">biggest body weighs this many times the smallest <input id="sizeRange" type="number" min="1" max="10000"></label>
-      <label>seed <input id="seed" type="number"></label>
-      <details><summary>Gravity and size</summary>
-        <label title="How many times too wide the bodies are, from 50 (usual, fast) to 1 (real). The gas lasts longer to match.">growth speed-up (1 = real) <input id="radiusInflation" type="number" min="1" max="50" step="any"></label>
-        <label title="How many times too wide gas giants are. Wide ones swallow what comes near, narrow ones fling it away. 1.3 is real, because gas takes more room than rock.">giants too wide by (1.3 = real) <input id="giantWidth" type="number" min="1" max="50" step="any"></label>
-        <label title="How strongly the gas calms orbits. With less, what a giant has stirred up stays stirred up.">gas drag, x usual (0 = none) <input id="dragStrength" type="number" min="0" max="100" step="any"></label>
-        <label title="Giants that pull in gas have a disk of it around them. It slows bodies down that fly through it, so the giant can keep them as moons. It also makes moons sink towards the planet.">gas around giants (100 = usual, 0 = none) <input id="moonGas" type="number" min="0" max="1000" step="any"></label>
-        <label title="The gas has gravity too. It turns orbits slowly, makes those of planets rounder, and carries heavy planets towards the star. While it fades, giants stir the bodies next to them more.">pull of the gas (1 = real, 0 = none) <input id="gasPull" type="number" min="0" max="10" step="any"></label>
-        <label title="Fast hits break bodies. This is how many pieces can fly off at most in one hit. More pieces look better and take more work.">pieces per hit, at most (0 = never break) <input id="pieces" type="number" min="0" max="100"></label>
-        <label title="Two bodies that are both lighter than this do not pull on each other. That saves work with very many bodies. 0 means that everything pulls on everything.">small ones ignore each other below, Earth masses <input id="pullsFrom" type="number" min="0" step="any"></label>
-      </details>
-      <form id="saveForm"><input id="presetName" placeholder="name for these settings" aria-label="Preset name" maxlength="40" required> <button>Save preset</button></form>
-    </details>
-  </details>
-  <details name="menu" id="numbersSection"><summary>All numbers</summary><table id="numbers"></table></details>
-  <details name="menu"><summary>Colours and help</summary>
-    <p>The colour shows where a body's material formed:</p>
-    <div id="colors"></div>
-    <div class="ends"><span>near: rock</span><span>far: with ice</span></div>
-    <p><span class="gas">&#9679; gas</span> (size = mass, planets shine)</p>
-    <p>Click any body for its details. Scroll or pinch to zoom, drag to move.</p>
-    <p>At the top right: names on the planets, full screen, and this menu. At the bottom, tap the speed to change it.</p>
-    <p class="note">Planetesimals, not dust. Bodies are wider than real ones, so that planets grow in thousands of years instead of millions. Ice line, gas and collision settings are assumptions; see README.</p>
-  </details>
-  <details name="menu" id="deviceSection"><summary>Files and this device</summary>
-    <p class="control"><button id="export">Export this run</button> <label class="button">Import a run<input id="import" type="file" accept=".json"></label></p>
-    <label id="viewOnlyLabel" title="Hides the controls here, against accidental taps. Other devices keep theirs."><input id="viewOnly" type="checkbox">view only on this device</label>
-  </details>
-</aside>
 <script type="module" src="js/main.js"></script>

@@ -1,26 +1,29 @@
-// Floating window about one body. show(d) takes the object made by engine/src/biography.rs.
+import { num } from './settings.js';
+
+// The column about one body. Masses are in millionths of the star's mass. show(d) takes the object made by engine/src/biography.rs.
 // Sections are redrawn only when their content changes, and never under the pointer, so hover and scroll survive.
 // Bar order. Neighbours were checked for colour blindness. Without carbon (only in very hot disks) gas and metal
 // touch and look alike to some people; the legend and table still name them.
 const COLORS = { gas: '#e24d8b', carbon: '#d28e05', metal: '#00a888', rock: '#e76624', ice: '#338ced' };
 const GROUPS = { carbon: 'Carbon', metal: 'Metal', rock: 'Rock', ice: 'Ice', gas: 'Gas' };
 const NAMES = { H: 'Hydrogen', He: 'Helium', C: 'Carbon', O: 'Oxygen', Mg: 'Magnesium', Al: 'Aluminium', Si: 'Silicon', S: 'Sulfur', Ca: 'Calcium', Fe: 'Iron', Ni: 'Nickel' };
-const num = (v, d = 3) => v >= 1000 ? Math.round(v).toLocaleString('en') : String(+v.toPrecision(d));
 const pct = v => v >= 0.0995 ? `${Math.round(100 * v)}%` : v >= 0.001 ? `${(100 * v).toFixed(1)}%` : '<0.1%';
 const year = t => Math.round(t).toLocaleString('en');
 const bar = (share, tip, color = '') => `<span class="track" data-tip="${tip}"><i style="width:${100 * share}%;${color && `background:${color}`}"></i></span>`;
 
 export class DetailWindow {
-  constructor(el, { onClose, onSelect }) {
+  constructor(el, { onClose, onSelect, onFollow, onMoons }) {
     this.el = el; this.onClose = onClose; this.cache = {};
     el.innerHTML = `<header><b></b><button class="close" aria-label="Close details">&times;</button></header>
+      <div class="actions"><button class="follow" aria-pressed="false" title="Keeps it in the middle, also while you zoom. Dragging the sky lets go.">Follow</button> <button class="close-up" hidden>Zoom to its moons</button></div>
       ${['summary', 'moons', 'materials', 'elements', 'growth', 'origin', 'impacts'].map(k => `<section data-s="${k}"></section>`).join('')}<div class="tip" hidden></div>`;
     this.title = el.querySelector('b'); this.tip = el.querySelector('.tip');
     el.querySelector('.close').onclick = onClose;
+    this.follow = el.querySelector('.follow'); this.follow.onclick = onFollow;
+    this.closeUp = el.querySelector('.close-up'); this.closeUp.onclick = () => onMoons(this.moons);
     el.addEventListener('click', e => { const b = e.target.closest('[data-body]'); if (b) onSelect(+b.dataset.body); });
     el.addEventListener('pointermove', e => this.hover(e));
     el.addEventListener('pointerleave', () => { this.tip.hidden = true; });
-    this.drag(el.querySelector('header'));
   }
   hide() { this.el.hidden = true; this.id = null; }
   show(d) {
@@ -28,6 +31,7 @@ export class DetailWindow {
     this.el.hidden = false;
     this.title.textContent = `#${d.id} ${d.gone ? '' : d.kind}`;
     const { gone } = d;
+    this.moons = d.moons; this.follow.hidden = !!gone; this.closeUp.hidden = !d.moons?.length;
     this.set('summary', gone ? fate(d) : summary(d));
     for (const [k, f] of Object.entries({ moons, materials, elements, growth, origin, impacts })) this.set(k, gone ? '' : f(d));
   }
@@ -44,7 +48,7 @@ export class DetailWindow {
     if (t.dataset.points) { // growth chart: value at the pointer's year
       const { x0, x1, points } = JSON.parse(t.dataset.points), b = t.getBoundingClientRect();
       const at = Math.min(1, Math.max(0, (e.clientX - b.left) / b.width)), time = x0 + at * (x1 - x0);
-      text = `year ${year(time)}: ${num(points.findLast(p => p[0] <= time)?.[1] ?? points[0][1])} Earth masses`;
+      text = `year ${year(time)}: ${num(points.findLast(p => p[0] <= time)?.[1] ?? points[0][1])}`;
       cross?.setAttribute('transform', `translate(${at * t.width.baseVal.value} 0)`);
     }
     this.tip.textContent = text; this.tip.hidden = false;
@@ -52,25 +56,15 @@ export class DetailWindow {
     this.tip.style.left = `${Math.min(e.clientX - w.left + 12, this.el.clientWidth - this.tip.offsetWidth - 6)}px`;
     this.tip.style.top = `${e.clientY - w.top + this.el.scrollTop + 16}px`;
   }
-  drag(handle) {
-    let from = null;
-    handle.onpointerdown = e => { if (e.target.closest('button') || innerWidth <= 700) return; from = [e.clientX - this.el.offsetLeft, e.clientY - this.el.offsetTop]; handle.setPointerCapture(e.pointerId); };
-    handle.onpointermove = e => {
-      if (!from) return;
-      this.el.style.left = `${Math.min(innerWidth - 80, Math.max(0, e.clientX - from[0]))}px`;
-      this.el.style.top = `${Math.min(innerHeight - 40, Math.max(0, e.clientY - from[1]))}px`;
-    };
-    handle.onpointerup = handle.onpointercancel = () => { from = null; };
-  }
 }
 const AU = 149.6; // million km
 const link = id => `<button class="link" data-body="${id}">#${id}</button>`;
-const fate = ({ gone: g }) => `<p>${g.into ? `Merged into ${link(g.into)} in year ${year(g.t)}, with ${num(g.mass)} Earth masses.` : g.flung ? `Flung out of the system in year ${year(g.t)}, too fast to come back.` : g.t !== undefined ? `Fell into the star in year ${year(g.t)}.` : 'This body no longer exists.'}</p>`;
+const fate = ({ gone: g }) => `<p>${g.into ? `Merged into ${link(g.into)} in year ${year(g.t)}, with a mass of ${num(g.mass)}.` : g.flung ? `Flung out of the system in year ${year(g.t)}, too fast to come back.` : g.t !== undefined ? `Fell into the star in year ${year(g.t)}.` : 'This body no longer exists.'}</p>`;
 function summary(d) {
   const o = d.orbit, bound = o.a > 0 && o.e < 1, m = d.moonOf;
   const moon = m ? `<p>Moon of ${link(m.id)}, caught in year ${year(m.since)}. It is ${num(m.a * AU)} million km away from it and goes round it ${m.backwards ? 'backwards ' : ''}once in ${num(m.days)} days. Distance and year are those of the planet's way round the star.</p>` : '';
-  const tiles = [['Mass', `${num(d.mass)} <small>Earths</small>`], ['Distance', `${num(bound ? o.a : o.r)} <small>AU</small>`],
-    ['Year', bound ? `${num(o.years)} <small>Earth years</small>` : 'escaping'], ['Temperature', bound ? `${Math.round(o.temperature - 273.15)} <small>&deg;C</small>` : '-']];
+  const tiles = [['Mass', `${num(d.mass)} <small>millionths</small>`], ['Distance', `${num(bound ? o.a : o.r)} <small>AU</small>`],
+    ['One round', bound ? `${num(o.years)} <small>years</small>` : 'escaping'], ['Temperature', bound ? `${Math.round(o.temperature - 273.15)} <small>&deg;C</small>` : '-']];
   return `<div class="tiles">${tiles.map(([k, v]) => `<div><span>${k}</span><strong>${v}</strong></div>`).join('')}</div>${moon}${d.pieceOf ? `<p>A piece of ${link(d.pieceOf.id)}, which broke in year ${year(d.pieceOf.t)}.</p>` : ''}
     <p class="note">${bound ? `Moves between ${num(o.a * (1 - o.e))} and ${num(o.a * (1 + o.e))} AU, tilted ${(o.inc * 180 / Math.PI).toFixed(1)}&deg;. ` : ''}Temperature is the young disk's at this distance, not a surface temperature.</p>`;
 }
@@ -81,9 +75,9 @@ function moons(d) {
   const orbit = m => `<ellipse class="orbit" transform="rotate(${-m.nearest * 180 / Math.PI})" cx="${-m.a * m.e * scale}" rx="${m.a * scale}" ry="${m.a * Math.sqrt(1 - m.e * m.e) * scale}"/>`;
   const dot = m => `<circle data-body="${m.id}" data-tip="#${m.id}" cx="${m.x * scale}" cy="${-m.y * scale}" r="5"/>`;
   return `<h4>Moons</h4><svg viewBox="-181 -160 362 320" role="img" aria-label="Orbits of its ${d.moons.length} moons">${d.moons.map(orbit).join('')}<circle class="planet" r="7"/>${d.moons.map(dot).join('')}</svg>
-    <table><tr><th>Moon</th><th>Its mass</th><th>Million km away</th><th>Days per round</th></tr>
+    <table><tr><th>Moon</th><th>Its mass</th><th>Million km</th><th>Days</th></tr>
     ${d.moons.map(m => `<tr><td>${link(m.id)}</td><td>${num(m.mass)}</td><td>${num(m.a * AU)}</td><td>${num(m.days)}${m.backwards ? ', backwards' : ''}</td></tr>`).join('')}</table>
-    <p class="note">Masses in Earths. The planet and the moons are drawn far larger than they are.</p>`;
+    <p class="note">The planet and the moons are drawn far larger than they are.</p>`;
 }
 function materials(d) {
   const parts = Object.keys(COLORS).map(g => ({ g, share: d.materials.filter(m => m.group === g).reduce((a, m) => a + m.share, 0) })).filter(p => p.share > 0);
@@ -107,7 +101,7 @@ function growth(d) {
   let path = '';
   d.growth.forEach(([t, v], k) => { path += k ? `H${X(t).toFixed(1)}V${Y(v).toFixed(1)}` : `M${X(t).toFixed(1)} ${Y(v).toFixed(1)}`; });
   const keep = d.growth.map(([t, v]) => [+t.toFixed(1), +v.toPrecision(4)]);
-  return `<h4>Growth, in Earth masses${log ? ' (each line is 10x)' : ''}</h4><svg viewBox="-42 -8 384 142" role="img" aria-label="Mass over time, now ${num(d.mass)} Earth masses">
+  return `<h4>Growth of its mass${log ? ' (each line is 10x)' : ''}</h4><svg viewBox="-42 -8 384 142" role="img" aria-label="Mass over time, now ${num(d.mass)} millionths of the star">
     ${ticks.map(v => `<line class="grid" x2="${W}" y1="${Y(v)}" y2="${Y(v)}"/><text x="-6" y="${Y(v) + 4}" text-anchor="end">${num(v)}</text>`).join('')}
     <path d="${path}"/><circle cx="${X(d.t)}" cy="${Y(d.mass)}" r="4"/><g class="cross"><line y2="${H}"/></g>
     <text y="${H + 18}">year ${year(x0)}</text><text x="${W}" y="${H + 18}" text-anchor="end">${year(x1)}</text>
@@ -117,12 +111,12 @@ function origin(d) {
   if (!d.zones) return `<h4>Where its solids came from</h4><p class="note">Not known: the record starts in year ${year(d.since)}, when an older save was loaded.</p>`;
   const top = Math.max(...d.zones.map(z => z.mass)), all = d.zones.reduce((a, z) => a + z.mass, 0);
   return `<h4>Where its solids came from</h4><p class="note">${d.bodies === 1 ? 'One original body' : `Built from ${d.bodies} original bodies`}. ${d.born ? `#${d.id} itself started at ${num(d.born)} AU.` : ''}</p>
-    <table class="bars">${d.zones.map(z => `<tr><td>${z.from.toFixed(1)}&ndash;${z.to.toFixed(1)} AU</td><td>${bar(z.mass / top, `${num(z.mass)} Earth masses`)}</td><td>${z.mass ? pct(z.mass / all) : '0%'}</td></tr>`).join('')}</table>`;
+    <table class="bars">${d.zones.map(z => `<tr><td>${z.from.toFixed(1)}&ndash;${z.to.toFixed(1)} AU</td><td>${bar(z.mass / top, `a mass of ${num(z.mass)}`)}</td><td>${z.mass ? pct(z.mass / all) : '0%'}</td></tr>`).join('')}</table>`;
 }
 function impacts(d) {
   const bounce = (d.bounces ? ` It also survived ${d.bounces} glancing ${d.bounces === 1 ? 'hit' : 'hits'}.` : '') + (d.breaks ? ` Pieces broke off ${d.breaks === 1 ? 'once' : `${d.breaks} times`}.` : '');
   if (!d.mergers) return `<h4>Collisions</h4><p class="note">None recorded.${bounce}</p>`;
   return `<h4>Biggest collisions</h4><table><tr><th>Year</th><th>Body</th><th>Its mass</th><th>Mass gain</th></tr>
     ${d.impacts.map(q => `<tr><td>${year(q.t)}</td><td>${link(q.from)}</td><td>${num(q.mass)}</td><td>+${pct(q.mass / q.before)}</td></tr>`).join('')}</table>
-    <p class="note">${d.mergers} ${d.mergers === 1 ? 'merger' : 'mergers'} in all; masses in Earths.${bounce}</p>`;
+    <p class="note">${d.mergers} ${d.mergers === 1 ? 'merger' : 'mergers'} in all.${bounce}</p>`;
 }

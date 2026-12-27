@@ -20,6 +20,7 @@ pub mod orbits;
 pub mod page;
 pub mod pairs;
 pub mod picture;
+pub mod planets;
 pub mod save;
 pub mod server;
 pub mod settings;
