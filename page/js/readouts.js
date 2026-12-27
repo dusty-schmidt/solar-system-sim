@@ -1,5 +1,4 @@
 // Everything that is written on the page about the run: the few lines that float over the sky, and "All numbers" in the menu.
-import { APP_VERSION } from '../version.js';
 import { SETTINGS, millionths, num } from './settings.js';
 
 const $ = id => document.getElementById(id);
@@ -38,9 +37,9 @@ function showNow(f) {
   $('year').textContent = `Year ${Math.floor(f.t).toLocaleString('en')}`;
   $('counts').textContent = [count(f.n, 'body', 'bodies'), planets > 0 && count(planets, 'planet'), moons > 0 && count(moons, 'moon')]
     .filter(Boolean).map(part => part.replaceAll(' ', '\u00a0')).join('\u00a0\u00b7 '); // lines break only between the parts
-  // Takes the place of the speed where that is hidden: in full screen, and on devices that only watch.
+  // Takes the place of the speed where that is hidden: in full screen, on phones, and on devices that only watch.
   $('caption').textContent = [f.pace !== null && `cycle ${f.cycle}`, f.cfg.starMass !== 1 && `star of ${+f.cfg.starMass.toPrecision(2)} x the usual mass`,
-    !f.playing ? 'paused' : `${span(f.actual)} / s`, `v${APP_VERSION}`].filter(Boolean).join('  \u00b7  ');
+    !f.playing ? 'paused' : `${span(f.actual)} / s`].filter(Boolean).join('  \u00b7  ');
 }
 
 // The newest event is always there; the ones before it unfold.

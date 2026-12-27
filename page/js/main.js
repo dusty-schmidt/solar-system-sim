@@ -7,6 +7,7 @@ import { legendColors } from './colors.js';
 import { DetailWindow } from './detail.js';
 import { Engine } from './engine.js';
 import { Motion } from './motion.js';
+import { Phone } from './phone.js';
 import { Renderer } from './renderer.js';
 import { PlanetList } from './planets.js';
 import { FULL_SPEED, STEPS, showReadouts } from './readouts.js';
@@ -31,7 +32,7 @@ const engine = new Engine({
   async hello({ here, control }) {
     allowed = control; showControls();
     motion = here ? null : new Motion();
-    if (disconnected && !(await (await fetch('version.js')).text()).includes(`'${APP_VERSION}'`)) location.reload(); // it was updated
+    if (disconnected) await lookForUpdate();
     disconnected = false;
     status(control ? '' : 'Watching. The run is controlled on the computer it runs on, and on devices in its Tailscale network.');
     if (here) bringOldPresets();
@@ -47,6 +48,15 @@ const engine = new Engine({
   },
   error({ message }) { status(message); },
 });
+// The page comes from the engine, so after an update of the engine this one is the old page. Someone may be in the middle of something, so
+// there is a button. Pages that only watch have nothing to lose, and take the new one by themselves.
+async function lookForUpdate() {
+  const [, served] = /'(.*)'/.exec(await (await fetch('version.js', { cache: 'no-store' })).text());
+  if (served === APP_VERSION) return;
+  if (!allowed) location.reload();
+  $('update').textContent = `Refresh for v${served}`; $('update').hidden = false;
+}
+$('update').onclick = () => location.reload();
 // "View only" is remembered in this browser, and changes nothing for other devices.
 let allowed = false; // whether the engine lets this device control the run
 function showControls() {
@@ -193,7 +203,7 @@ $('import').onchange = async e => {
 // ---- looking around: these stay on this page ----
 function select(id) {
   view.selected = id;
-  if (id === null) { detail.hide(); follow(false); } else openMenu(false);
+  if (id === null) { detail.hide(); follow(false); } else { openMenu(false); phone.open(null); }
   engine.send({ type: 'select', id });
   if (frame) list.show(frame, id);
   render();
@@ -206,17 +216,21 @@ const detail = new DetailWindow($('detail'), {
 });
 $('whole').onclick = () => { follow(false); camera.fit(frame.cfg); render(); };
 function openMenu(open) {
+  if (open) phone.open(null);
   $('menu').hidden = !open; $('menuButton').setAttribute('aria-expanded', open);
+  phone.show();
   if (frame) showRun(); // "All numbers" is only kept up to date while it can be seen
 }
 $('numbersSection').ontoggle = () => { if (frame) showRun(); };
 $('menuButton').onclick = () => openMenu($('menu').hidden);
 $('menu').querySelector('.close').onclick = () => openMenu(false);
-// Three of the readouts unfold. Each browser remembers which are open. The list of planets starts open where there is room for it.
-for (const [id, usual] of [['planets', innerWidth > 700 ? 'yes' : 'no'], ['events', 'no'], ['sizes', 'no']]) {
+const phone = new Phone({ openMenu, isSelected: () => view.selected !== null });
+// Three of the readouts unfold. On a phone they are sheets instead. Each browser remembers which are open. The list of planets starts open where there is room for it.
+for (const [id, usual] of [['planets', 'yes'], ['events', 'no'], ['sizes', 'no']]) {
   const key = `solar-sim-${id}-open`;
-  $(id).open = (localStorage.getItem(key) ?? usual) === 'yes';
-  $(id).ontoggle = () => localStorage.setItem(key, $(id).open ? 'yes' : 'no');
+  const unfold = () => { $(id).open = phone.on || (localStorage.getItem(key) ?? usual) === 'yes'; };
+  $(id).ontoggle = () => { if (!phone.on) localStorage.setItem(key, $(id).open ? 'yes' : 'no'); };
+  phone.onChange(unfold);
 }
 // Full screen, with only the system and a few numbers. Esc leaves it. The computer is asked not to blank the screen meanwhile.
 let wakeLock = null;
@@ -230,10 +244,10 @@ $('planetsView').onclick = () => {
   $('planetsView').setAttribute('aria-pressed', view.planets); localStorage.setItem('solar-sim-planets-view', view.planets ? 'yes' : 'no');
   render();
 };
-$('screen').onclick = () => document.documentElement.requestFullscreen().catch(e => status(`Full screen failed: ${e.message}`));
+$('screen').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(e => status(`Full screen failed: ${e.message}`));
 document.addEventListener('fullscreenchange', () => { document.body.classList.toggle('screen', !!document.fullscreenElement); if (frame && !view.following) camera.fit(frame.cfg); render(); keepAwake(); });
 document.addEventListener('visibilitychange', keepAwake);
-window.addEventListener('resize', () => { if (frame && !camera.moved) camera.fit(frame.cfg); render(); });
+new ResizeObserver(() => { if (frame && !camera.moved) camera.fit(frame.cfg); render(); }).observe(canvas); // also when a sheet opens on a phone
 window.addEventListener('keydown', e => { if (e.key === 'Escape') { if ($('menu').hidden) select(null); else openMenu(false); } });
 
 // Wheel or two fingers zoom, dragging moves the view, and a click picks a body.
@@ -243,7 +257,7 @@ let drag = null, pinch = 0;
 const touches = new Map();
 const spread = () => { const [p, q] = [...touches.values()]; return Math.hypot(p.x - q.x, p.y - q.y); };
 canvas.onpointerdown = e => {
-  $('speedBox').open = false; // a tap next to the slider puts it away
+  if (!phone.on) $('speedBox').open = false; // a click next to the slider puts it away
   touches.set(e.pointerId, { x: e.clientX, y: e.clientY }); canvas.setPointerCapture(e.pointerId);
   if (touches.size === 2) { pinch = spread(); drag = null; }
   else drag = { x: e.clientX, y: e.clientY, moved: false };
@@ -265,6 +279,7 @@ canvas.onpointerup = e => {
   const click = drag && !drag.moved; drag = null;
   if (!click || !frame) return;
   const box = canvas.getBoundingClientRect();
+  if (phone.tab) return phone.open(null); // the first tap beside a sheet only puts it away
   select(camera.pick(frame, e.clientX - box.left, e.clientY - box.top));
 };
 listPresets(); showConfig({});

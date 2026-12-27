@@ -73,7 +73,8 @@ The engine sends a picture 20 times a second to a browser on the same computer, 
 
 | File in `page/js/` | What it does |
 |---|---|
-| `index.html`, `style.css` | what is on the page, and how it looks (these two are in `page/` itself) |
+| `index.html`, `style.css`, `phone.css` | what is on the page, how it looks, and what is different on a phone (these three are in `page/` itself) |
+| `phone.js` | which sheet is open on a phone |
 | `main.js` | the controls, and the wiring between the others |
 | `engine.js` | the connection; unpacks the pictures |
 | `readouts.js` | every number and line of text about the run |

@@ -135,7 +135,17 @@ try {
   check(await own.until("document.getElementById('play').offsetParent && document.getElementById('play').ariaLabel === 'Play'"), "the owner's phone has the controls");
   check(await own.js("document.documentElement.scrollWidth <= innerWidth && document.getElementById('menu').scrollWidth <= innerWidth"), 'and they fit on its screen');
   check(await own.js("{ const year = document.getElementById('year'), before = year.innerText; year.innerText = 'Year 1,234,567'; document.body.style.zoom = 1.4; const fits = year.scrollWidth <= year.clientWidth && year.getBoundingClientRect().right <= document.getElementById('icons').getBoundingClientRect().left; document.body.style.zoom = ''; year.innerText = before; fits; }"), 'a long year does not end up behind the buttons, also with large letters');
-  check(await own.js("{ const box = document.getElementById('speedBox'), slider = document.getElementById('speed'), away = !slider.checkVisibility({ contentVisibilityAuto: true }); box.open = true; const r = document.querySelector('.popup').getBoundingClientRect(); const fits = r.left >= 0 && r.right <= innerWidth && r.height > 0; box.open = false; away && fits; }"), 'the speed slider is tucked away, and fits when it is opened');
+  check(await own.js("{ const slider = document.getElementById('speed'), away = !slider.checkVisibility(); document.querySelector('[data-opens=speedBox]').click(); const r = document.querySelector('.popup').getBoundingClientRect(); const fits = r.left >= 0 && r.right <= innerWidth && slider.checkVisibility(); document.querySelector('[data-opens=speedBox]').click(); away && fits && !slider.checkVisibility(); }"), 'the speed slider is tucked away, and fits when it is opened');
+  // The layout for phones: every tab opens its own sheet, and the sky ends where the sheet begins.
+  check(await own.js(`(async () => {
+    const parts = ['speedBox', 'planets', 'events', 'sizes', 'menu'], shown = () => parts.filter(id => id !== 'events' && document.getElementById(id).checkVisibility()), good = [];
+    for (const id of parts) {
+      document.querySelector('[data-opens=' + id + ']').click();
+      const sheet = document.getElementById(id).getBoundingClientRect(), sky = document.getElementById('sky').getBoundingClientRect(), bar = document.querySelector('#tabs button').getBoundingClientRect();
+      good.push(shown().every(other => other === id) && sheet.height > 100 && sheet.left === 0 && sheet.right === innerWidth && Math.abs(sheet.top - sky.bottom) < 1 && Math.abs(sheet.bottom - bar.top) < 1);
+    }
+    document.querySelector('[data-opens=menu]').click();
+    return good.every(Boolean) && shown().length === 0 && document.body.scrollWidth <= innerWidth && [...document.querySelectorAll('#tabs button')].every(b => b.scrollWidth <= b.clientWidth); })()`), 'on a phone each tab opens one sheet under the sky');
   await own.press('menuButton');
   check(await own.js("[...document.querySelectorAll('#menu > details')].every(e => { e.open = true; const m = document.getElementById('menu'); return m.offsetParent === null && m.offsetHeight > 0 && m.scrollWidth <= innerWidth && document.querySelectorAll('#menu > details[open]').length === 1; })"), 'the menu fits on it too, with one section open at a time');
   await own.press('menuButton');
@@ -233,7 +243,7 @@ try {
     check(await tab.js('E.bodies.origin.length === E.bodies.m.length && E.bodies.origin.every(d => d >= F.cfg.rIn && d <= F.cfg.rOut * F.cfg.blur)'), 'every body has a place where it formed, for its colour');
     await tab.click(big.x, big.y);
     check(await tab.until(`!document.getElementById('detail').hidden && document.querySelector('#detail b').innerText.startsWith('#${big.id} ')`), `clicking a body on ${name} opens its details`);
-    check(await tab.js("document.getElementById('menu').hidden = false; const away = document.getElementById('detail').offsetHeight === 0; document.getElementById('menu').hidden = true; away && document.getElementById('detail').offsetHeight > 0"), 'the menu goes before them, and they come back');
+    check(await tab.js("document.getElementById('menuButton').click(); const away = document.getElementById('detail').offsetHeight === 0; document.getElementById('menuButton').click(); away && document.getElementById('detail').offsetHeight > 0"), 'the menu goes before them, and they come back');
     check(await tab.js('Math.abs(D.materials.reduce((a, m) => a + m.share, 0) - 1) < 1e-9 && D.mergers > 0'), 'materials add up and mergers are listed');
     check(await tab.js("document.getElementById('detail').scrollWidth <= innerWidth && document.querySelectorAll('#detail svg path').length === 1"), 'the growth chart is drawn and everything fits');
     // Catching a moon and breaking a body take long, so these are made up.
@@ -252,8 +262,12 @@ try {
   const before = await main.js('JSON.stringify([F.t, F.n, F.diag.mergers])');
   engine.kill('SIGTERM'); await new Promise(r => engine.on('exit', r));
   check(await main.until("document.getElementById('status').innerText.startsWith('No connection')"), 'the page says when the engine is gone');
-  await main.js('F = null'); engine = startEngine();
+  await main.js("F = null; const load = window.fetch; window.fetch = (name, ...rest) => name === 'version.js' ? Promise.resolve(new Response(\"export const APP_VERSION = '99.0.0';\")) : load(name, ...rest)");
+  engine = startEngine();
   check((await main.until('F')) && (await main.js('JSON.stringify([F.t, F.n, F.diag.mergers])')) === before, 'the run comes back after a restart');
+  check(await main.until("document.getElementById('update').offsetHeight > 0 && document.getElementById('update').innerText === 'Refresh for v99.0.0'"), 'a page from before an update offers to refresh');
+  await main.press('update'); await wait(500);
+  check((await main.until('window.F')) && await main.js("document.getElementById('update').hidden"), 'and is the new page after that');
   check(await phone.until(`F.t === ${JSON.parse(before)[0]}`), 'the phone connects again too');
   await main.choose('my:My <b>test</b>');
   check((await main.value('n')) === '300' && (await main.value('pullsFrom')) === '0.1', 'so do saved presets');
@@ -272,8 +286,10 @@ try {
   check(await main.until("document.getElementById('speed').disabled && F.playing && F.pace <= 0.1"), 'auto mode plays at its own pace');
   const button = JSON.parse(await main.js("{ const b = document.getElementById('screen'); JSON.stringify(b.getBoundingClientRect()) }"));
   await main.click(button.x + button.width / 2, button.y + button.height / 2);
-  check(await main.until("['pace', 'icons', 'planets', 'events', 'sizes'].every(id => getComputedStyle(document.getElementById(id)).display === 'none') && document.getElementById('caption').innerText.startsWith('cycle 1') && document.getElementById('year').offsetHeight > 0"), 'full screen shows the system, the year and a caption');
-  await main.js('document.exitFullscreen()'); await main.press('auto');
+  check(await main.until("['pace', 'menuButton', 'about', 'planets', 'events', 'sizes'].every(id => getComputedStyle(document.getElementById(id)).display === 'none') && document.getElementById('caption').innerText.startsWith('cycle 1') && document.getElementById('year').offsetHeight > 0"), 'full screen shows the system, the year and a caption');
+  await main.press('screen');
+  check(await main.until("!document.fullscreenElement && document.getElementById('pace').offsetHeight > 0"), 'the same button leaves full screen');
+  await main.press('auto');
   check(await main.until("!document.getElementById('speed').disabled && F.pace === null"), 'auto mode switches off');
   check(errors.length === 0, `no page errors${errors.length ? `: ${errors.join(' | ')}` : ''}`);
 } catch (e) {

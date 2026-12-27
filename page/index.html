@@ -2,8 +2,10 @@
 <html lang="en">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Solar system formation</title>
 <link rel="icon" href="data:,"><link rel="stylesheet" href="style.css">
+<!-- Phones, also on their side, and other small windows have a layout of their own. js/phone.js reads from here when that is. -->
+<link id="phoneLayout" rel="stylesheet" href="phone.css" media="(max-width: 700px), (max-height: 500px)">
 <!-- The sky fills the window. Two slim columns float at its edges, so that the middle stays clear. Left: what there is, and what happens.
-     Right: what you can do, and details. On a phone there is no room beside the sky, and style.css puts everything above and below it.
+     Right: what you can do, and details. On a phone there is no room beside the sky: there the same parts are sheets, opened by #tabs.
      Only devices that may control the run show what has the class "control". -->
 <div id="sky"><canvas id="view"></canvas><canvas id="names"></canvas></div>
 
@@ -26,8 +28,8 @@
   <div id="icons">
     <button id="whole" class="icon" aria-label="Whole system" title="Back to the whole system" hidden>
       <svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="1.5"/><circle cx="10" cy="10" r="7.5"/></svg></button>
-    <button id="screen" class="icon" aria-label="Full screen" title="Full screen: only the system and a few numbers. Esc leaves it.">
-      <svg viewBox="0 0 20 20"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/></svg></button>
+    <button id="screen" class="icon" aria-label="Full screen" title="Full screen: only the system and a few numbers. Esc or this button leaves it.">
+      <svg viewBox="0 0 20 20"><path class="grow" d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/><path class="shrink" d="M7 3v4H3M17 7h-4V3M13 17v-4h4M3 13h4v4"/></svg></button>
     <button id="menuButton" class="icon" aria-expanded="false" aria-controls="menu" aria-label="Menu" title="Menu">
       <svg viewBox="0 0 20 20"><path d="M3 5h14M3 10h14M3 15h14"/></svg></button>
   </div>
@@ -46,8 +48,7 @@
   <div id="detail" class="window" role="dialog" aria-label="Body details" hidden></div>
 
   <aside id="menu" class="window" aria-label="Menu" hidden>
-    <header><b>Menu</b> <span><a id="code" href="https://github.com/dusty-schmidt/solar-system-sim" target="_blank" rel="noopener">GitHub</a> <span id="version"></span></span>
-      <button class="close" aria-label="Close menu">&times;</button></header>
+    <header><b>Menu</b> <button class="close" aria-label="Close menu">&times;</button></header>
     <!-- Sections with the same name: opening one closes the others, so the menu stays short. -->
     <details name="menu" class="control" open><summary>New run</summary>
       <select id="preset" aria-label="Preset"></select>
@@ -93,5 +94,16 @@
     <table><thead><tr><th>mass</th><th>bodies</th><th colspan="2">share</th></tr></thead><tbody></tbody></table>
     <p class="note">In millionths of the star.</p>
   </details>
+
+  <div id="about"><button id="update" hidden></button> <span id="version"></span> &middot; <a id="code" href="https://github.com/dusty-schmidt/solar-system-sim" target="_blank" rel="noopener">GitHub</a></div>
 </div>
+
+<!-- Only on phones. Each opens the part of the page with that id; "Pause" and "Play" stand in front of them. -->
+<nav id="tabs">
+  <button class="control" data-opens="speedBox"><svg viewBox="0 0 20 20"><path d="M3.5 15a8 8 0 1 1 13 0M10 11l3.5-4"/></svg>Speed</button>
+  <button data-opens="planets"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="4"/><ellipse cx="10" cy="10" rx="8.5" ry="2.5" transform="rotate(-25 10 10)"/></svg>Planets</button>
+  <button data-opens="events"><svg viewBox="0 0 20 20"><path d="M4 5h12M4 10h12M4 15h7"/></svg>News</button>
+  <button data-opens="sizes"><svg viewBox="0 0 20 20"><path d="M4 16v-4M10 16V8M16 16V4"/></svg>Masses</button>
+  <button data-opens="menu"><svg viewBox="0 0 20 20"><path d="M3 5h14M3 10h14M3 15h14"/></svg>Menu</button>
+</nav>
 <script type="module" src="js/main.js"></script>
