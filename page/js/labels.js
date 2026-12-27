@@ -8,6 +8,7 @@ export function highlighted(f, { selected, planets }) {
 }
 
 const SMALLEST_NAMED = 30; // radius in page pixels of the orbit from which on a moon gets a name
+const RINGED = 25; // a chosen body larger than this needs no ring to be found
 const GAP = 4; // pixels that an orbit has to be clear of its planet to be drawn
 
 // `radius(i)` is how large body i is drawn, in page pixels. `lit` comes from highlighted().
@@ -29,7 +30,7 @@ export function drawLabels(g, f, { camera, selected, planets }, w, h, radius, li
     }
   }
   const chosen = selected === null ? -1 : f.id.indexOf(selected);
-  if (chosen >= 0) { g.strokeStyle = '#ff4d6d'; g.lineWidth = 2; g.beginPath(); g.arc(...place(chosen), radius(chosen) + 4, 0, 7); g.stroke(); }
+  if (chosen >= 0 && radius(chosen) < RINGED) { g.strokeStyle = '#ff4d6d'; g.lineWidth = 2; g.beginPath(); g.arc(...place(chosen), radius(chosen) + 4, 0, 7); g.stroke(); }
 
   // The names, the heaviest first. One that would cover another moves to a free side if there is one.
   const used = [];

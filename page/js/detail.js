@@ -12,15 +12,16 @@ const year = t => Math.round(t).toLocaleString('en');
 const bar = (share, tip, color = '') => `<span class="track" data-tip="${tip}"><i style="width:${100 * share}%;${color && `background:${color}`}"></i></span>`;
 
 export class DetailWindow {
-  constructor(el, { onClose, onSelect, onFollow, onMoons }) {
+  constructor(el, { onClose, onSelect, onFollow, onCloseUp, onBack }) {
     this.el = el; this.onClose = onClose; this.cache = {};
     el.innerHTML = `<header><b></b><button class="close" aria-label="Close details">&times;</button></header>
-      <div class="actions"><button class="follow" aria-pressed="false" title="Keeps it in the middle, also while you zoom. Dragging the sky lets go.">Follow</button> <button class="close-up" hidden>Zoom to its moons</button></div>
+      <div class="actions"><button class="follow" aria-pressed="false" title="Keeps it in the middle, also while you zoom. Dragging the sky lets go.">Follow</button> <button class="close-up" title="Close enough to see its moons. Press again for the inner ones.">Zoom in</button> <button class="back">Whole system</button></div>
       ${['summary', 'moons', 'materials', 'elements', 'growth', 'origin', 'impacts'].map(k => `<section data-s="${k}"></section>`).join('')}<div class="tip" hidden></div>`;
     this.title = el.querySelector('b'); this.tip = el.querySelector('.tip');
     el.querySelector('.close').onclick = onClose;
     this.follow = el.querySelector('.follow'); this.follow.onclick = onFollow;
-    this.closeUp = el.querySelector('.close-up'); this.closeUp.onclick = () => onMoons(this.moons);
+    this.closeUp = el.querySelector('.close-up'); this.closeUp.onclick = onCloseUp;
+    this.back = el.querySelector('.back'); this.back.onclick = onBack;
     el.addEventListener('click', e => { const b = e.target.closest('[data-body]'); if (b) onSelect(+b.dataset.body); });
     el.addEventListener('pointermove', e => this.hover(e));
     el.addEventListener('pointerleave', () => { this.tip.hidden = true; });
@@ -31,7 +32,7 @@ export class DetailWindow {
     this.el.hidden = false;
     this.title.textContent = `#${d.id} ${d.gone ? '' : d.kind}`;
     const { gone } = d;
-    this.moons = d.moons; this.follow.hidden = !!gone; this.closeUp.hidden = !d.moons?.length;
+    this.follow.hidden = this.closeUp.hidden = !!gone;
     this.set('summary', gone ? fate(d) : summary(d));
     for (const [k, f] of Object.entries({ moons, materials, elements, growth, origin, impacts })) this.set(k, gone ? '' : f(d));
   }

@@ -86,7 +86,7 @@ type a name and press **Save preset**. Your presets are listed first. Saving und
 - **Play with gravity.** Under Change settings, **Gravity and size** holds how wide bodies and giants are, how strongly the gas calms orbits, and which bodies pull on each
   other. Giants near their real size swallow about half as much as wide ones, and stir up the rest. **All numbers** in the menu counts what is flung out for good.
 - **Catch moons.** Giants that pull in gas have a disk of it around them. It slows down bodies that fly through, so a giant can keep some as moons. Start Gas giants, quick, and watch
-  for "is now a moon of" in the news at the bottom left, where a click shows the earlier ones. Click the giant and press **Zoom to its moons** to see them go around it. With more **gas around giants** (Gravity and size) they catch more, but moons also sink faster.
+  for "is now a moon of" in the news at the bottom left, where a click shows the earlier ones. Click the giant in the list to see them go around it, and press **Zoom in** for the inner ones. With more **gas around giants** (Gravity and size) they catch more, but moons also sink faster.
 - **Break things.** A hit that is fast enough breaks bodies, and the pieces go on as bodies of their own. It takes giants that stir up the others. **All numbers** in the menu counts the bodies that broke, and the details of a
   piece say where it came from. **Pieces per hit** (Gravity and size) set to 0 turns it off.
 - **Grow small planets.** The default disk has solids of 90 millionths of the star's mass, about what the young solar system had out to 12 AU. It
@@ -96,8 +96,8 @@ type a name and press **Save preset**. Your presets are listed first. Saving und
 - **Grow planets more slowly.** Bodies are 50 times too wide, which makes planets grow about 1,000 times faster than in reality. The
   Slower growth preset makes them 10 times too wide instead, and the gas lasts 17 times longer to match. Give them an hour or more at full speed.
 - **Change the star.** Try the Small star and Big star presets. Around half the usual mass the ice line, and the giants, sit much closer in. Around twice that mass only the outer edge is icy.
-- **Follow a planet.** Click it in the list at the left, or in the sky, and everything else dims. Press **Follow** and zoom in: it stays in the middle while it goes around the star.
-  Dragging the view lets go of it, and the round button at the top right brings the whole system back.
+- **Fly to a planet.** Click it in the list at the left. The view goes close enough to look at it and its moons, and stays with it while it goes around the star.
+  Dragging the view lets go of it. **Whole system**, the round button at the top right or a second click on its name brings you back. To follow a body from farther away, click it in the sky and press **Follow**.
 - **On a phone** the same things are behind the tabs at the bottom: Speed, Planets, News, Masses and Menu. Tap the sky to put a sheet away. Turn the phone and the sheet moves beside the sky.
 - **Click any body** to see what it is made of, how it grew, where its material came from and what hit it.
 - **Leave it on a screen.** Tap the speed at the top right and tick **auto**, then press the full screen button at the top right (it also leaves full screen). The pace follows the action: down to

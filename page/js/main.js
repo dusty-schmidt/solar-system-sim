@@ -108,9 +108,11 @@ function render() {
   });
 }
 function draw() {
-  if (view.following) camera.centre(frame, view.selected);
-  $('whole').hidden = !camera.moved;
+  if (view.following && !frame.id.includes(view.selected)) wholeSystem(); // it merged with another one, broke, or left
+  camera.move(frame, view.following ? view.selected : null);
+  $('whole').hidden = detail.back.hidden = !camera.moved;
   renderer.draw(frame, view);
+  if (camera.flight) render();
 }
 const drawings = []; // when, in the last few seconds; shown under All numbers, to tell a slow phone from a slow connection
 function smoothness() {
@@ -134,7 +136,7 @@ function showMotion() {
 function showPicture(next) {
   const before = frame, first = !before, other = first || next.cfg.seed !== before.cfg.seed || next.cfg.rOut !== before.cfg.rOut || next.t < before.t;
   frame = next;
-  if (other) { camera.fit(frame.cfg); if (!edited) showConfig(frame.cfg); if (!first) select(null); } // another device may have started it: keep what is being filled in here
+  if (other) { if (!first) select(null); camera.fit(frame.cfg); if (!edited) showConfig(frame.cfg); } // another device may have started it: keep what is being filled in here
   showRun();
 }
 
@@ -203,19 +205,27 @@ $('import').onchange = async e => {
 
 // ---- looking around: these stay on this page ----
 function select(id) {
+  if (id === null && view.following) wholeSystem(); // or the view would stay behind in the middle of nowhere
   view.selected = id;
-  if (id === null) { detail.hide(); follow(false); } else { openMenu(false); phone.open(null); }
+  if (id === null) detail.hide(); else { openMenu(false); phone.open(null); }
   engine.send({ type: 'select', id });
   if (frame) list.show(frame, id);
   render();
 }
 function follow(on) { view.following = on; detail.follow.setAttribute('aria-pressed', on); render(); }
-const list = new PlanetList($('planetRows'), id => select(id));
+// Flies to the chosen body, to the widest of its close views, or with `closer` to the first one that is closer than now.
+function closeUp(closer) {
+  const id = view.selected, { scale } = camera, views = () => renderer.closeUps(frame, camera, id), next = closer ? views().findIndex(zoom => zoom > 1.2 * scale) : 0;
+  follow(true);
+  camera.flyTo(id, () => views()[next] ?? scale); // stays as close as it is if there is nothing closer
+}
+function wholeSystem() { follow(false); camera.flyTo(null, () => camera.whole(frame.cfg)); render(); }
+const list = new PlanetList($('planetRows'), id => { select(id); if (id !== null) closeUp(false); });
 const detail = new DetailWindow($('detail'), {
-  onClose: () => select(null), onSelect: select, onFollow: () => follow(!view.following),
-  onMoons: moons => { camera.show(Math.max(...moons.map(moon => moon.a * (1 + moon.e)))); follow(true); },
+  onClose: () => select(null), onSelect: select, onFollow: () => { follow(!view.following); if (view.following) { const { scale } = camera; camera.flyTo(view.selected, () => scale); } },
+  onCloseUp: () => closeUp(true), onBack: wholeSystem,
 });
-$('whole').onclick = () => { follow(false); camera.fit(frame.cfg); render(); };
+$('whole').onclick = wholeSystem;
 function openMenu(open) {
   if (open) phone.open(null);
   $('menu').hidden = !open; $('menuButton').setAttribute('aria-expanded', open);
