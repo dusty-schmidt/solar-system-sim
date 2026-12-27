@@ -53,6 +53,8 @@ Everything is in `engine/src/`. Start with `settings.rs` and `sim.rs`; the other
 | `surface.rs` | heat, air and climate put together: what a planet looks like |
 | `materials.rs`, `history.rs`, `biography.rs` | what bodies are made of, what happened to them, and both for one body as shown on the page |
 | `save.rs` | saving a run and loading it |
+| `draw.rs` | draws the star and the disk of a new system from what astronomers measured |
+| `survey.rs` | grows many systems and counts their giants, to compare with real stars |
 | `show.rs` | keeps the run going at the chosen speed, and makes the pictures for the page |
 | `auto.rs` | auto mode: when planets will meet, the pace that follows from it, and when to start a new system |
 | `picture.rs` | what is sent to the page, and how it is packed |

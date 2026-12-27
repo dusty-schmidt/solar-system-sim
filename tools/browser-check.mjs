@@ -299,7 +299,19 @@ try {
   // A run saved to a file and loaded again.
   await main.js("URL.createObjectURL = blob => { window.saved = blob.text(); return '#'; }"); await main.press('export');
   check(await main.until('window.saved'), 'a run can be saved to a file');
-  await main.choose('default'); await main.press('restart'); await main.until('F.cfg.pullsFrom === 0');
+  // A new system with a drawn star and disk, and the same one once more.
+  const system = 'JSON.stringify([F.cfg.starMass, F.cfg.diskMass, F.cfg.rOut, F.cfg.gasDiskMass, F.cfg.gasTau, F.cfg.seed])';
+  await main.choose('random'); await main.type('n', '200');
+  check(await main.js("document.getElementById('starMass').disabled && !document.getElementById('n').disabled"), 'a random system leaves the star to chance, but not the number of bodies');
+  await main.press('restart'); await main.until('F.cfg.n === 200');
+  const drawn = await main.js(system);
+  check(await main.js('F.cfg.starMass !== 1 && F.cfg.rOut !== 12') && (await main.value('preset')) === 'random', `its star and disk are drawn (${drawn})`);
+  await main.choose('again'); await main.press('restart'); await main.until('F.t < 1');
+  check((await main.js(system)) === drawn, 'the same system can be started again');
+  check((await main.value('preset')) === 'again', 'and it stays chosen');
+  await main.type('diskMass', '900'); await main.press('restart'); await main.until('Math.abs(F.cfg.diskMass / F.cfg.starMass - 9e-4) < 1e-7');
+  check(await main.js(`F.cfg.rOut === ${JSON.parse(drawn)[2]} && Math.abs(F.cfg.gasDiskMass / F.cfg.diskMass - 100) < 1e-6`), 'or with one change');
+  await main.choose('default'); await main.press('restart'); await main.until('F.cfg.pullsFrom === 0 && F.cfg.rOut === 12');
   await main.js(`saved.then(text => { const files = new DataTransfer(); files.items.add(new File([text], 'run.json'));
     const box = document.getElementById('import'); box.files = files.files; box.dispatchEvent(new Event('change')); })`);
   check((await main.until('F.cfg.pullsFrom > 0')) && (await main.js('JSON.stringify([F.t, F.n, F.diag.mergers])')) === before, 'and loaded again');

@@ -75,17 +75,25 @@ impl Sim {
         self.find_pulls();
     }
 
+    /// The gas that has gone from the disk in the last years, without what the wind took: that was on its way to the star.
+    /// Growth is sped up, so the gas has a shorter life here, and the wind must be stronger in the same proportion.
+    fn gas_flow(&self, years: f64) -> f64 {
+        let s = &self.settings;
+        self.gas.left * (years / s.gas_tau).exp_m1() - s.gas_wind * self.star_mass * s.gas_pace() * years
+    }
+
+    /// Whether planets can still pull in gas. The wind takes all of it in the end.
+    pub fn gas_flows(&self) -> bool {
+        self.gas_flow(1.0) > 0.0
+    }
+
     /// The planets that pull in gas, the outermost first, and how much each gets in this many years.
     pub fn inflows(&self, years: f64) -> Vec<(usize, f64)> {
         let s = &self.settings;
         if !s.gas_accretion {
             return Vec::new();
         }
-        // What has gone from the disk since the last time. The wind took its part, and the rest was on its way to the star.
-        // Growth is sped up, so the gas has a shorter life here, and the wind must be stronger in the same proportion.
-        let lost = self.gas.left * (years / s.gas_tau).exp_m1();
-        let wind = s.gas_wind * self.star_mass * s.gas_pace() * years;
-        let mut flow = lost - wind;
+        let mut flow = self.gas_flow(years);
         let mut growing: Vec<usize> = (0..self.count())
             .filter(|&i| self.mass[i] - self.matter[i].gas >= s.crit_core && self.has_gas_at(length(self.position[i])))
             .collect();

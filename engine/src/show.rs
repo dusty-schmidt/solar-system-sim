@@ -4,6 +4,7 @@
 use crate::auto::{Auto, HOLD_SECONDS, Meetings, RACE, settled};
 use crate::card::Card;
 use crate::disk::Random;
+use crate::draw::{draw, new_seed};
 use crate::picture::{Body, Look, Picture, Screen, pack};
 use crate::settings::*;
 use crate::sim::Sim;
@@ -30,6 +31,8 @@ const SAVE_EVERY: Duration = Duration::from_secs(300);
 pub enum Request {
     New {
         cfg: Map<String, Value>,
+        #[serde(default)]
+        draw: bool, // the star and its disk, instead of taking those in cfg
     },
     Load {
         run: String,
@@ -211,7 +214,8 @@ impl Show {
 
     fn answer(&mut self, message: Message) {
         let result = match message.request {
-            Request::New { cfg } => self.start(&cfg),
+            Request::New { cfg, draw: false } => self.start(&cfg),
+            Request::New { cfg, draw: true } => draw(&cfg, new_seed(&mut self.random)).and_then(|drawn| self.start(&drawn)),
             Request::Load { run } => Sim::load(&run, None).map(|sim| {
                 self.memory.auto = None;
                 self.memory.playing = false;
@@ -262,7 +266,7 @@ impl Show {
         }
     }
 
-    /// A new system with these settings. In auto mode it becomes the one that later systems vary around.
+    /// A new system with these settings. In auto mode later ones have as many bodies, and so on.
     fn start(&mut self, given: &Map<String, Value>) -> Result<(), String> {
         let settings = Settings::new(given)?;
         if self.memory.auto.is_some() {
@@ -334,8 +338,7 @@ impl Show {
 
     fn next_system(&mut self) {
         let Some(auto) = &mut self.memory.auto else { return };
-        let next = auto.next(&mut self.random);
-        if let Ok(settings) = Settings::new(&next) {
+        if let Ok(settings) = auto.next(&mut self.random) {
             self.memory.playing = true;
             self.replace(Sim::new(settings, None));
         }

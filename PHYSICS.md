@@ -199,8 +199,25 @@ Puts heat, air and climate together into one record per planet: temperature, air
 ## Reported numbers
 - Reported drift excludes bookkept drag, merger and star-accretion changes.
 
+## Drawing a new system (engine/src/draw.rs)
+Real disks differ enormously, so a random system and every next one in auto mode gets a star and a disk drawn from what astronomers measured. Nothing is chosen to get a certain kind of planet. The recipe is that of a
+published study which grew thousands of systems in a computer (Emsenhuber et al. 2021, arXiv:2007.05562), and of Burn et al. 2021 (arXiv:2105.04596) for stars of other masses.
+
+| what | how it is drawn | from |
+|---|---|---|
+| star | number falls as mass^-2.3, from 0.5 to 2 Suns; half are lighter than 0.76 | Kroupa 2001 |
+| gas | half of the disks have more than 3.2% of the star's mass; two thirds lie between 1.4 and 7%, all between 0.4 and 16% | the youngest disks, Tychoniec et al. 2018 |
+| solids | 1.49% of the gas (Lodders 2003), times how rich the star is in heavy elements (two thirds between 0.6 and 1.6 times the Sun). Ice that is vapour, and what would be inside 0.5 AU, is left out | Santos et al. 2005 |
+| size | the gas reaches 10 AU x (gas / 0.002 Suns)^0.625, the solids half as far | Andrews et al. 2010, Ansdell et al. 2018 |
+| how long the gas lasts | like radioactive atoms: 2.5 million years on average, 1.2 for stars above 1.3 Suns | Mamajek 2009 |
+
+- A disk counts as gone when it loses no more gas than the wind takes. From that follows how fast the gas has to fade (`gasTau`). The wind empties a very light disk sooner than some of the drawn lifetimes, and then the wind decides.
+- ASSUMPTION: the limits for stars. Lighter ones are the most common of all, but their planets sit closer in than this simulation can follow. Around heavier ones nearly the whole disk is inside the snow line.
+- Uncertain: lifetimes (Pfalzner et al. 2022, arXiv:2210.02420, argue that most disks last more than 5 million years), and the mass of young disks, because dust that has already grown into larger bodies does not show.
+- How often giants come out of this: results/NOTES.md. `solar-engine survey` repeats the count.
+
 ## Snow line and gas accretion (ASSUMPTIONS, all in engine/settings.json)
-- The disk spans 0.5-12 AU. iceLine 2.7 AU; far beyond it bodies are 50% ice, and that ice makes the solids twice as dense there. (Lodders 2003 gives 54% ice for the mix of the Sun.)
+- These are the defaults, for the preset Light disk and for what a random system does not draw. The disk spans 0.5-12 AU. iceLine 2.7 AU; far beyond it bodies are 50% ice, and that ice makes the solids twice as dense there. (Lodders 2003 gives 54% ice for the mix of the Sun.)
 - None of these borders is a sharp line (engine/src/disk.rs). From 1.8 to 4 AU the ice climbs from 0 to 50% and the density to x2, halfway
   at 2.7. The solids fade out between 8 and 18 AU, with half left at 12, and fade in from 0.5 to 0.75 AU. One setting, `blur` (1.5, an
   ASSUMPTION), sets how wide all of these are. The width is a guess, but that they are gradual is not: the snow line moved while the bodies
