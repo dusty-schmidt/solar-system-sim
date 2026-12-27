@@ -186,7 +186,9 @@ try {
   check(await main.until(`!${named}`), 'and they go away again');
 
   // The list of planets: choosing one there, following it, and going back.
-  const row = "document.querySelector('#planetRows button')", planet = await main.js('F.diag.planets[0]?.id');
+  const planet = await main.js('F.diag.planets[0]?.id');
+  // Found by its name, because planets can change places in the list while the run plays.
+  const row = `[...document.querySelectorAll('#planetRows button')].find(b => b.querySelector('.name').textContent === '#${planet}')`;
   check(await main.js("F.diag.planets.length > 0 && document.querySelectorAll('#planetRows button').length === F.diag.planets.length"), 'every planet is in the list');
   await main.js(`${row}.click()`);
   check(await main.until(`document.querySelector('#detail b').innerText.startsWith('#${planet} ') && ${row}.ariaPressed === 'true' && ${named}`), 'a click in the list opens the details of that planet and marks it in the sky');
@@ -205,6 +207,10 @@ try {
   check(await main.until(`document.getElementById('whole').hidden && ${offCentre} > 5`), 'one button brings the whole system back');
   await main.js(`${row}.click()`);
   check(await main.until(`document.getElementById('detail').hidden && !${named}`), 'a second click in the list lets go of the planet');
+  // A young system has dozens of planets. Copies of a row make a long list here.
+  check(await main.js(`{ const rows = document.getElementById('planetRows'), copies = Array.from({ length: 60 }, () => rows.appendChild(${row}.cloneNode(true)));
+    const fits = rows.scrollHeight > rows.clientHeight && document.getElementById('planets').getBoundingClientRect().bottom >= rows.getBoundingClientRect().bottom && rows.getBoundingClientRect().bottom < document.getElementById('events').getBoundingClientRect().top;
+    copies.forEach(copy => copy.remove()); fits; }`), 'a long list of planets scrolls and stays clear of the news');
   // Moons take long to catch, so this one is made up: its orbit appears only from close by.
   check(await main.js(`Promise.all([import('/js/labels.js'), import('/js/camera.js')]).then(([{ drawLabels }, { Camera }]) => {
     const f = { id: [1, 2], m: [9, 1], pos: [0, 0, 0.01, 0], diag: { planets: [{ id: 1, moons: [{ id: 2, a: 0.01, e: 0, nearest: 0 }] }] } };

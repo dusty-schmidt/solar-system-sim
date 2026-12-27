@@ -30,6 +30,7 @@ summary { cursor: pointer }
 #status { color: #dde }
 #planets { position: relative; min-height: 60px }
 #planets[open] { display: flex; flex-direction: column }
+#planets[open]::details-content { display: contents } /* newer browsers put a box around what unfolds, and then the list would not shrink and scroll */
 #planets summary { padding: 4px 0 }
 #planetsView { position: absolute; top: 0; right: 0; padding: 4px 6px; border: 0; background: none }
 #planetsView:hover { color: #dde }
