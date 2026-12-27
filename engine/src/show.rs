@@ -1,7 +1,7 @@
 //! Keeps the simulation running at the chosen pace, carries out what the page asks for, and makes the pictures that are sent to it.
 //! It has a thread of its own. The viewers (server.rs) have theirs, and pick up the newest picture when they are ready for it, so
 //! a slow phone cannot hold up the simulation.
-use crate::auto::{Auto, HOLD_SECONDS, pace, settled};
+use crate::auto::{Auto, HOLD_SECONDS, Meetings, RACE, settled};
 use crate::card::Card;
 use crate::disk::Random;
 use crate::picture::{Body, Look, Picture, Screen, pack};
@@ -20,7 +20,7 @@ const PICTURE_EVERY: Duration = Duration::from_millis(50);
 /// How often the bodies are looked at again to see how far they have cooled.
 const LOOKS_EVERY: Duration = Duration::from_secs(1);
 /// Slowest and fastest speed to ask for, in simulated years per second. No computer reaches the fastest, so it means: as fast as possible.
-const SPEEDS: (f64, f64) = (1e-4, 1e3);
+const SPEEDS: (f64, f64) = (1e-4, RACE);
 const DETAIL_EVERY: Duration = Duration::from_secs(1);
 const SAVE_EVERY: Duration = Duration::from_secs(300);
 
@@ -104,7 +104,8 @@ pub struct Show {
 
     owed: f64, // simulated years that should have passed by now, but have not been worked out yet
     settled_since: Option<Instant>,
-    year_takes: f64, // seconds that this computer now needs for a simulated year
+    meetings: Meetings, // of planets, for the pace of auto mode
+    year_takes: f64,    // seconds that this computer now needs for a simulated year
     progress: Progress,
     card: Option<Card>, // while it is not in use, because the processor is faster
     compared_at: usize, // number of bodies when the two were last compared
@@ -146,6 +147,7 @@ impl Show {
             random: Random::new(clock.as_millis() as u32 as f64),
             owed: 0.0,
             settled_since: None,
+            meetings: Meetings::default(),
             year_takes: 0.2, // a guess, until the first steps
             progress: Progress { since: now, year: 0.0, late: false, speed: None },
             card,
@@ -174,7 +176,7 @@ impl Show {
             if outdated {
                 wait = wait.min(next_picture.saturating_duration_since(Instant::now()));
             }
-            if self.owed >= self.sim.settings.dt {
+            if self.owed >= self.sim.step_length() {
                 wait = Duration::ZERO; // behind schedule
             }
             // Requests come first. One at a time, until there are none left.
@@ -277,6 +279,7 @@ impl Show {
         self.owed = 0.0;
         self.progress = Progress { since: Instant::now(), year: self.sim.time, late: false, speed: None };
         self.settled_since = None;
+        self.meetings = Meetings::default();
         self.compared_at = 0;
         self.error = None;
         self.bodies_changes = usize::MAX;
@@ -288,10 +291,11 @@ impl Show {
     fn play(&mut self, passed: f64) {
         self.owed += self.pace() * passed;
         let end = Instant::now() + PICTURE_EVERY;
-        while self.owed >= self.sim.settings.dt && Instant::now() < end {
+        while self.owed >= self.sim.step_length() && Instant::now() < end {
             self.choose_gravity();
             // If the maths breaks down, for example in a very extreme system, stop this run and not the whole program.
             let clock = Instant::now();
+            let years = self.sim.step_length();
             let step = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.sim.step()));
             if step.is_err() {
                 self.error = Some(format!("The run stopped in year {:.0}: a step could not be worked out", self.sim.time));
@@ -301,23 +305,31 @@ impl Show {
                 }
                 return;
             }
-            self.owed -= self.sim.settings.dt;
+            self.owed -= years;
             // An average that forgets slowly, because no two steps take equally long. It is about time and not about speed:
             // the average speed would hardly notice a step that takes ten times as long, and promise too much.
-            self.year_takes += 0.02 * (clock.elapsed().as_secs_f64() / self.sim.settings.dt - self.year_takes);
+            self.year_takes += 0.02 * (clock.elapsed().as_secs_f64() / years - self.year_takes);
+            if self.memory.auto.is_some() {
+                self.meetings.update(&self.sim);
+                self.forget_backlog(); // after a race, stop in time for a meeting
+            }
         }
-        // Forget about what cannot be caught up with, but always let a whole step build up.
-        let most = (self.pace() * 0.1).max(2.0 * self.sim.settings.dt);
-        self.progress.late |= self.owed > most;
-        self.owed = self.owed.min(most);
+        self.forget_backlog();
         self.progress.update(self.sim.time);
 
-        if self.memory.auto.is_some() && settled(self.sim.time, &self.sim.history.merges, self.sim.settings.slowdown()) {
+        if self.memory.auto.is_some() && settled(&self.sim) {
             let since = *self.settled_since.get_or_insert_with(Instant::now);
             if since.elapsed().as_secs_f64() >= HOLD_SECONDS {
                 self.next_system();
             }
         }
+    }
+
+    /// Forgets about the years that cannot be caught up with, but always lets a whole step build up.
+    fn forget_backlog(&mut self) {
+        let most = (self.pace() * 0.1).max(2.0 * self.sim.step_length());
+        self.progress.late |= self.owed > most;
+        self.owed = self.owed.min(most);
     }
 
     fn next_system(&mut self) {
@@ -330,11 +342,7 @@ impl Show {
     }
 
     fn pace(&self) -> f64 {
-        if self.memory.auto.is_some() {
-            pace(self.sim.time, &self.sim.history.merges, self.sim.settings.slowdown())
-        } else {
-            self.memory.speed
-        }
+        if self.memory.auto.is_some() { self.meetings.pace(&self.sim) } else { self.memory.speed }
     }
 
     /// The trip to the card and back takes time, so with few bodies the processor is faster. Where the line is depends on the
@@ -419,7 +427,7 @@ impl Show {
         }
 
         // At a slow pace a step comes only every few seconds, so in between every body is drawn a little farther along its way.
-        let ahead = self.owed.min(sim.settings.dt);
+        let ahead = self.owed.min(sim.step_length());
         let star = sim.star_velocity();
         let drawn = |(position, velocity): (&[f64; 3], &[f64; 3])| along(along(*position, ahead, *velocity), -ahead, star);
         let mut places: Vec<[f64; 3]> = sim.position.iter().zip(&sim.velocity).map(drawn).collect();
@@ -429,7 +437,7 @@ impl Show {
             "type": "frame", "t": sim.time, "shown": sim.time + ahead, "n": sim.count(), "cfg": sim.settings,
             "planet": sim.settings.planet_mass(), "diag": self.diagnostics, "events": events, "error": self.error,
             "playing": self.memory.playing, "speed": self.memory.speed, "pace": self.memory.auto.as_ref().map(|_| self.pace()),
-            "fastest": 1.0 / self.year_takes, "actual": self.progress.speed.unwrap_or(self.pace()).min(self.pace()),
+            "fastest": 1.0 / self.year_takes, "actual": self.progress.speed.unwrap_or(f64::INFINITY).min(self.pace()).min(1.0 / self.year_takes),
             "cycle": self.memory.auto.as_ref().map(|a| a.cycle),
         });
         self.pictures += 1;
@@ -484,9 +492,9 @@ mod tests {
         show.start(&small).unwrap();
         show.memory.auto = Some(Auto::around(&show.sim.settings));
         let seed = show.sim.settings.seed;
-        show.sim.time = 40000.0;
+        show.sim.time = 300_000.0; // and still no planets
         show.play(0.0);
-        assert!(show.settled_since.is_some() && show.sim.time == 40000.0, "it stays on screen for a while");
+        assert!(show.settled_since.is_some() && show.sim.time == 300_000.0, "it stays on screen for a while");
         show.settled_since = Instant::now().checked_sub(Duration::from_secs_f64(HOLD_SECONDS));
         show.play(0.0);
         assert!(show.sim.time == 0.0 && show.sim.settings.seed != seed && show.sim.settings.n == 30);
@@ -501,7 +509,7 @@ mod tests {
     fn a_picture_says_which_year_it_shows() {
         let folder = std::env::temp_dir().join(format!("solar-engine-shown-{}", std::process::id()));
         let mut show = show_in(&folder);
-        show.owed = 0.4 * show.sim.settings.dt; // less than a step, so the bodies are only drawn a little farther
+        show.owed = 0.4 * show.sim.step_length(); // less than a step, so the bodies are only drawn a little farther
         show.make_picture();
         std::fs::remove_dir_all(&folder).unwrap();
         let picture = show.screen.picture.lock().unwrap().clone();

@@ -305,7 +305,7 @@ try {
   check((await main.until('F.cfg.pullsFrom > 0')) && (await main.js('JSON.stringify([F.t, F.n, F.diag.mergers])')) === before, 'and loaded again');
 
   await main.press('auto');
-  check(await main.until("document.getElementById('speed').disabled && F.playing && F.pace <= 0.1"), 'auto mode plays at its own pace');
+  check(await main.until("document.getElementById('speed').disabled && F.playing && F.pace === 1000 && F.actual > 1"), 'auto mode plays at its own pace');
   const button = JSON.parse(await main.js("{ const b = document.getElementById('screen'); JSON.stringify(b.getBoundingClientRect()) }"));
   await main.click(button.x + button.width / 2, button.y + button.height / 2);
   check(await main.until("['pace', 'menuButton', 'about', 'planets', 'events', 'sizes'].every(id => getComputedStyle(document.getElementById(id)).display === 'none') && document.getElementById('caption').innerText.startsWith('cycle 1') && document.getElementById('year').offsetHeight > 0"), 'full screen shows the system, the year and a caption');

@@ -26,10 +26,10 @@ export function showReadouts(f, drawn) {
 }
 
 function showSpeed(f) {
-  const full = f.pace === null && f.speed >= FULL_SPEED, speed = full && !f.playing ? f.fastest : f.actual;
+  const wanted = f.pace ?? f.speed, full = wanted >= FULL_SPEED, speed = full && !f.playing ? f.fastest : f.actual;
   $('speedv').textContent = span(speed);
   $('autoOn').hidden = f.pace === null;
-  $('yearTakes').textContent = [full && 'As fast as it can.', speed < 0.95 && `A year takes ${lasts(1 / speed)}.`, !full && speed < 0.9 * (f.pace ?? f.speed) && 'It cannot go faster now.'].filter(Boolean).join(' ');
+  $('yearTakes').textContent = [full && 'As fast as it can.', speed < 0.95 && `A year takes ${lasts(1 / speed)}.`, !full && speed < 0.9 * wanted && 'It cannot go faster now.'].filter(Boolean).join(' ');
 }
 
 function showNow(f) {

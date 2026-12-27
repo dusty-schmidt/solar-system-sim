@@ -95,15 +95,17 @@ type a name and press **Save preset**. Your presets are listed first. Saving und
   starts inside 1.5 AU, where rocky planets grow. In a heavy disk, more material there mostly makes giants.
 - **Grow planets more slowly.** Bodies are 50 times too wide, which makes planets grow about 1,000 times faster than in reality. The
   Slower growth preset makes them 10 times too wide instead, and the gas lasts 17 times longer to match. Give them an hour or more at full speed.
+- **Wait for the last big collisions.** After about 30,000 years or more the gas is gone and planets hold half of the material. The News says when that late stage begins. From then on
+  the years go by several times faster, and in a million of them, some hours at full speed, planets disturb each other's orbits and the last ones collide.
 - **Change the star.** Try the Small star and Big star presets. Around half the usual mass the ice line, and the giants, sit much closer in. Around twice that mass only the outer edge is icy.
 - **Fly to a planet.** Click it in the list at the left. The view goes close enough to look at it and its moons, and stays with it while it goes around the star.
   Close its details, or click the empty sky, to see more of it; the button with its name brings them back. Dragging the view lets go of it. **Whole system** or the round button at the top right brings you back. To follow a body from farther away, click it in the sky and press **Follow**.
 - **On a phone** the same things are behind the tabs at the bottom: Speed, Planets, News, Masses and Menu. Tap the sky to put a sheet away. Turn the phone and the sheet moves beside the sky.
 - **Click any body** to see what it is made of, how it grew, where its material came from and what hit it.
-- **Leave it on a screen.** Tap the speed at the top right and tick **auto**, then press the full screen button at the top right (it also leaves full screen). The pace follows the action: down to
-  one year every 17 minutes while bodies collide, up to one every 10 seconds when it is quiet. After two to three days,
-  once the system has settled, a new one starts, with the solids and star varied around the settings you began with. It
-  goes on without a page open, and carries on where it was when you start the engine again. The speed slider
+- **Leave it on a screen.** Tap the speed at the top right and tick **auto**, then press the full screen button at the top right (it also leaves full screen). A system
+  grows up as fast as the computer can go. Once the gas is gone and planets hold most of the material, it races through the quiet years and slows down whenever two planets
+  are about to hit or just miss each other. When no planets have merged for a long time, the system has settled, and after ten quiet minutes a new one starts, with the
+  solids and star varied around the settings you began with. It goes on without a page open, and carries on where it was when you start the engine again. The speed slider
   goes even slower: 6 hours per second.
 - **Change the mix of sizes.** The biggest starting body has 100 times the mass of the smallest. Under Change settings, 1 makes them all equal, and
   a higher number gives a few big ones among rubble. Small bodies pull too, only more weakly.

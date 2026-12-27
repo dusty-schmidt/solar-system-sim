@@ -21,6 +21,7 @@ Things to change first, and what to look for:
 4. In `moons.rs`, let the gas around a giant turn the other way (`gas_velocity`). Which moons are left, and where?
 5. In `collisions.rs`, let every hit bounce. Do planets still form?
 6. In `heat.rs`, make `COOLING` ten times longer. How long do planets glow, and where do seas appear last?
+7. In `late.rs`, make the first number of `LONGER` 40 and `STEPS_PER_ROUND` 1. How much energy gets lost in the test of the late stage now?
 
 ## Reading the engine
 Everything is in `engine/src/`. Start with `settings.rs` and `sim.rs`; the other files are what one step in `sim.rs` calls. In this order:
@@ -43,13 +44,14 @@ Everything is in `engine/src/`. Start with `settings.rs` and `sim.rs`; the other
 | `moons.rs` | the gas around giants, with which they catch moons; who is a moon of whom |
 | `pairs.rs` | finding bodies near each other without looking at every pair |
 | `close_passes.rs` | bodies that pass so close to each other or the star that one step is too long |
+| `late.rs` | the late stage: when it begins, and what makes the last millions of years quick to work out |
 | `energy.rs` | the books: is anything lost? |
 | `heat.rs` | how hot each body is: hits warm it, then it cools |
 | `surface.rs` | what a planet has on its surface: air, seas, ice or clouds |
 | `materials.rs`, `history.rs`, `biography.rs` | what bodies are made of, what happened to them, and both for one body as shown on the page |
 | `save.rs` | saving a run and loading it |
 | `show.rs` | keeps the run going at the chosen speed, and makes the pictures for the page |
-| `auto.rs` | auto mode: the pace, and when to start a new system |
+| `auto.rs` | auto mode: when planets will meet, the pace that follows from it, and when to start a new system |
 | `picture.rs` | what is sent to the page, and how it is packed |
 | `server.rs` | sends the page and the pictures to browsers |
 | `page.rs` | the files of the page, copied into the program |

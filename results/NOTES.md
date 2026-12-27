@@ -205,6 +205,30 @@ Since 1.15.0 (`lightPullsEvery`). Twelve pairs of runs of 500 to 600 years, four
 - In a quiet disk the energy error is about three times larger, but still far below what giants cause.
 - In a first trial with 800 bodies every 8th and every 16th step gave errors up to 10 and 40 times larger in the quiet disk, and 6 times in the inner one. Hence 4.
 
+## The late stage
+Since 1.21.0 (`engine/src/late.rs`). Three pairs of runs of 10,000 years, starting from a copy of a system 200,000 years old: 38 planets and 3,600 small bodies, no gas. Before the pairs,
+one trial of each: steps of 0.01 years with every pull made 20 years per second, steps of 0.04 without the pulls between bodies lighter than 0.1 Earths 68.
+
+| | mergers | planets left | orbits of the small bodies stretched by | largest energy error in each run |
+|---|---|---|---|---|
+| 0.01 years, every pull | 155, 118, 128 | 39, 39, 40 | 0.042 | 3e-9 to 3e-7 |
+| 0.04 years, no pulls between bodies under 0.1 Earths | 141, 133, 115 | 38, 39, 39 | 0.040 | 3e-7 to 4e-7 |
+| 0.04 years, the same under 0.02 Earths | 99, 143, 109 | 38, 39, 41 | 0.041 | 2e-7 to 4e-6 |
+
+- The seeds differ more from each other than the ways of working it out.
+- How long a step may be with a planet close to the star: nine planets on calm orbits, no small bodies, 40,000 years, seven systems with the innermost at 0.3 to 0.7 AU. With at least 5 steps for its round
+  (counted at its speed where it is closest to the star) it stayed on the same orbit to 4 digits, and the energy error was at most 1e-6. With 4 it was 1e-5, with 2 to 3 up to 4e-4.
+- Following planets near the star in small steps out to 1.5 instead of 0.6 AU made things worse: the energy then drifts by 1e-5 in 20,000 years.
+- Whole systems from year 0 on the reference machine, 90 minutes each, with three runs at the same time. In both the late stage began in year 27,700, when the gas was gone:
+
+| | up to year | years per second before / in the late stage | mergers | flung out | energy error |
+|---|---|---|---|---|---|
+| default, 2,500 bodies | 339,000 | 9 to 23 / 69 to 99 | 1,784 | 3 | 1.4e-6 |
+| 240 Earth masses, slope 1, 2,500 bodies, two giants of 111 and 150 Earths | 261,000 | 8 to 16 / 72 to 86 | 1,943 | 95 | 2.4e-4 |
+
+- So a million years take about three hours. Neither system had settled yet. The error with giants grows as they throw bodies close to the star; it was the same with steps of 0.01 to 0.02 up to year 154,000.
+- With 10,000 light bodies (`sizeRange` 10) the late stage comes later: planets held 38% of the solids in year 41,600. Not yet tested: a system followed until it settles.
+
 ## Gravity on the graphics card
 Six pairs of runs on the card and on the processor: 417 and 424 mergers on average with 1,000 bodies, and 7 and 8 giants in all. Energy is kept equally well. Spin
 drifts 5 to 50 times more, but stays below 1e-8. Not yet tested: a bias too small for six pairs to show, and runs of 30,000 years.

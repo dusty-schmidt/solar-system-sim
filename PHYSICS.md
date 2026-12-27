@@ -27,7 +27,7 @@ of 0.01 yr is too long to work out orbit and star one after the other. So:
   pulls and is pulled in every step. Two light bodies farther apart, by far the most pairs, pull on each other every 4th step (`lightPullsEvery`), and then 4 times as strongly.
   A push every few steps is how the method works anyway (Saha & Tremaine 1994, AJ 108, 1962). Checks: results/NOTES.md. Runs from before version 1.15 go on with every pull in every step.
 - One kind of body, whatever its size: the same rules for gravity, collisions, gas and drag. The mass alone decides how hard it pulls. The one exception is
-  a setting that saves work, `pullsFrom` (off by default): two bodies that are both lighter than that do not pull on each other. A light and a heavy one
+  a setting that saves work, `pullsFrom` (off by default until the late stage, below): two bodies that are both lighter than that do not pull on each other. A light and a heavy one
   always do, both ways, so nothing gets a push without giving one back.
 - Every body pulls on every other. So small bodies calm the orbits of big ones (dynamical friction): after 50 yr
   in a crowded ring the heavy ones were clearly rounder.
@@ -51,6 +51,17 @@ This is a common trick, though research uses about 6 (Wallace & Quinn 2019, arXi
 - What it cannot undo: wide bodies touch where real ones would swing past and throw each other onto other orbits. So giants are not that wide (`giantWidth`): from
   the mass at which planets start to pull in gas (10 Earths) to ten times that, they shrink gradually to 1.3 times the width of rock, which is
   Jupiter's real size. Planets heavier than Jupiter are as large as Jupiter (Chen & Kipping 2017, arXiv:1603.08614). How gradually is an ASSUMPTION. Smaller planets stay wide, so they still fling less than real ones.
+
+## The late stage (engine/src/late.rs)
+The last giant collisions take millions of years: the pulls between finished planets work at their real pace, however wide the bodies are. So once a system has grown up, two short cuts start by themselves:
+- Steps are up to 4 times longer, as long as the innermost planet still gets 5 of them for one round, at the speed it has where it is closest to the star. With fewer than 16 this method can go wrong
+  (Wisdom 2015, AJ 150, 127), but the pulls between these planets are weak, and in tests it did not down to 5 (results/NOTES.md). The step is looked at again every 100 years.
+- Two bodies that are both lighter than 0.05 Earths no longer pull on each other. They still feel all planets, planets feel them, and they still hit each other. So the small bodies go on calming the orbits of
+  the planets, but no longer stir each other.
+- It begins when less than 0.01% of the gas is left and bodies of at least 0.05 Earths, about the mass of Mercury, hold half of the solids. In simulations about then the small bodies can no longer keep the orbits of planets round, and planets start
+  to throw each other onto crossing orbits (Kenyon & Bromley 2006, arXiv:astro-ph/0503568). ASSUMPTIONS: the 0.01% and the 0.05 Earths.
+- Bodies stay as wide as before, so collisions still come too easily, and planets fling each other less than real ones.
+- Measured speed and accuracy: results/NOTES.md.
 
 ## The pull of the gas (engine/src/gas_pull.rs)
 The setting `gasPull` (1) makes it stronger or weaker; 0 switches it off. Runs from before version 1.11 go on without it.

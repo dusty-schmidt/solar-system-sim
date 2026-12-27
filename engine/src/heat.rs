@@ -54,7 +54,7 @@ impl Sim {
             return;
         }
         let pace = self.settings.gas_pace();
-        let years = pace * self.steps_per_year() as f64 * self.settings.dt;
+        let years = pace * self.steps_per_year() as f64 * self.step_length();
         let aluminium = ALUMINIUM / CAPACITY * years / ALUMINIUM_TAU * (-pace * self.time / ALUMINIUM_TAU).exp();
         for i in 0..self.count() {
             // Heat is in the whole body but leaves through its surface. The one over the other grows as the size, the cube root of the mass.

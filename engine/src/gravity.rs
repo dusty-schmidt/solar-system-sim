@@ -17,7 +17,7 @@ const LANES: usize = 8;
 impl Sim {
     /// Works out `pull` for all bodies, and which of them are near each other.
     pub fn find_pulls(&mut self) {
-        let ranks = Ranks::new(&self.mass, self.heavy_from(), self.settings.pulls_from, self.light_weight());
+        let ranks = Ranks::new(&self.mass, self.heavy_from(), self.pulls_from(), self.light_weight());
         let softening = self.settings.softening;
         if let Some(card) = &mut self.card {
             card.start(&self.position, &self.mass, self.star_mass, softening, &ranks);
@@ -33,12 +33,13 @@ impl Sim {
     /// Every body has gravity, however small. Only the pull between two small ones can be left out, with the setting `pullsFrom`:
     /// there are very many such pairs, and each does very little. Small and large always pull on each other, both ways.
     pub fn pull_on_each_other(&self, i: usize, j: usize) -> bool {
-        self.mass[i].max(self.mass[j]) >= self.settings.pulls_from
+        self.mass[i].max(self.mass[j]) >= self.pulls_from()
     }
 
     /// A body at least this heavy pulls on all others in every step. At the start that is one in ten; later more, as they grow.
+    /// In the late stage steps are longer, so there it is every body that still pulls on all others.
     fn heavy_from(&self) -> f64 {
-        self.heavy_mass.max(self.settings.pulls_from)
+        if self.late.is_some() { self.pulls_from() } else { self.heavy_mass.max(self.pulls_from()) }
     }
 
     /// How many times the pull between two light bodies counts in this step.

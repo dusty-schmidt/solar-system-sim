@@ -138,7 +138,7 @@ fn measure(mut options: Options, card: Option<Card>) {
     let (energy, spin) = sim.unexplained();
     let s = &sim.seconds;
     println!("{start} bodies, {} threads, gravity on {gravity_on}", rayon::current_num_threads());
-    println!("  {total:.3} ms per step, {:.2} simulated years per second", sim.settings.dt * 1000.0 / total);
+    println!("  {total:.3} ms per step, {:.2} simulated years per second", sim.step_length() * 1000.0 / total);
     print!("  gravity {:.3}, close passes {:.3}, ", per_step(s.gravity), per_step(s.close_passes));
     print!("collisions {:.3}, orbits {:.3}, ", per_step(s.collisions), per_step(s.orbits));
     println!("gas {:.3}", per_step(s.gas));

@@ -98,6 +98,7 @@ impl Sim {
         if self.steps % self.steps_per_year() != 0 {
             return;
         }
+        let year = self.steps_per_year() as f64 * self.step_length(); // about one: since the last look
         let least = self.settings.planet_mass(); // takes a moment to work out, so only once
         let planets: Vec<usize> = (0..self.count()).filter(|&i| self.mass[i] >= least).collect();
         let before = std::mem::take(&mut self.history.moons);
@@ -106,7 +107,7 @@ impl Sim {
             let (id, planet) = (self.id[i], self.id[planet]);
             let known = before.get(&id).filter(|moon| moon.planet == planet);
             let moon = known.copied().unwrap_or(Moon { planet, since: self.time });
-            if moon.lasting(self.time) && !moon.lasting(self.time - 1.0) {
+            if moon.lasting(self.time) && !moon.lasting(self.time - year) {
                 self.event(format!("#{id} is now a moon of #{planet}"));
             }
             self.history.moons.insert(id, moon);
