@@ -27,6 +27,7 @@ Disks begin where one round takes a few days, and a usual step is 3.7 days. So b
   with 600 bodies or more near the star, the graphics card works out every pull in every short step.
 - What the inner group and the rest do to each other changes slowly, so that comes in usual steps (Duncan, Levison & Lee 1998, AJ 116, 2067, have the same idea). The gas does its work in usual steps too.
 - Every change of the inner group costs a little energy. So a body leaves it only when it is 1.2 times farther out than where it would join.
+- In the early stage (below) the inner group reaches out to 0.57 AU, and there are 5 short steps in the shortest round, which is again 8 in a usual step.
 - ASSUMPTIONS: the 1.2, the 22, and the 10 short steps. With twice as many the results did not get better (results/NOTES.md).
 
 A heavy planet moves the star, and near the star a tiny shift means a lot: at 0.15 AU the star's pull is over 40 times stronger than at 1 AU. When giants throw a planet that far in, a step
@@ -72,6 +73,12 @@ This is a common trick, though research uses about 6 (Wallace & Quinn 2019, arXi
 - What it cannot undo: wide bodies touch where real ones would swing past and throw each other onto other orbits. So giants are not that wide (`giantWidth`): from
   10 Earths (ASSUMPTION: about where planets begin to hold a lot of gas) to ten times that, they shrink gradually to 1.3 times the width of rock, which is
   Jupiter's real size. Planets heavier than Jupiter are as large as Jupiter (Chen & Kipping 2017, arXiv:1603.08614). How gradually is an ASSUMPTION. Smaller planets stay wide, so they still fling less than real ones.
+
+## The early stage (engine/src/early.rs)
+As long as no planet has 10 Earth masses, the steps are coarser: 0.02 years instead of 0.01, and near the star half as many short ones for each round. With 50,000 bodies that is about 1.6 times faster.
+- The price is a larger error of the energy: about 2 to 5 times, which is still only a few parts in 100,000. Growth stays the same (results/NOTES.md).
+- Planets above 10 Earths pull in gas, become giants and throw others around. There coarse steps made the worst errors ten times larger, so the early stage ends for good with the first of them. A light disk may never grow one. Its coarse steps last until the late stage.
+- ASSUMPTION: the 10 Earths. Runs from before version 1.31 keep their finer steps.
 
 ## The late stage (engine/src/late.rs)
 The last giant collisions take millions of years: the pulls between finished planets work at their real pace, however wide the bodies are. So once a system has grown up, two short cuts start by themselves:

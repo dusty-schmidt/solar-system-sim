@@ -11,10 +11,10 @@ use crate::vectors::*;
 use rayon::prelude::*;
 use std::time::Instant;
 
-/// A body belongs to the inner group where one round on a circle takes fewer usual steps than this: within 0.36 AU of a Sun.
+/// A body belongs to the inner group where one round on a circle takes fewer usual steps than this: within 0.36 AU of a Sun, and 0.57 in the early stage.
 const FEW_STEPS: f64 = 22.0;
-/// The innermost body gets at least this many short steps for one round, at the speed that it has where it is closest to the star. In the late stage half as
-/// many do, as for all planets then (late.rs). Bodies on long orbits do not count: they are there only for a moment, and close_passes.rs looks after the heavy ones.
+/// The innermost body gets at least this many short steps for one round, at the speed that it has where it is closest to the star. In the early and late stages half as
+/// many do (early.rs, late.rs). Bodies on long orbits do not count: they are there only for a moment, and close_passes.rs looks after the heavy ones.
 const STEPS_PER_ROUND: f64 = 10.0;
 /// Not more than this many in one usual step, however close to the star a body is thrown.
 const MOST: usize = 64;
@@ -30,7 +30,7 @@ impl Sim {
 
     /// Everything closer to the star than this is in the inner group.
     pub fn inner_edge(&self) -> f64 {
-        self.distance_of_round(FEW_STEPS * self.settings.dt).max(self.settings.accrete_radius)
+        self.distance_of_round(FEW_STEPS * self.usual_step()).max(self.settings.accrete_radius)
     }
 
     /// How many short steps the innermost body needs now. Always a power of two, so that it does not change all the time.
@@ -39,7 +39,7 @@ impl Sim {
         let orbits = (0..self.count()).filter(|&i| length(self.position[i]) < self.inner_edge()).map(|i| self.orbit_from(i, star_velocity));
         let rounds = orbits.filter(|orbit| orbit.stretch < STRETCHED).map(|orbit| orbit.shortest_round(self.star_mass));
         let round = rounds.fold(f64::INFINITY, f64::min);
-        let steps = if self.late.is_some() { STEPS_PER_ROUND / 2.0 } else { STEPS_PER_ROUND };
+        let steps = if self.early || self.late.is_some() { STEPS_PER_ROUND / 2.0 } else { STEPS_PER_ROUND };
         ((steps * self.step_length() / round).ceil() as usize).clamp(1, MOST).next_power_of_two()
     }
 

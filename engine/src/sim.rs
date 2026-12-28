@@ -46,6 +46,7 @@ pub struct Sim {
     pub gas: Gas,
     pub time: f64,
     pub steps: usize,
+    pub early: bool,        // no heavy planet yet, so coarser steps will do (early.rs)
     pub late: Option<Late>, // once the late stage has begun
     pub short_steps: usize, // so many of them make up one step
 
@@ -91,6 +92,7 @@ impl Sim {
         for (k, (position, velocity, mass, matter)) in make_disk(&sim.settings).into_iter().enumerate() {
             sim.add_body(position, velocity, mass, matter, k as u32 + 1);
         }
+        sim.early = !sim.has_heavy_planet();
         sim.start_hot();
         sim.work_out_climates();
         sim.record_births();
@@ -119,6 +121,7 @@ impl Sim {
             gas: Gas { left: settings.gas_disk_mass, ..Gas::default() },
             time: 0.0,
             steps: 0,
+            early: false,
             late: None,
             short_steps: 1,
             mergers: 0,
@@ -194,6 +197,7 @@ impl Sim {
         self.breathe();
         self.record_growth();
         self.record_moons();
+        self.look_for_end_of_early_stage();
         self.look_for_late_stage();
     }
 

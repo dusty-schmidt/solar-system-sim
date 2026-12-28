@@ -34,7 +34,7 @@ pub struct Late {
 impl Sim {
     /// The length of a step in years.
     pub fn step_length(&self) -> f64 {
-        self.late.map_or(self.settings.dt, |late| late.step)
+        self.late.map_or(self.usual_step(), |late| late.step)
     }
 
     /// Two bodies that are both lighter than this do not pull on each other.
@@ -49,6 +49,7 @@ impl Sim {
         }
         if self.late.is_none() && self.is_grown_up() {
             let before = self.energy_and_spin();
+            self.early = false;
             self.late = Some(Late { since: self.time, step: self.settings.dt });
             // Without the pulls between small bodies there is a little less energy. The books must know.
             self.books.explain(before, self.energy_and_spin());

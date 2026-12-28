@@ -12,6 +12,7 @@ pub mod collisions;
 pub mod disk;
 pub mod drag;
 pub mod draw;
+pub mod early;
 pub mod energy;
 pub mod escapes;
 pub mod gas;
