@@ -77,7 +77,7 @@ async function openTab(url, phone = false) {
   await send('Page.addScriptToEvaluateOnNewDocument', { source: SPY });
   if (phone) await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
   await send('Page.navigate', { url });
-  await tab.until('window.F');
+  await tab.until("window.F && document.getElementById('year').textContent"); // a slow computer shows the first picture a while after it came in
   return tab;
 }
 
