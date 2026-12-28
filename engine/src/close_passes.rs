@@ -78,7 +78,7 @@ impl Sim {
     pub fn find_nearby(&mut self) {
         let years = self.step_length();
         // For this moment the bodies are taken to go straight on. In truth their orbits bend, and near the star that is a lot: by this much.
-        let bend = |i: usize| if length(self.position[i]) < self.trial.no_bend_within { 0.0 } else { G * self.star_mass / dot(self.position[i], self.position[i]) * years * years / 2.0 };
+        let bend = |i: usize| G * self.star_mass / dot(self.position[i], self.position[i]) * years * years / 2.0;
         let room: Vec<f64> =
             (0..self.count()).into_par_iter().with_min_len(BATCH).map(|i| LOOK_AHEAD * (self.radius(self.mass[i]) + bend(i))).collect();
         let boxes = self.reach_boxes(years, &room);
@@ -96,7 +96,7 @@ impl Sim {
         let passes: Vec<(usize, usize)> = self.nearby.par_iter().with_min_len(BATCH).copied().filter(near).collect();
 
         let heavy = HEAVY * self.star_mass;
-        let near_star = (0..self.count()).filter(|&i| self.mass[i] > heavy && length(self.position[i]) < NEAR_STAR * (self.settings.dt / 0.01).powf(2.0 / 3.0).min(1.0)).collect();
+        let near_star = (0..self.count()).filter(|&i| self.mass[i] > heavy && length(self.position[i]) < NEAR_STAR).collect();
         self.make_groups(&passes, near_star)
     }
 

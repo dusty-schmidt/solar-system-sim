@@ -63,15 +63,6 @@ pub struct Sim {
     pub nearby: Vec<(usize, usize)>,                // pairs that may pass close or touch in the next step, sorted
     pub passes: Vec<(usize, usize, Option<Touch>)>, // close passes in this step, sorted, and whether the two touched
     pub seconds: Seconds,
-    pub trial: Trial,
-}
-
-/// Trial only (examples/close_in.rs).
-#[derive(Default)]
-pub struct Trial {
-    pub no_pulls: bool,       // someone else works out pulls and nearby pairs
-    pub every_step: Vec<bool>, // these feel and pull everything in every step, like heavy ones
-    pub no_bend_within: f64,  // the search for nearby bodies takes these to go straight on
 }
 
 /// Checks that nothing is lost. Energy and spin (angular momentum) may only change for a reason, such as a collision.
@@ -140,7 +131,6 @@ impl Sim {
             nearby: Vec::new(),
             passes: Vec::new(),
             seconds: Seconds::default(),
-            trial: Trial::default(),
             settings,
         }
     }
