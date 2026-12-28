@@ -171,7 +171,9 @@ try {
   await own.press('viewOnly');
   check(!(await own.js(hidden)), 'and can be switched off');
   const seed = await main.js('F.cfg.seed');
-  await own.choose('quick-giants'); await own.type('pullsFrom', '0.1'); await own.type('seed', String(seed + 1)); await own.press('restart');
+  await own.choose('quick-giants'); await own.type('pullsFrom', '0.1'); await own.type('seed', String(seed + 1));
+  await own.type('dragStrength', '0'); // The gas brakes nothing, so planets hardly ever catch moons. The checks below need one without.
+  await own.press('restart');
   await main.send('Page.bringToFront');
   check(await main.until(`F.cfg.seed === ${seed + 1}`) && await main.js("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))") && (await main.value('n')) === '77', 'a run started there leaves the settings being typed on the computer alone');
   await main.type('speed', '99');
@@ -224,7 +226,10 @@ try {
     return right > 40 && right < 160 && Math.abs(down) < 15; })()`;
   check(await main.until(lookedAt), 'and flies to it, close enough to look at');
   const year = await main.js('F.t');
-  await main.press('play'); await main.until(`F.t > ${year} + 1`); await main.press('play'); await main.until('!F.playing');
+  // Slowly, and not for long: in more time the planet could still catch a moon, whose orbit is then drawn as well.
+  await main.type('speed', '8'); // a year per second
+  await main.press('play'); await main.until(`F.t > ${year} + 0.2`); await main.press('play'); await main.until('!F.playing');
+  await main.type('speed', '99'); await main.js("document.getElementById('speed').blur()");
   check(await main.until(lookedAt), 'where it stays in the middle while it goes around the star');
   await main.js("document.querySelector('#detail .close').click()"); await wait(1500);
   check(await main.js(`document.getElementById('detail').hidden && !document.getElementById('reopen').hidden && ${lookedAt}`), 'closing its details stays with the planet');
