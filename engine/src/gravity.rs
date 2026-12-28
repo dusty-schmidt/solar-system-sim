@@ -82,19 +82,24 @@ impl Sim {
         Some(along([0.0; 3], close_share(distance, near) * G / (distance * distance + softening * softening).powf(1.5), apart))
     }
 
-    /// The pulls of these bodies on each other alone, on the processor, all of them in full. `nearby` lists the pairs of them that may be close. The answer
-    /// is in the order of `bodies`, whose numbers must go up.
-    pub fn pulls_among(&self, bodies: &[usize], nearby: &[(usize, usize)]) -> Vec<Vector> {
+    /// The pulls of these bodies on each other alone, on the processor. Those between two light ones count `light_weight` times, as in `find_pulls`.
+    /// `nearby` lists the pairs of them that may be close. The answer is in the order of `bodies`, whose numbers must go up.
+    pub fn pulls_among(&self, bodies: &[usize], nearby: &[(usize, usize)], light_weight: f64) -> Vec<Vector> {
         let position: Vec<Vector> = bodies.iter().map(|&i| self.position[i]).collect();
         let mass: Vec<f64> = bodies.iter().map(|&i| self.mass[i]).collect();
         let mut pull = vec![[0.0; 3]; bodies.len()];
         let softening = self.settings.softening;
-        let pulls_from = self.pulls_from();
-        all_pulls(&position, &mass, softening, &Ranks::new(&mass, &vec![false; mass.len()], pulls_from, pulls_from, 1.0), &mut pull);
+        let heavy_from = self.heavy_from();
+        let ranks = Ranks::new(&mass, &vec![false; mass.len()], heavy_from, self.pulls_from(), light_weight);
+        all_pulls(&position, &mass, softening, &ranks, &mut pull);
         let place = |i: usize| bodies.binary_search(&i).unwrap();
         for &(i, j) in nearby {
+            let weight = if self.mass[i].max(self.mass[j]) >= heavy_from { 1.0 } else { light_weight };
+            if weight == 0.0 {
+                continue;
+            }
             if let Some(close) = self.close_pull(i, j, softening) {
-                let (a, b) = (place(i), place(j));
+                let (a, b, close) = (place(i), place(j), along([0.0; 3], weight, close));
                 pull[a] = along(pull[a], -mass[b], close);
                 pull[b] = along(pull[b], mass[a], close);
             }
@@ -160,7 +165,7 @@ fn all_pulls(position: &[Vector], mass: &[f64], softening: f64, ranks: &Ranks, p
     let [x, y, z, masses] = lists;
 
     // par_iter shares the bodies out over all processor threads.
-    let sums = ranks.order.par_iter().enumerate().with_min_len(16).map(|(rank, &i)| {
+    let sums = ranks.order.par_iter().enumerate().with_min_len(64).map(|(rank, &i)| {
         let me = position[i];
         // Up to where in the lists it feels the others, and how many times those that are not heavy count.
         let (feels, weight) = match rank {

@@ -23,7 +23,7 @@ star, velocities from the centre of mass of everything. In the literature: a dem
 ## Close to the star (engine/src/inner.rs, close_passes.rs)
 Disks begin where one round takes a few days, and a usual step is 3.7 days. So bodies near the star take short steps:
 - Everything within 0.36 AU of a Sun, where a round takes fewer than 22 usual steps, belongs to the inner group, together with all that may come near it in the next step. In every usual step the inner group takes 8 short ones, or 4 or 16: always
-  enough for 10 in the shortest round. While it does, its bodies pull on each other, collide and break as everywhere else.
+  enough for 10 in the shortest round. While it does, its bodies pull on each other, collide and break as everywhere else. Two light ones pull on each other in every 4th short step, and then 4 times as much.
 - What the inner group and the rest do to each other changes slowly, so that comes in usual steps (Duncan, Levison & Lee 1998, AJ 116, 2067, have the same idea). The gas does its work in usual steps too.
 - ASSUMPTIONS: the 22, and the 10 short steps. With twice as many the results did not get better (results/NOTES.md).
 

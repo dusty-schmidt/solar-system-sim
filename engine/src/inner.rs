@@ -82,7 +82,7 @@ impl Sim {
 
     fn count_inner_pulls(&mut self, times: f64) {
         let bodies = self.inner_bodies();
-        let pulls = self.pulls_among(&bodies, &self.find_nearby(&bodies, 0.0));
+        let pulls = self.pulls_among(&bodies, &self.find_nearby(&bodies, 0.0), 1.0);
         for (&i, pull) in bodies.iter().zip(pulls) {
             self.pull[i] = along(self.pull[i], times, pull);
         }
@@ -117,9 +117,13 @@ impl Sim {
     }
 
     fn take_short_steps(&mut self, mut bodies: Vec<usize>, short: f64, outside: Vector) -> Vector {
-        let (mut nearby, mut pulls) = self.look_around(&bodies, short);
+        // Two light bodies pull on each other in every 4th short step, and then 4 times as much, as everywhere (gravity.rs). Rounded to a power of two, so that
+        // it fits into the number of short steps.
+        let every = (1 << self.settings.light_pulls_every.ilog2()).min(self.short_steps);
+        let light_weight = |step: usize| if step % every == 0 { every as f64 } else { 0.0 };
+        let (mut nearby, mut pulls) = self.look_around(&bodies, short, light_weight(0));
         let mut star = [0.0; 3];
-        for _ in 0..self.short_steps {
+        for step in 1..=self.short_steps {
             self.push_inner(&bodies, &pulls, short / 2.0);
             bodies.iter().for_each(|&i| self.previous[i] = self.position[i]);
             star = along(star, 0.5, self.moves_star(&bodies, short));
@@ -132,17 +136,17 @@ impl Sim {
             self.seconds.collisions += clock.elapsed().as_secs_f64();
 
             bodies = self.inner_bodies();
-            (nearby, pulls) = self.look_around(&bodies, short);
+            (nearby, pulls) = self.look_around(&bodies, short, light_weight(step));
             self.push_inner(&bodies, &pulls, short / 2.0);
         }
         star
     }
 
     /// Which of these bodies may meet in the next `years`, and how they pull on each other.
-    fn look_around(&mut self, bodies: &[usize], years: f64) -> (Vec<(usize, usize)>, Vec<Vector>) {
+    fn look_around(&mut self, bodies: &[usize], years: f64, light_weight: f64) -> (Vec<(usize, usize)>, Vec<Vector>) {
         let clock = Instant::now();
         let nearby = self.find_nearby(bodies, years);
-        let pulls = self.pulls_among(bodies, &nearby);
+        let pulls = self.pulls_among(bodies, &nearby, light_weight);
         self.seconds.gravity += clock.elapsed().as_secs_f64();
         (nearby, pulls)
     }
