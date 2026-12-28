@@ -202,7 +202,7 @@ fn the_graphics_card_agrees_near_the_star() {
     let bodies: Vec<usize> = (0..on_card.count()).filter(|&i| on_card.inner[i]).collect();
     assert!(bodies.len() > 800);
     let short = on_card.settings.dt / 8.0;
-    let ((near, pulls), (also_near, right)) = (on_card.look_around(&bodies, short, 1.0), on_processor.look_around(&bodies, short, 1.0));
+    let ((near, pulls), (also_near, right)) = (on_card.look_around(&bodies, &vec![false; bodies.len()], short, 1.0), on_processor.look_around(&bodies, &vec![false; bodies.len()], short, 1.0));
     assert_eq!(near, also_near);
     for (pull, right) in pulls.iter().zip(&right) {
         assert!(length(subtract(*pull, *right)) < 1e-4 * length(*right), "{pull:?} instead of {right:?}");

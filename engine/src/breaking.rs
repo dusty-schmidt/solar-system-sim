@@ -111,6 +111,7 @@ impl Sim {
             self.add_body(position, velocity, piece, lost.part(1.0 / count), first + k);
             *self.heat.last_mut().unwrap() = self.heat[i];
             *self.inner.last_mut().unwrap() = self.inner[i];
+            *self.ring.last_mut().unwrap() = self.ring[i];
             *self.air.last_mut().unwrap() = Air { inside: (1.0 - left / before) / count * air.inside, out: 0.0 }; // the air around it is lost
         }
         let merges = self.history.merges.len();

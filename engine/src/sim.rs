@@ -47,6 +47,8 @@ pub struct Sim {
     pub time: f64,
     pub steps: usize,
     pub late: Option<Late>, // once the late stage has begun
+    pub ring: Vec<u8>, // trial
+    pub rings: bool, // trial
     pub short_steps: usize, // so many of them make up one step
 
     pub mergers: usize,
@@ -121,6 +123,8 @@ impl Sim {
             steps: 0,
             late: None,
             short_steps: 1,
+            ring: Vec::new(),
+            rings: std::env::var("RINGS").is_ok(),
             mergers: 0,
             bounces: 0,
             fallen: 0,
@@ -302,6 +306,7 @@ impl Sim {
         self.pull.push([0.0; 3]);
         self.previous.push(position);
         self.inner.push(false);
+        self.ring.push(0);
     }
 
     /// Takes the bodies marked in `gone` off every list.
@@ -318,6 +323,7 @@ impl Sim {
         keep_rest(&mut self.pull, gone);
         keep_rest(&mut self.previous, gone);
         keep_rest(&mut self.inner, gone);
+        keep_rest(&mut self.ring, gone);
     }
 
     pub fn event(&mut self, text: String) {

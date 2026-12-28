@@ -95,39 +95,48 @@ impl Sim {
     }
 
     /// For the short steps near the star: which of these bodies may meet in the next `years`, and how they pull on each other.
-    pub fn look_around(&mut self, bodies: &[usize], years: f64, light_weight: f64) -> (Vec<(usize, usize)>, Vec<Vector>) {
+    pub fn look_around(&mut self, bodies: &[usize], inside: &[bool], years: f64, light_weight: f64) -> (Vec<(usize, usize)>, Vec<Vector>) {
         let count = bodies.len();
         if self.card.is_none() || count < CARD_FROM || self.pulls_from() > 0.0 {
             let nearby = self.find_nearby_star(bodies, years);
-            let pulls = self.pulls_among(bodies, &nearby, light_weight);
+            let pulls = self.pulls_among(bodies, inside, &nearby, light_weight);
             return (nearby, pulls);
         }
         // For so few bodies the card has time for every pull in every short step. So here all of them count as heavy.
-        let ranks = Ranks { order: bodies.to_vec(), inner: 0, heavy: count, pulling: count, light_weight: 1.0 };
+        let mut places: Vec<usize> = (0..count).collect();
+        places.sort_by_key(|&k| !inside[k]);
+        let inner = inside.iter().filter(|&&x| x).count();
+        let ranks = Ranks { order: places.iter().map(|&k| bodies[k]).collect(), inner, heavy: count, pulling: count, light_weight: 1.0 };
         let card = self.card.as_mut().unwrap();
         card.start(&self.position, &self.mass, self.star_mass, self.settings.softening, &ranks);
         let nearby = self.find_nearby_star(bodies, years); // while the card is busy
-        (nearby, self.card.as_mut().unwrap().finish(count))
+        let mut pulls = vec![[0.0; 3]; count];
+        for (k, pull) in places.into_iter().zip(self.card.as_mut().unwrap().finish(count)) {
+            pulls[k] = pull;
+        }
+        (nearby, pulls)
     }
 
     /// The pulls of these bodies on each other alone, on the processor. Those between two light ones count `light_weight` times, as in `find_pulls`.
     /// `nearby` lists the pairs of them that may be close. The answer is in the order of `bodies`, whose numbers must go up.
-    fn pulls_among(&self, bodies: &[usize], nearby: &[(usize, usize)], light_weight: f64) -> Vec<Vector> {
+    fn pulls_among(&self, bodies: &[usize], inside: &[bool], nearby: &[(usize, usize)], light_weight: f64) -> Vec<Vector> {
         let position: Vec<Vector> = bodies.iter().map(|&i| self.position[i]).collect();
         let mass: Vec<f64> = bodies.iter().map(|&i| self.mass[i]).collect();
         let mut pull = vec![[0.0; 3]; bodies.len()];
         let softening = self.settings.softening;
         let heavy_from = self.heavy_from();
-        let ranks = Ranks::new(&mass, &vec![false; mass.len()], heavy_from, self.pulls_from(), light_weight);
+        let ranks = Ranks::new(&mass, inside, heavy_from, self.pulls_from(), light_weight);
         all_pulls(&position, &mass, softening, &ranks, &mut pull);
         let place = |i: usize| bodies.binary_search(&i).unwrap();
         for &(i, j) in nearby {
-            let weight = if self.mass[i].max(self.mass[j]) >= heavy_from { 1.0 } else { light_weight };
-            if weight == 0.0 {
+            let (a, b) = (place(i), place(j));
+            let every_step = self.mass[i].max(self.mass[j]) >= heavy_from || inside[a] || inside[b];
+            let weight = if every_step { 1.0 } else { light_weight };
+            if weight == 0.0 || (inside[a] && inside[b]) {
                 continue;
             }
             if let Some(close) = self.close_pull(i, j, softening) {
-                let (a, b, close) = (place(i), place(j), along([0.0; 3], weight, close));
+                let close = along([0.0; 3], weight, close);
                 pull[a] = along(pull[a], -mass[b], close);
                 pull[b] = along(pull[b], mass[a], close);
             }

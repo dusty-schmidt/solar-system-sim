@@ -233,9 +233,9 @@ impl Sim {
     }
 
     /// `years` is the length of the step that the inner group has just made. All others are too far out to fall in.
-    pub fn fall_into_star(&mut self, years: f64) {
+    pub fn fall_into_star(&mut self, ring: u8, years: f64) {
         for i in (0..self.count()).rev() {
-            if !self.inner[i] || self.closest_to_star(i, years) >= self.settings.accrete_radius {
+            if self.ring[i] != ring || self.closest_to_star(i, years) >= self.settings.accrete_radius {
                 continue;
             }
             let before = self.energy_and_spin_of(&[i]);
