@@ -309,10 +309,12 @@ try {
   const system = 'JSON.stringify([F.cfg.starMass, F.cfg.diskMass, F.cfg.rOut, F.cfg.gasDiskMass, F.cfg.gasTau, F.cfg.seed])';
   await main.choose('random'); await main.type('n', '200');
   check(await main.js("document.getElementById('starMass').disabled && !document.getElementById('n').disabled"), 'a random system leaves the star to chance, but not the number of bodies');
-  await main.press('restart'); await main.until('F.cfg.n === 200');
+  await main.press('restart');
+  // The page shows a new run a moment after it has come in. Until then "This system again" would still be the one before.
+  await main.until("F.cfg.n === 200 && Math.abs(document.getElementById('starMass').value / F.cfg.starMass - 1) < 1e-5");
   const drawn = await main.js(system);
   check(await main.js('F.cfg.starMass !== 1 && F.cfg.rOut !== 12') && (await main.value('preset')) === 'random', `its star and disk are drawn (${drawn})`);
-  await main.choose('again'); await main.press('restart'); await main.until('F.t < 1');
+  await main.choose('again'); await main.js('F = null'); await main.press('restart'); await main.until('F');
   check((await main.js(system)) === drawn, 'the same system can be started again');
   check((await main.value('preset')) === 'again', 'and it stays chosen');
   await main.type('diskMass', '900'); await main.press('restart'); await main.until('Math.abs(F.cfg.diskMass / F.cfg.starMass - 9e-4) < 1e-7');
