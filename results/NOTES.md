@@ -310,6 +310,8 @@ Since 1.31.0 (`engine/src/early.rs`): steps of 0.02 years instead of 0.01, and 5
 | 12 disks with giants, 300 bodies, 1,500 years | 2e-4 (at most 6e-4) | 3e-4 (at most 5e-3) | 180, 167 on average |
 
 - So giants need the finer steps, and coarse ones end with the first planet of 10 Earths. Four disks of 400 Earths that got there after some hundreds of years had errors of 3e-6 to 3e-5 at the end, against 2e-6 to 1e-4 with the finer steps all the time.
+- Four disks of 100 Earths with 200 bodies, for 15,000 to 18,000 years, most of them with fine steps after the first heavy planet: 4e-4, 9e-6, 2e-5 and 7e-5. The first three had 2e-5, 1e-6 and 5e-5 after 25,000 years of finer steps all the time.
+  Runs of 30,000 years were not tried.
 - There seem to be fewer bounces: 4,554 instead of 5,305 in 10 years with 50,000 bodies. But as many pairs meet. Two bodies that touch for longer bounce again in the next short step, and with fewer of those it is counted less often.
   Six disks of 4,000 bodies, 8 years: 446, 518 and 562 bounces with 5, 10 and 20 short steps, and 310, 310 and 322 separate meetings.
 

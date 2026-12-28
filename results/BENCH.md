@@ -22,8 +22,9 @@ Simulated years per second are 10 divided by these numbers, for a star like the 
 | Less bookkeeping for hits (1.30.4) | 0.89 | 3.18 | 6.4 | 22.4 |
 | 1.6.0 with `pullsFrom` = 1e-8 | - | - | 4.5 | 11.6 |
 
-- For 1.31.0 (coarser steps until the first heavy planet) time per step says little, because a step is twice as long. Simulated years per second, in turns with the version before, while the live run went on beside them:
-  0.69 instead of 0.42 at 50,000 bodies, and 1.88 instead of 1.06 at 20,000. Measured with the same steps in a trial of it. The longer steps alone gave 0.57 instead of 0.48, because most of the time goes to the bodies near the star.
+- For 1.31.0 (coarser steps until the first heavy planet) time per step says little, because a step is twice as long. Simulated years per second, in turns with the version before, while a live run went on beside them:
+  10.1 instead of 6.4 at 2,500 bodies, 3.42 instead of 1.89 at 10,000, 1.96 instead of 1.15 at 20,000, and 0.71 instead of 0.43 at 50,000.
+  Only making the steps longer gave 0.57 instead of 0.48 at 50,000, because most of the time goes to the bodies near the star.
 - For 1.30.4 the version before was timed in turns with it: 0.95, 3.84, 8.8 and 28.9. Mergers, bounces and broken bodies were exactly the same at every size.
 - For 1.30.3 the version before was timed in the same hour: 0.92, 3.86, 10.1 and 50.1 (the 50.1 is 1.30.0). So it only pays with many bodies. At 50,000 the 4,200 bodies near the star took 32 ms of the 50.
   Averaged over the first 40 years, in which 3,000 of the 50,000 bodies disappear, a step took 20.2.
