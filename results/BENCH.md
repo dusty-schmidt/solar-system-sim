@@ -18,8 +18,10 @@ Measured with `solar-engine measure --steps=1000 --n=...`. Add a row for every c
 | Gas drag from the real gas (1.26.0) | 0.29 | 1.14 | - | - |
 | Disks begin at 0.055 AU, short steps near the star (1.30.0) | 0.96 | 3.85 | - | - |
 | Many bodies near the star go faster (1.30.3) | 0.94 | 3.84 | 8.9 | 29.0 |
+| Less bookkeeping for hits (1.30.4) | 0.89 | 3.18 | 6.4 | 22.4 |
 | 1.6.0 with `pullsFrom` = 1e-8 | - | - | 4.5 | 11.6 |
 
+- For 1.30.4 the version before was timed in turns with it: 0.95, 3.84, 8.8 and 28.9. Mergers, bounces and broken bodies were exactly the same at every size.
 - For 1.30.3 the version before was timed in the same hour: 0.92, 3.86, 10.1 and 50.1 (the 50.1 is 1.30.0). So it only pays with many bodies. At 50,000 the 4,200 bodies near the star took 32 ms of the 50.
   Averaged over the first 40 years, in which 3,000 of the 50,000 bodies disappear, a step took 20.2.
 - For 1.30.0 the version before (1.29.1) was timed in turns with it: 0.39 and 1.49, on a slower day than the row of 1.26.0. So a step takes about 2.5 times as long, and 2.2 times over the first 100 years (0.85 instead of 0.39 at 2,500 bodies). These are not the same
@@ -53,3 +55,5 @@ A graphics card has thousands of small workers. With one sum per body, 10,000 bo
 - **Treating far-away groups as one body (a tree):** 9.5 for gravity at 10,000 bodies, on one core. Its error is 1%, against 0.0001% on the card, because
   the pulls from all around a disk nearly cancel. An option for tens of thousands of bodies without a card.
 - **The same on the card, with 50,000 bodies:** 48.7 instead of 49.3 for the whole step. Waiting for the card fell from 2.6 to 0.3, but making the groups took 1.8. The error was typically 0.02%, and 4% for the worst body. The trial is in pull request 60.
+- **Rings near the star, with 8, 4 and 2 short steps:** slower at every size: 38.4 instead of 29.1 at 50,000 bodies, 4.49 instead of 3.80 at 10,000. A body that may meet one of a finer ring must go along with it, so twice as many
+  take the shortest steps as need them, and each ring needs its own search for neighbors and its own trip to the card. The trial is in pull request 62.

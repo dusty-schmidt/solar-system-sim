@@ -52,6 +52,27 @@ impl Sim {
         }
         energy += dot(momentum, momentum) / (2.0 * self.star_mass); // that of the star itself
 
+        [energy - self.pulls_of(list), spin[0], spin[1], spin[2]]
+    }
+
+    /// The part of it that hits change. They change neither the momentum of everything together, and so the speed of the star, nor any body that is not on the
+    /// list, so that all others only matter for the pulls. Those are most of the work, and `moved` lists the bodies for which they change: a body that only bounced is where it was.
+    pub fn energy_and_spin_in_hits(&self, list: &[usize], moved: &[usize]) -> [f64; 4] {
+        let mut energy = -self.pulls_of(moved);
+        let mut spin = [0.0; 3];
+        for &i in list {
+            let (position, velocity, mass) = (self.position[i], self.velocity[i], self.mass[i]);
+            energy += 0.5 * mass * dot(velocity, velocity) - G * self.star_mass * mass / length(position);
+            spin = along(spin, mass, cross(position, velocity));
+        }
+        [energy, spin[0], spin[1], spin[2]]
+    }
+
+    /// The energy in the pulls between bodies on the list, and between them and all others.
+    fn pulls_of(&self, list: &[usize]) -> f64 {
+        if list.is_empty() {
+            return 0.0;
+        }
         // A pair with both on the list must count once: for the one that comes first.
         let mut place = vec![usize::MAX; self.count()];
         for (k, &i) in list.iter().enumerate() {
@@ -74,8 +95,7 @@ impl Sim {
             G * self.mass[i] * sums.iter().sum::<f64>()
         };
         let pulls: Vec<f64> = list.par_iter().enumerate().map(pulls).collect();
-        energy -= pulls.iter().sum::<f64>();
-        [energy, spin[0], spin[1], spin[2]]
+        pulls.iter().sum()
     }
 
     /// Energy and spin that changed without a reason, as a share of what there was at the start.
