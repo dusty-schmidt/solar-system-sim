@@ -6,6 +6,7 @@ use solar_engine::pairs::{Box2, find_pairs};
 use solar_engine::settings::*;
 use solar_engine::sim::{Books, Sim};
 use solar_engine::vectors::*;
+use std::f64::consts::PI;
 
 fn settings(given: serde_json::Value) -> Settings {
     Settings::new(given.as_object().unwrap()).unwrap()
@@ -19,6 +20,19 @@ fn run(mut sim: Sim, steps: usize) -> Sim {
 /// A narrow, crowded ring: a lot happens in a short time.
 fn crowd(pulls_from: f64) -> Settings {
     settings(json!({ "n": 500, "rOut": 2, "diskMass": 100.0 * EARTH, "radiusInflation": 150, "pullsFrom": pulls_from }))
+}
+
+#[test]
+fn pictures_between_two_steps_show_bodies_on_their_orbits() {
+    // At 0.05 AU a round takes 4 days, less than one step.
+    let mut sim = Sim::empty(settings(json!({ "drag": false, "gasPull": 0 })), None);
+    let (distance, year) = (0.05, 0.05f64.powf(1.5));
+    sim.add_body([distance, 0.0, 0.0], [0.0, 2.0 * PI * distance / year, 0.0], 1e-12, Matter::default(), 1);
+    for part in [0.1, 0.25, 0.5, 0.9, 1.3, 2.6] {
+        let [x, y, _] = sim.places_ahead(part * year)[0];
+        let (sin, cos) = (2.0 * PI * part).sin_cos();
+        assert!((x - distance * cos).hypot(y - distance * sin) < 1e-6 * distance, "after {part} rounds it is at {x}, {y}");
+    }
 }
 
 #[test]

@@ -20,10 +20,35 @@ impl Sim {
             }
         });
     }
+
+    /// Where every body will be a little later, for a picture between two steps. Going straight on instead would throw the innermost bodies outwards, and
+    /// the next step would bring them back: some go round the star in less time than one step takes.
+    pub fn places_ahead(&self, years: f64) -> Vec<Vector> {
+        if years == 0.0 {
+            return self.position.clone();
+        }
+        let (star_mass, star) = (self.star_mass, self.star_velocity());
+        let bodies = self.position.par_iter().zip(&self.velocity).zip(&self.mass);
+        let ahead = bodies.with_min_len(BATCH).map(|((position, velocity), mass)| {
+            let share = mass / star_mass;
+            let (mut place, mut seen_from_star) = (*position, velocity.map(|v| (1.0 + share) * v));
+            if !try_along_orbit(&mut place, &mut seen_from_star, G * (star_mass + mass), years) {
+                place = *position; // only a picture, so not worth stopping for
+            }
+            // The pull of the other bodies moves the star too, and places are measured from it.
+            along(place, -years, along(star, share, *velocity))
+        });
+        ahead.collect()
+    }
 }
 
-/// `star` is G times the mass of the two together. The method ("universal variables") also works for bodies that fly away for good.
+/// `star` is G times the mass of the two together.
 pub fn move_along_orbit(position: &mut Vector, velocity: &mut Vector, star: f64, years: f64) {
+    assert!(try_along_orbit(position, velocity, star, years), "no solution for an orbit");
+}
+
+/// Whether it worked; if not, nothing has changed. The method ("universal variables") also works for bodies that fly away for good.
+fn try_along_orbit(position: &mut Vector, velocity: &mut Vector, star: f64, years: f64) -> bool {
     let distance = length(*position);
     let root = star.sqrt();
     let outward = dot(*position, *velocity) / root;
@@ -47,7 +72,9 @@ pub fn move_along_orbit(position: &mut Vector, velocity: &mut Vector, star: f64,
             break;
         }
     }
-    assert!(solved && s.is_finite(), "no solution for an orbit");
+    if !solved || !s.is_finite() {
+        return false;
+    }
 
     // The new position and velocity are both mixtures of the old ones.
     let (c2, c3) = stumpff(tightness * s * s);
@@ -59,6 +86,7 @@ pub fn move_along_orbit(position: &mut Vector, velocity: &mut Vector, star: f64,
     let g_rate = 1.0 - s * s * c2 / new_distance;
     *velocity = along(along([0.0; 3], f_rate, *position), g_rate, *velocity);
     *position = new_position;
+    true
 }
 
 /// Two functions that join the sine and cosine of an ellipse to their counterparts for a body that flies away.

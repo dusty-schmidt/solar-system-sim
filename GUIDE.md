@@ -135,6 +135,7 @@ And back: a button sends a short message such as `{ "type": "play", "value": tru
 | `planets.js` | the list of planets |
 | `colors.js` | the colours of a body: where it formed, what it has become, and how hot it is |
 | `surfaces.js` | what a planet looks like from close by: craters, seas, cloud bands, lava |
+| `whirl.js` | shows bodies that go round the star too fast for the eye more slowly, or they would seem to run backwards |
 | `motion.js` | smooth motion between pictures, on other devices |
 | `detail.js` | the window about one body |
 | `version.js` | the version number (in `page/` itself) |

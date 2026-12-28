@@ -41,7 +41,7 @@ export class Motion {
     const part = (this.year - a.shown) / (b.shown - a.shown);
     const pos = along(this.bodies, part);
     turnMoons(pos, this.moons, part);
-    return { ...b, t: this.year, pos, from: b };
+    return { ...b, t: this.year, shown: this.year, pos, from: b };
   }
 }
 

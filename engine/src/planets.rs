@@ -37,8 +37,8 @@ impl Sim {
         planets.iter().map(&mut entry).collect()
     }
 
-    /// Moves moons a little further along their orbits, for a picture between two steps. `places` is where all bodies are drawn, with
-    /// everything moved straight ahead. That is close enough on the long way around the star, but a moon would leave its planet.
+    /// Moves moons a little further along their orbits, for a picture between two steps. `places` is where all bodies are drawn,
+    /// moved along their orbits around the star. A moon would leave its planet that way.
     pub fn turn_moons(&self, places: &mut [Vector], years: f64) {
         if self.history.moons.is_empty() {
             return;

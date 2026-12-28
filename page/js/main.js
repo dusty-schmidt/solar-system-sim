@@ -10,6 +10,7 @@ import { Motion } from './motion.js';
 import { Phone } from './phone.js';
 import { Renderer } from './renderer.js';
 import { stretched } from './star.js';
+import { Whirl } from './whirl.js';
 import { PlanetList } from './planets.js';
 import { FULL_SPEED, STEPS, showReadouts } from './readouts.js';
 import { AGAIN, BOXES, DRAWN, PRESETS, RANDOM, SETTINGS, complete, millionths, num, sameConfig, withBoxes } from './settings.js';
@@ -108,12 +109,14 @@ function render() {
     if (frame) draw();
   });
 }
+const whirl = new Whirl();
 let visible; // the picture with every body where it is shown
 function draw() {
   if (view.following && !frame.id.includes(view.selected)) { putAway(false); wholeSystem(); } // it merged with another one, broke, or left
-  camera.move(frame, view.following ? view.selected : null);
+  const followable = whirl.at(frame, performance.now()); // the fastest bodies slowed down, so that the eye can follow them
+  camera.move(followable, view.following ? view.selected : null);
   $('whole').hidden = detail.back.hidden = !camera.moved;
-  visible = stretched(frame, camera.scale, camera.side);
+  visible = stretched(followable, camera.scale, camera.side);
   renderer.draw(visible, view);
   if (camera.flight) render();
 }

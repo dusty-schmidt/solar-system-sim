@@ -29,7 +29,7 @@ const clearSpace = (f, scale, side) => CLEAR * starRadius(f.cfg.rIn, scale, side
 
 // Moons move along with their planet, or they would end up beside the orbits that are drawn around it. For each moon its place in the lists, and its planet's.
 let last = {};
-function moonsOf(f) {
+export function moonsOf(f) {
   if (last.id !== f.id || last.diag !== f.diag) {
     const place = new Map(f.diag.planets.flatMap(planet => [planet.id, ...planet.moons.map(moon => moon.id)]).map(id => [id, -1]));
     if (f.diag.planets.some(planet => planet.moons.length)) f.id.forEach((id, i) => { if (place.has(id)) place.set(id, i); });
