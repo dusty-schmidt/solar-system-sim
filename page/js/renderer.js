@@ -3,6 +3,7 @@ import { bodyColors, chance, gassy, veiled } from './colors.js';
 import { matching } from './engine.js';
 import { drawLabels, highlighted } from './labels.js';
 import { EARTH } from './settings.js';
+import { sizeOfAll, starRadius } from './star.js';
 import { paintBody } from './surfaces.js';
 // Draws the view from above. The simulation itself is 3D.
 // The graphics chip draws all bodies in one go, through WebGL: it gets lists of places, sizes and colours, and the two small programs
@@ -10,19 +11,8 @@ import { paintBody } from './surfaces.js';
 
 // Sizes are for the eye. At true scale the star would be a tenth of a pixel wide, and nothing else could be seen. But the order is right: the
 // star is the largest by far, and Jupiter comes next.
-// The star grows and shrinks with the zoom. Close enough, it leaves most of the empty middle of the disk open: planets wander inwards past the edge of
-// the disk, and must stay clear of it and its light. From farther away it covers the innermost ones: it has to stay large, or there would be no room for
-// sizes between it and the smallest dots. Far zoomed in it grows more slowly than the distances around it, and gets close to its true size.
-const STAR = 0.3; // its radius, as part of the empty middle
-const SMALLEST_STAR = 8, STAR_PART = 0.014; // but at least this in page pixels, and at least this part of the shorter side of the view
-const GLARE = [1.25, 1.7]; // nearer than this, in star radii, its light outshines a body; from the second on the body is fully seen. So nothing seems to touch it
-const SLOWER = 30; // from this radius on, in page pixels, it grows only as the square root of the zoom
-const GLOW = 2; // how far the light around it reaches, in star radii
-const slower = r => r < SLOWER ? r : Math.sqrt(r * SLOWER);
-const starRadius = (rIn, scale, side) => slower(Math.max(SMALLEST_STAR, STAR_PART * side, STAR * rIn * scale));
-// The sizes of the other bodies are parts of the star's, so that it stays the largest. As the view comes closer, they grow a little before it does.
-const SOONER = 0.3, AHEAD = 1.5; // pixels per pixel-per-AU of zoom; and at most as if the star were this many times as large
-const sizeOfAll = (star, scale) => Math.min(AHEAD * star, Math.max(star, SOONER * scale));
+// How large the star is, and how the bodies near it make room, is in star.js. A picture comes here with every body where it is shown.
+const GLOW = 2; // how far the light around the star reaches, in star radii
 const FULL = 26; // star radius at which the other bodies stop growing along, or they would cover their neighbours
 // From close by they grow again, so that there is something to look at. More slowly than the distances, so that a planet lets go of its moons.
 const CLOSE = 1500, GROW = 0.7; // from how many pixels per AU on, and with which power of the zoom
@@ -53,8 +43,8 @@ const SHARPEST = 2; // screen pixels per page pixel; phones often have 3, but th
 const PLACE = `
   const float PLANET = ${PLANET.toFixed(2)}, DULL = ${DULL.toFixed(2)};
   attribute vec2 place, body; attribute vec3 color, land, sort; attribute vec4 look; attribute float light;
-  uniform vec2 center, zoom; uniform float full, smallest, largest, star; uniform highp float ring;
-  varying vec3 tint, ground; varying vec4 state; varying vec3 kind; varying float pixels, size, grown, lit, shown; varying vec2 sunward;
+  uniform vec2 center, zoom; uniform float full, smallest, largest; uniform highp float ring;
+  varying vec3 tint, ground; varying vec4 state; varying vec3 kind; varying float pixels, size, grown, lit; varying vec2 sunward;
   void main() {
     gl_Position = vec4((place - center) * zoom, 0.0, 1.0);
     float radius = body.x, planet = body.y;
@@ -63,7 +53,6 @@ const PLACE = `
     gl_PointSize = pixels;
     grown = planet; tint = light * mix(color * DULL, mix(color, vec3(1.0), 0.12), planet);
     ground = land; lit = light; kind = sort; state = vec4(look.x * 25500.0, look.yzw); // the heat was packed in steps of 100 degrees
-    shown = smoothstep(${GLARE[0].toFixed(2)}, ${GLARE[1].toFixed(2)}, length(place) / star);
     sunward = vec2(-place.x, place.y) / max(length(place), 0.001); // on the screen y points down
   }`;
 // The star has its own two programs, which draw a square: a chip can only draw points up to a limited size, and leaves out one whose middle is
@@ -97,7 +86,7 @@ export class Renderer {
   }
   prepare() {
     const { gl } = this;
-    this.bodies = this.program(PLACE, paintBody(SKY), { place: 0, body: 1, land: 2, color: 3, light: 5, look: 6, sort: 7 }, ['center', 'zoom', 'full', 'smallest', 'largest', 'ring', 'star']);
+    this.bodies = this.program(PLACE, paintBody(SKY), { place: 0, body: 1, land: 2, color: 3, light: 5, look: 6, sort: 7 }, ['center', 'zoom', 'full', 'smallest', 'largest', 'ring']);
     this.star = this.program(PLACE_STAR, PAINT_STAR, { corner: 4 }, ['center', 'zoom', 'screen', 'star']);
     this.lists = Object.fromEntries([['place', 2, gl.FLOAT], ['body', 2, gl.FLOAT], ['land', 3, gl.UNSIGNED_BYTE], ['color', 3, gl.UNSIGNED_BYTE], ['corner', 2, gl.FLOAT], ['light', 1, gl.FLOAT], ['look', 4, gl.UNSIGNED_BYTE], ['sort', 3, gl.UNSIGNED_BYTE]].map(([name, count, type], at) => {
       const buffer = gl.createBuffer();
@@ -135,8 +124,8 @@ export class Renderer {
     if (this.masses !== f.m || this.iceLine !== f.cfg.iceLine) this.sendLooks(f);
     const lit = highlighted(f, view);
     this.sendLight(f, lit);
-    const { bodies, star } = this, side = Math.min(width, height), starSize = starRadius(f.cfg.rIn, camera.scale, side);
-    const full = this.fullSize(f, camera, sizeOfAll(starSize, camera.scale)), smallest = smallestDot(camera.scale);
+    const { bodies, star } = this, { side } = camera, starSize = starRadius(f.cfg.rIn, camera.scale, side);
+    const full = this.fullSize(f, camera, sizeOfAll(f.cfg.rIn, camera.scale, side)), smallest = smallestDot(camera.scale);
     const zoom = [2 * camera.scale / width, 2 * camera.scale / height];
     this.send('place', f.pos, gl.STREAM_DRAW);
     gl.clear(gl.COLOR_BUFFER_BIT);
@@ -145,7 +134,6 @@ export class Renderer {
     gl.uniform1f(bodies.full, full * sharpness); gl.uniform1f(bodies.smallest, smallest * sharpness);
     const largest = Math.min(LARGEST, this.largestPoint / 2 / sharpness - RING - 1); // chips differ in how large a point can be
     gl.uniform1f(bodies.largest, largest * sharpness); gl.uniform1f(bodies.ring, RING * sharpness);
-    gl.uniform1f(bodies.star, starSize / camera.scale); // in AU, like the places
     gl.drawElements(gl.POINTS, f.m.length, gl.UNSIGNED_SHORT, 0);
     gl.useProgram(star.program); // the star last, so no crowd of bodies hides it
     gl.uniform2f(star.center, camera.cx, camera.cy); gl.uniform2f(star.zoom, ...zoom);

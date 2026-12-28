@@ -14,7 +14,7 @@ export const paintBody = sky => `
   const vec3 SKY = vec3(${sky.map(number)});
   const float OWN = 40.0; // spreads the planets far apart in the noise
   uniform float ring;
-  varying vec3 tint, ground; varying vec4 state; varying vec3 kind; varying float pixels, size, grown, lit, shown; varying vec2 sunward;
+  varying vec3 tint, ground; varying vec4 state; varying vec3 kind; varying float pixels, size, grown, lit; varying vec2 sunward;
 
   // ---- noise: a random number for every corner of a grid, and smooth in between ----
   float random(vec3 p) { p = fract(p * vec3(0.3183, 0.3679, 0.4142) + vec3(0.1, 0.17, 0.23)); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -102,5 +102,5 @@ export const paintBody = sky => `
       float day = 0.1 + 1.05 * smoothstep(-0.1, 0.95, dot(ball, normalize(vec3(sunward.x, -sunward.y, 0.75))));
       c = mix(c, lit * (surface * day * (1.0 - 0.7 * smoothstep(0.0, 0.6, max(shine.r, 0.0)) * glows) + shine * (0.45 + 0.6 * ball.z)), close);
     }
-    gl_FragColor = shown * vec4(c * inside + SKY * (covered - inside), covered); // close to the star its light outshines everything
+    gl_FragColor = vec4(c * inside + SKY * (covered - inside), covered);
   }`;
