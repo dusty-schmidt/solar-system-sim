@@ -3,6 +3,7 @@ import { bodyColors, chance, gassy, veiled } from './colors.js';
 import { matching } from './engine.js';
 import { drawLabels, highlighted } from './labels.js';
 import { EARTH } from './settings.js';
+import { sizeOfAll, starRadius } from './star.js';
 import { paintBody } from './surfaces.js';
 // Draws the view from above. The simulation itself is 3D.
 // The graphics chip draws all bodies in one go, through WebGL: it gets lists of places, sizes and colours, and the two small programs
@@ -10,18 +11,8 @@ import { paintBody } from './surfaces.js';
 
 // Sizes are for the eye. At true scale the star would be a tenth of a pixel wide, and nothing else could be seen. But the order is right: the
 // star is the largest by far, and Jupiter comes next.
-// The star grows and shrinks with the zoom. Close enough, it leaves the empty middle of the disk open, so that the inner bodies are clear of it and its
-// light. From farther away it covers the innermost ones: it has to stay large, or there would be no room for sizes between it and the smallest dots.
-// Far zoomed in it grows more slowly than the distances around it, and gets close to its true size.
-const STAR = 0.62; // its radius, as part of the empty middle
-const SMALLEST_STAR = 8, STAR_PART = 0.014; // but at least this in page pixels, and at least this part of the shorter side of the view
-const COVERS = 22; // up to this radius in page pixels it may be wider than the empty middle
-const SLOWER = 30; // from this radius on, in page pixels, it grows only as the square root of the zoom
-const GLOW = 2; // how far the light around it reaches, in star radii
-const WIDE = 0.5; // AU. The other bodies are drawn as large as if the empty middle were at least this wide
-const slower = r => r < SLOWER ? r : Math.sqrt(r * SLOWER);
-const sizeOfAll = (rIn, scale, side) => slower(Math.max(SMALLEST_STAR, STAR_PART * side, STAR * Math.max(rIn, WIDE) * scale));
-const starRadius = (rIn, scale, side) => Math.min(sizeOfAll(rIn, scale, side), Math.max(COVERS, slower(STAR * rIn * scale)));
+// How large the star is, and how the bodies near it make room, is in star.js. A picture comes here with every body where it is shown.
+const GLOW = 2; // how far the light around the star reaches, in star radii
 const FULL = 26; // star radius at which the other bodies stop growing along, or they would cover their neighbours
 // From close by they grow again, so that there is something to look at. More slowly than the distances, so that a planet lets go of its moons.
 const CLOSE = 1500, GROW = 0.7; // from how many pixels per AU on, and with which power of the zoom
@@ -133,7 +124,7 @@ export class Renderer {
     if (this.masses !== f.m || this.iceLine !== f.cfg.iceLine) this.sendLooks(f);
     const lit = highlighted(f, view);
     this.sendLight(f, lit);
-    const { bodies, star } = this, side = Math.min(width, height), starSize = starRadius(f.cfg.rIn, camera.scale, side);
+    const { bodies, star } = this, { side } = camera, starSize = starRadius(f.cfg.rIn, camera.scale, side);
     const full = this.fullSize(f, camera, sizeOfAll(f.cfg.rIn, camera.scale, side)), smallest = smallestDot(camera.scale);
     const zoom = [2 * camera.scale / width, 2 * camera.scale / height];
     this.send('place', f.pos, gl.STREAM_DRAW);

@@ -9,6 +9,7 @@ import { Engine } from './engine.js';
 import { Motion } from './motion.js';
 import { Phone } from './phone.js';
 import { Renderer } from './renderer.js';
+import { stretched } from './star.js';
 import { PlanetList } from './planets.js';
 import { FULL_SPEED, STEPS, showReadouts } from './readouts.js';
 import { AGAIN, BOXES, DRAWN, PRESETS, RANDOM, SETTINGS, complete, millionths, num, sameConfig, withBoxes } from './settings.js';
@@ -107,11 +108,13 @@ function render() {
     if (frame) draw();
   });
 }
+let visible; // the picture with every body where it is shown
 function draw() {
   if (view.following && !frame.id.includes(view.selected)) { putAway(false); wholeSystem(); } // it merged with another one, broke, or left
   camera.move(frame, view.following ? view.selected : null);
   $('whole').hidden = detail.back.hidden = !camera.moved;
-  renderer.draw(frame, view);
+  visible = stretched(frame, camera.scale, camera.side);
+  renderer.draw(visible, view);
   if (camera.flight) render();
 }
 const drawings = []; // when, in the last few seconds; shown under All numbers, to tell a slow phone from a slow connection
@@ -298,11 +301,11 @@ canvas.onpointercancel = e => { touches.delete(e.pointerId); drag = null; };
 canvas.onpointerup = e => {
   touches.delete(e.pointerId);
   const click = drag && !drag.moved; drag = null;
-  if (!click || !frame) return;
+  if (!click || !visible) return;
   const box = canvas.getBoundingClientRect();
   if (phone.tab) return phone.open(null); // the first tap beside a sheet only puts it away
   if (phone.on && !$('menu').hidden) return openMenu(false);
-  const id = camera.pick(frame, e.clientX - box.left, e.clientY - box.top, renderer.drawnRadius);
+  const id = camera.pick(visible, e.clientX - box.left, e.clientY - box.top, renderer.drawnRadius);
   if (id === null && view.following) putAway(true); else select(id);
 };
 listPresets(); showConfig({});

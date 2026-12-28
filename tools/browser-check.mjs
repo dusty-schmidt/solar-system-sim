@@ -255,9 +255,15 @@ try {
 
   // The details of a body.
   await main.js("document.getElementById('settings').open = false");
-  const heaviest = `(() => { const v = document.getElementById('view'), s = Math.min(v.clientWidth, v.clientHeight) / (2.6 * F.cfg.rOut);
-    const all = [...window.E.bodies.m.keys()].map(i => ({ id: E.bodies.id[i], m: E.bodies.m[i], x: v.clientWidth / 2 + E.pos[2 * i] * s, y: v.clientHeight / 2 - E.pos[2 * i + 1] * s }));
-    return JSON.stringify(all.sort((a, b) => b.m - a.m)[0]); })()`;
+  // The page shows bodies near the star farther out than they are, so it is asked where this one is shown.
+  const heaviest = `import('/js/star.js').then(({ stretched }) => { const v = document.getElementById('view'), s = Math.min(v.clientWidth, v.clientHeight) / (2.6 * F.cfg.rOut), shown = stretched({ ...F, id: E.bodies.id, pos: E.pos }, s, Math.min(v.clientWidth, v.clientHeight));
+    const all = [...window.E.bodies.m.keys()].map(i => ({ id: E.bodies.id[i], m: E.bodies.m[i], x: v.clientWidth / 2 + shown.pos[2 * i] * s, y: v.clientHeight / 2 - shown.pos[2 * i + 1] * s }));
+    return JSON.stringify(all.sort((a, b) => b.m - a.m)[0]); })`;
+  const near = `import('/js/star.js').then(({ shownAt, stretched, starRadius }) => {
+    const f = { cfg: { rIn: 0.05 }, id: [1, 2, 3, 4], pos: [0.05, 0, 0.051, 0, 0, 0.2, 30, 0], diag: { planets: [{ id: 1, moons: [{ id: 2 }] }] } };
+    return [5, 40, 400, 4000].every(scale => { const { pos } = stretched(f, scale, 400), star = starRadius(0.05, scale, 400) / scale;
+      return pos[0] > 1.4 * star && pos[5] > pos[0] && Math.abs(pos[2] - pos[0] - 0.001) < 1e-6 && Math.abs(pos[6] / 30 - 1) < 0.01 && [0, 1, 2, 3].every(i => Math.hypot(pos[2 * i] - shownAt(f, i, scale, 400)[0], pos[2 * i + 1] - shownAt(f, i, scale, 400)[1]) < 1e-5); }); })`;
+  check(await main.js(near), 'at every zoom bodies near the star are shown clear of it, in the right order, and moons stay with their planet');
   // Ask the engine directly for a picture, to know where the bodies are.
   const peek = `new Promise(done => { import('/js/engine.js').then(({ Engine }) => { const none = () => {};
     const link = new Engine({ hello: none, lost: none, presets: none, detail: none, error: none, frame: f => { window.E = { bodies: f, pos: f.pos }; link.on.frame = none; link.socket.onclose = none; link.socket.close(); done(); } }); }); })`;

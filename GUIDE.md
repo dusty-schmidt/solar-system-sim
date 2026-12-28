@@ -130,6 +130,7 @@ And back: a button sends a short message such as `{ "type": "play", "value": tru
 | `readouts.js` | every number and line of text about the run |
 | `settings.js` | the settings with a box on the page, and the built-in presets |
 | `camera.js`, `renderer.js` | from AU to pixels and back; the drawing |
+| `star.js` | how large the star is drawn, and how the bodies near it are moved outwards on the screen to make room |
 | `labels.js` | what is drawn over the bodies: names, the ring around the chosen one, orbits of moons |
 | `planets.js` | the list of planets |
 | `colors.js` | the colours of a body: where it formed, what it has become, and how hot it is |
@@ -138,7 +139,7 @@ And back: a button sends a short message such as `{ "type": "play", "value": tru
 | `detail.js` | the window about one body |
 | `version.js` | the version number (in `page/` itself) |
 
-For a 3D view, replace `camera.js`, `renderer.js` and `labels.js`; nothing else knows how a body gets drawn, apart from its colour.
+For a 3D view, replace `camera.js`, `star.js`, `renderer.js` and `labels.js`; nothing else knows how a body gets drawn, apart from its colour.
 The engine leaves out the height of the bodies above the disk, because the page does not show it; put it back in `make_picture` (`show.rs`).
 
 Everyone can watch. Changing something takes a browser on the computer itself, or a device that comes in through Tailscale. The engine checks this (`server.rs`). A second port, meant for the public internet, never lets anyone change anything. "View only" just hides the buttons on one device.

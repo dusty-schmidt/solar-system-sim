@@ -235,6 +235,7 @@ Puts heat, air and climate together into one record per planet: temperature, air
   seas and over hot thick air.
 
 ## Approximations
+- On the screen the star is drawn far larger than it is, and bodies near it are shown farther out, or it would cover them (`page/js/star.js`). The engine and all numbers use the real distances.
 - Starts with planetesimals, not micron dust.
 - Close encounters: a pair that comes close is moved in many small steps (Chambers 1999, engine/src/close_passes.rs).
   Hits during such a pass are looked for in every one of those steps, because the pair bends its own path; for all others, along a straight line from
