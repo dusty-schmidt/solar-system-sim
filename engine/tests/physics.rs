@@ -4,7 +4,7 @@ use solar_engine::card::Card;
 use solar_engine::materials::{Matter, all_materials};
 use solar_engine::pairs::{Box2, find_pairs};
 use solar_engine::settings::*;
-use solar_engine::sim::Sim;
+use solar_engine::sim::{Books, Sim};
 use solar_engine::vectors::*;
 
 fn settings(given: serde_json::Value) -> Settings {
@@ -66,6 +66,21 @@ fn the_late_stage_begins_by_itself_and_loses_nothing() {
 }
 
 /// 4.7 days for one round, which is little more than one usual step.
+#[test]
+fn the_first_heavy_planet_ends_the_early_stage() {
+    let mut sim = run(Sim::new(settings(json!({ "n": 300 })), None), 101);
+    assert_eq!((sim.early, sim.step_length()), (true, 2.0 * sim.settings.dt));
+    assert!(Sim::load(&sim.save(), None).unwrap().early);
+    let heaviest = (0..sim.count()).max_by(|&i, &j| sim.mass[i].total_cmp(&sim.mass[j])).unwrap();
+    sim.mass[heaviest] = 11.0 * EARTH;
+    sim.find_pulls();
+    sim.books = Books { start: sim.energy_and_spin(), ..Books::default() };
+    let sim = run(sim, 500);
+    assert_eq!((sim.early, sim.step_length()), (false, sim.settings.dt));
+    let (energy, spin) = sim.unexplained();
+    assert!(energy.abs() < 1e-4 && spin < 1e-6, "{energy:e} {spin:e}");
+}
+
 #[test]
 fn planets_close_to_the_star_take_short_steps() {
     let ring = json!({ "n": 300, "rOut": 0.6, "diskMass": 5.0 * EARTH });

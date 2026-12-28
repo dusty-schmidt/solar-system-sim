@@ -10,7 +10,7 @@ Each part can be read by itself. In this order they follow a system from its sta
 - **The gas:** [gas drag](#gas-drag), [the pull of the gas](#the-pull-of-the-gas), [how giants grow](#how-giants-grow), [moons](#moons)
 - **Hits:** [approximations](#approximations), [bodies that break](#bodies-that-break)
 - **What planets become:** [heat](#heat), [inside](#inside), [air](#air), [climate](#climate), [surfaces](#surfaces)
-- **The end:** [the late stage](#the-late-stage)
+- **Longer steps at both ends:** [the early stage](#the-early-stage), [the late stage](#the-late-stage)
 
 Units: distances in AU (1 = Earth to Sun), masses in Suns or Earths, time in years. The page shows masses in millionths of the star instead; around a star like the Sun one Earth is 3 of those.
 
@@ -21,7 +21,7 @@ The rule (owner, 2026-12-27): what appears comes from real physics, and what can
 |---|---|---|
 | Physics | follows from a law or a published formula, with nothing to choose | gravity, orbits, when bodies merge, bounce or break, gas drag, the waves and the pull of the gas, how giants grow, the gas around giants and the moons it catches |
 | Measured | a starting value taken from real disks, planets or meteorites | how much gas and solids there are and how they are spread, how warm the gas is, how long it lasts, how close to the star it begins, the wind, the sizes of the first bodies, the density of rock |
-| Shortcut | not real, there because no computer could do it otherwise | the growth speed-up (bodies 50 times too wide, and all the gas does except gravity 1,000 times faster), at most 12 pieces per hit, a few thousand bodies that start as heavy as moons, 0.01 AU as the edge of the star (the Sun is half as wide), the late stage |
+| Shortcut | not real, there because no computer could do it otherwise | the growth speed-up (bodies 50 times too wide, and all the gas does except gravity 1,000 times faster), at most 12 pieces per hit, a few thousand bodies that start as heavy as moons, 0.01 AU as the edge of the star (the Sun is half as wide), the early and late stages |
 | Guess | no good source for the exact number | `blur`, how strongly the gas is stirred (0.001; disks have 0.0001 to 0.01), how gradually giants get narrower, the first small wobbles of the orbits, ice and rock equally dense |
 
 Each guess is marked ASSUMPTION below. The largest departure from reality by far is the growth speed-up. Chosen by hand until version 1.26 and gone since: the strength of the drag and how it changes with distance, the headwind, the density of the gas
@@ -29,7 +29,7 @@ around giants, the speed left after a bounce, and how much denser the solids are
 
 ## Method
 The star's pull is solved with a formula (Kepler's), and the pull of the bodies on each other is added as small pushes in between. Orbits stay
-accurate with steps of 0.01 yr, and energy does not slowly drift when gas and mergers are off. The star moves too: positions are measured from the
+accurate with steps of 0.01 yr (0.02 in the [early stage](#the-early-stage)), and energy does not slowly drift when gas and mergers are off. The star moves too: positions are measured from the
 star, velocities from the centre of mass of everything. In the literature: a democratic-heliocentric Wisdom-Holman integrator (engine/src/sim.rs).
 
 ## Close to the star
@@ -41,6 +41,7 @@ Disks begin where one round takes a few days, and a usual step is 3.7 days. So b
   with 600 bodies or more near the star, the graphics card works out every pull in every short step.
 - What the inner group and the rest do to each other changes slowly, so that comes in usual steps (Duncan, Levison & Lee 1998, AJ 116, 2067, have the same idea). The gas does its work in usual steps too.
 - Every change of the inner group costs a little energy. So a body leaves it only when it is 1.2 times farther out than where it would join.
+- In the early stage (below) the inner group reaches out to 0.57 AU, and there are 5 short steps in the shortest round, which is again 8 in a usual step.
 - ASSUMPTIONS: the 1.2, the 22, and the 10 short steps. With twice as many the results did not get better (results/NOTES.md).
 
 A heavy planet moves the star, and near the star a tiny shift means a lot: at 0.15 AU the star's pull is over 40 times stronger than at 1 AU. When giants throw a planet that far in, a step
@@ -88,6 +89,14 @@ This is a common trick, though research uses about 6 (Wallace & Quinn 2019, arXi
 - What it cannot undo: wide bodies touch where real ones would swing past and throw each other onto other orbits. So giants are not that wide (`giantWidth`): from
   10 Earths (ASSUMPTION: about where planets begin to hold a lot of gas) to ten times that, they shrink gradually to 1.3 times the width of rock, which is
   Jupiter's real size. Planets heavier than Jupiter are as large as Jupiter (Chen & Kipping 2017, arXiv:1603.08614). How gradually is an ASSUMPTION. Smaller planets stay wide, so they still fling less than real ones.
+
+## The early stage
+Code: [early.rs](engine/src/early.rs)
+
+As long as no planet has 10 Earth masses, the steps are coarser: 0.02 years instead of 0.01, and near the star half as many short ones for each round. With 50,000 bodies that is about 1.6 times faster.
+- The price is a larger error of the energy: about 2 to 5 times, which is still only a few parts in 100,000. Growth stays the same (results/NOTES.md).
+- Planets above 10 Earths pull in gas, become giants and throw others around. There coarse steps made the worst errors ten times larger, so the early stage ends for good with the first of them. A light disk may never grow one. Its coarse steps last until the late stage.
+- ASSUMPTION: the 10 Earths. Runs from before version 1.31 keep their finer steps.
 
 ## The late stage
 Code: [late.rs](engine/src/late.rs)

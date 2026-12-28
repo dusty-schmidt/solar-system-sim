@@ -69,6 +69,7 @@ Everything is in `engine/src/`. Start with `settings.rs` and `sim.rs`; the other
 | `pairs.rs` | finding bodies near each other without looking at every pair |
 | `close_passes.rs` | bodies that pass so close to each other or the star that one step is too long |
 | `inner.rs` | bodies close to the star, which take several short steps in every usual one |
+| `early.rs` | the early stage: coarser steps until the first heavy planet |
 | `late.rs` | the late stage: when it begins, and what makes the last millions of years quick to work out |
 | `energy.rs` | the books: is anything lost? |
 | `check.rs` | looks at the books while the run goes on |

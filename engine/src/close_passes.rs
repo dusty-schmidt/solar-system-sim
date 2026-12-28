@@ -146,7 +146,7 @@ impl Sim {
         let passes: Vec<(usize, usize)> = nearby.par_iter().with_min_len(BATCH).copied().filter(near).collect();
 
         let heavy = HEAVY * self.star_mass;
-        let near = self.distance_of_round(FEW_STEPS * years.min(self.settings.dt));
+        let near = self.distance_of_round(FEW_STEPS * years.min(self.usual_step()));
         let candidates: Vec<usize> = bodies.iter().copied().filter(|&i| self.mass[i] > heavy && length(self.position[i]) < near).collect();
         let near_star = if candidates.is_empty() {
             candidates

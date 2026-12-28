@@ -152,12 +152,12 @@ At full speed, for a young disk around a star like the Sun, on a fast desktop co
 
 | bodies | simulated years per second |
 |---|---|
-| 2,500 | 11 |
-| 10,000 | 3 |
-| 20,000 | 1.6 |
-| 50,000 | 0.45 |
+| 2,500 | 10 |
+| 10,000 | 3.4 |
+| 20,000 | 2 |
+| 50,000 | 0.7 |
 
-It speeds up as bodies merge, and several times more in the late stage. So the usual 2,500 bodies need an hour or less to use up the gas, and some hours more for a million years. [results/BENCH.md](results/BENCH.md) has the details.
+These were measured while another run used the same computer, so on a free one it is somewhat faster. It speeds up as bodies merge, and several times more in the late stage. So the usual 2,500 bodies need an hour or less to use up the gas, and some hours more for a million years. [results/BENCH.md](results/BENCH.md) has the details.
 
 ## Good to know
 
