@@ -1,7 +1,14 @@
 # What the experiments showed
 
-All of these were made with the earlier version in JavaScript, which the engine reproduced until version 1.26 changed the gas. The full tables are in the git history, before version 0.9.21.
-Runs are chaotic: single planets differ after the smallest change, so only averages can be compared.
+Runs are chaotic: single planets differ after the smallest change, so only averages over several runs can be compared.
+
+**Mind the version.** Every table belongs to the version it was made with, and later ones changed the rules. The big changes since: the usual disk is packed more towards the star (1.13), giants set their own size (1.14),
+drag and gas follow from physics (1.26), solids are fewer in random systems and the snow line moves less with the star (1.29), and disks begin at 0.055 instead of 0.5 AU (1.30).
+Where no version is given, a table is from the first one, in JavaScript, or from the engine before 1.13. The full tables of the first one are in the git history, before version 0.9.21.
+
+- **What comes out:** [what grows](#what-grows), [giants in random systems](#giants-in-random-systems), [how heavy giants get](#how-heavy-giants-get), [packed towards the star](#packed-towards-the-star), [planets close to the star](#planets-close-to-the-star), [the belt next to a giant](#does-a-giant-keep-the-belt-next-to-it-from-becoming-a-planet), [moons](#moons), [bodies that break](#bodies-that-break)
+- **Rules that were tried or changed:** [pebbles](#pebbles-tried-and-left-out), [physics instead of chosen numbers](#physics-instead-of-chosen-numbers), [growth speed-up](#growth-speed-up), [giants near their real size](#giants-near-their-real-size)
+- **How exact it is:** [step size](#step-size), [close passes](#close-passes), [fewer small steps](#fewer-small-steps-in-a-close-pass), [seeing hits](#seeing-hits), [close to the star](#close-to-the-star), [many bodies near the star](#many-bodies-near-the-star), [light bodies](#light-bodies-pull-every-4th-step), [the late stage](#the-late-stage), [the graphics card](#gravity-on-the-graphics-card)
 
 ## What grows
 500 bodies, 30,000 years, three seeds each:
@@ -96,7 +103,7 @@ Simulated years per second on the reference machine, usual disk, first 12 to 460
 - Not tested: the late stage. Its long steps follow the innermost planet, so one at 0.1 AU would keep them from getting longer. Nor the disks that begin closer in than usual, which need even shorter steps.
 
 ## How heavy giants get
-The table above is from before version 1.14, when gas growth stopped at 318 Earth masses. Since then the gas flow and the gap decide (PHYSICS.md). One core of 12 Earth masses alone, at 5 AU:
+The first table under What grows is from before version 1.14, when gas growth stopped at 318 Earth masses. Since then the gas flow and the gap decide (PHYSICS.md). One core of 12 Earth masses alone, at 5 AU:
 
 | gas at the start (Suns) | core ready at once | after 1,500 years | after 3,000 years |
 |---|---|---|---|
