@@ -17,7 +17,12 @@ const LANES: usize = 8;
 impl Sim {
     /// Works out `pull` for all bodies, and which of them are near each other.
     pub fn find_pulls(&mut self) {
-        let ranks = Ranks::new(&self.mass, self.heavy_from(), self.pulls_from(), self.light_weight());
+        if self.trial.no_pulls {
+            self.pull.iter_mut().for_each(|p| *p = [0.0; 3]);
+            self.nearby.clear();
+            return;
+        }
+        let ranks = Ranks::new(&self.mass, self.heavy_from(), self.pulls_from(), self.light_weight(), &self.trial.every_step);
         let softening = self.settings.softening;
         if let Some(card) = &mut self.card {
             card.start(&self.position, &self.mass, self.star_mass, softening, &ranks);
@@ -54,7 +59,7 @@ impl Sim {
         let softening = self.settings.softening;
         let (heavy_from, light_weight) = (self.heavy_from(), self.light_weight());
         let close_pull = |&(i, j): &(usize, usize)| {
-            let weight = if self.mass[i].max(self.mass[j]) >= heavy_from { 1.0 } else { light_weight };
+            let weight = if self.mass[i].max(self.mass[j]) >= heavy_from || self.trial.every_step.get(i) == Some(&true) || self.trial.every_step.get(j) == Some(&true) { 1.0 } else { light_weight };
             let apart = subtract(self.position[j], self.position[i]);
             let (distance, near) = (length(apart), self.close_distance(i, j));
             if weight == 0.0 || distance >= near || !self.pull_on_each_other(i, j) {
@@ -94,8 +99,8 @@ pub struct Ranks {
 }
 
 impl Ranks {
-    fn new(mass: &[f64], heavy_from: f64, pulls_from: f64, light_weight: f64) -> Ranks {
-        let (mut order, rest): (Vec<usize>, Vec<usize>) = (0..mass.len()).partition(|&i| mass[i] >= heavy_from);
+    fn new(mass: &[f64], heavy_from: f64, pulls_from: f64, light_weight: f64, every_step: &[bool]) -> Ranks {
+        let (mut order, rest): (Vec<usize>, Vec<usize>) = (0..mass.len()).partition(|&i| mass[i] >= heavy_from || every_step.get(i) == Some(&true));
         let heavy = order.len();
         let (light, lightest): (Vec<usize>, Vec<usize>) = rest.into_iter().partition(|&i| mass[i] >= pulls_from);
         order.extend(light);
