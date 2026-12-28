@@ -17,17 +17,23 @@ Runs are chaotic: single planets differ after the smallest change, so only avera
 - Radii are inflated and the gas rules are simple, so read these as trends and not as measurements.
 
 ## Giants in random systems
-Version 1.27: stars and disks drawn from measurements (PHYSICS.md, Drawing a new system), grown until no more gas flows. `solar-engine survey --systems=60 --n=500`, stopped after 12 minutes with 58 done:
+Stars and disks drawn from measurements (PHYSICS.md, Drawing a new system), grown until no more gas flows: `solar-engine survey --systems=60 --n=500`. In version 1.27 a core pulled in gas from 10 Earths on.
+Since 1.28 the mass that takes follows from how much still falls onto it.
 
-| bodies | systems | with a giant | largest planet in the others (Earths) |
+| bodies | rule | systems | with a giant |
 |---|---|---|---|
-| 500 | 58 | 5 (seeds 5, 37, 38, 40, 53), all within 10 AU | 0.5 to 19 |
-| 1,500 | 24 (seeds 1 to 24) | 0; one of these had a giant with 500 bodies | 0.4 to 6.6 |
+| 500 | 10 Earths | 58 of the first 60 seeds | 5 (seeds 5, 37, 38, 40, 53) |
+| 500 | from the rain | seeds 1 to 60 | 7 (5, 34, 37, 38, 40, 42, 53) |
+| 1,500 | 10 Earths | seeds 1 to 24, 37, 38, 40 | 2 (38, 40) |
+| 1,500 | from the rain | seeds 1 to 40 | 3 (34, 37, 38) |
 
-- The disks with giants had 201 to 883 Earth masses of solids. Of the 8 disks with more than 200, 5 made giants, and of the 50 with less none.
-- About a third of stars like the Sun have a giant between 1 and 10 AU (Winn & Petigura 2024, arXiv:2401.16451), so giants are too rare here. The study that the recipe comes from gets 18%, with much smaller
-  building blocks (Emsenhuber et al. 2021). Here most cores are too light when the gas goes.
+- Every one of them had a giant within 10 AU. About a third of stars like the Sun have one between 1 and 10 AU (Winn & Petigura 2024, arXiv:2401.16451), so giants are too rare here. The study that the recipe comes from
+  gets 18%, with much smaller building blocks (Emsenhuber et al. 2021).
+- The new rule makes no clear difference: single systems go either way, and one run per seed cannot tell more.
+- It takes a heavy disk. All giants came from the 9 of the 60 disks with more than 200 Earth masses of solids.
+- With a fixed 3 Earths instead of 10, 7 of 10 of these systems made giants with 500 bodies, and 4 of 8 with 1,500. But 3 would be chosen by hand, and cores that light cool too slowly to get there while rock still falls.
 - With fewer bodies each one starts heavier, and that is a head start. So compare systems only at the same number of bodies.
+- 5,000 bodies: three tries, none finished within 20 minutes.
 
 ## How heavy giants get
 The table above is from before version 1.14, when gas growth stopped at 318 Earth masses. Since then the gas flow and the gap decide (PHYSICS.md). One core of 12 Earth masses alone, at 5 AU:

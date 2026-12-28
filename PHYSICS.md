@@ -10,7 +10,7 @@ The rule (owner, 2026-12-27): what appears comes from real physics, and what can
 | Physics | follows from a law or a published formula, with nothing to choose | gravity, orbits, when bodies merge, bounce or break, gas drag, the waves and the pull of the gas, how giants grow, the gas around giants and the moons it catches |
 | Measured | a starting value taken from real disks, planets or meteorites | how much gas and solids there are and how they are spread, how warm the gas is, how long it lasts, the wind, the sizes of the first bodies, the density of rock |
 | Shortcut | not real, there because no computer could do it otherwise | the growth speed-up (bodies 50 times too wide, and all the gas does except gravity 1,000 times faster), at most 12 pieces per hit, a few thousand bodies that start as heavy as moons, 0.1 AU as the edge of the star, the late stage |
-| Guess | no good source for the exact number | `blur`, how strongly the gas is stirred (0.001; disks have 0.0001 to 0.01), where the gas starts (0.5 AU), from which mass gas is pulled in (10 Earths; models give 5 to 20), how gradually giants get narrower, the first small wobbles of the orbits, ice and rock equally dense |
+| Guess | no good source for the exact number | `blur`, how strongly the gas is stirred (0.001; disks have 0.0001 to 0.01), where the gas starts (0.5 AU), how gradually giants get narrower, the first small wobbles of the orbits, ice and rock equally dense |
 
 Each guess is marked ASSUMPTION below. The largest departure from reality by far is the growth speed-up. Chosen by hand until version 1.26 and gone since: the strength of the drag and how it changes with distance, the headwind, the density of the gas
 around giants, the speed left after a bounce, and how much denser the solids are beyond the snow line. Heat, surfaces and materials have their own assumptions, listed there.
@@ -61,7 +61,7 @@ This is a common trick, though research uses about 6 (Wallace & Quinn 2019, arXi
 - Drag, the cooling of gas around cores and the flow of gas onto giants are worked out for real bodies and the real pace, and then sped up as much as the fading of the gas. So over the whole life of the gas they do as much as in reality.
 - The pull is softened (`softening`) over 0.00002 AU, and less for bodies under 10 times too wide: always less than their size.
 - What it cannot undo: wide bodies touch where real ones would swing past and throw each other onto other orbits. So giants are not that wide (`giantWidth`): from
-  the mass at which planets start to pull in gas (10 Earths) to ten times that, they shrink gradually to 1.3 times the width of rock, which is
+  10 Earths (ASSUMPTION: about where planets begin to hold a lot of gas) to ten times that, they shrink gradually to 1.3 times the width of rock, which is
   Jupiter's real size. Planets heavier than Jupiter are as large as Jupiter (Chen & Kipping 2017, arXiv:1603.08614). How gradually is an ASSUMPTION. Smaller planets stay wide, so they still fling less than real ones.
 
 ## The late stage (engine/src/late.rs)
@@ -230,8 +230,13 @@ published study which grew thousands of systems in a computer (Emsenhuber et al.
 - Gas: 100 times the solids, spread as r^-1 out to 30 AU (gasExtent), decaying as exp(-t/gasTau), 3000 yr by default.
 - Star mass also moves the snow line as mass^2 and shortens the step for heavier stars, and disk mass sets the gas, unless
   iceLine, dt or gasDiskMass is given (engine/src/settings.rs). Above about 2.1 Suns nearly all of the disk is inside the snow line: little ice.
-- Gas accretion starts at a core of 10 Earth masses (critCore), and at first only as fast as that gas can cool: it becomes 2.7 times as heavy in 100 million years
-  x (mass in Earths)^-2.5 (Ikoma et al. 2000, ApJ 537, 1013; ASSUMPTION: as much dust in that gas as between the stars), which is 320,000 years for 10 Earths, or 320 with the usual speed-up.
+- When a core starts to pull in gas follows from how much still falls onto it. Falling rock and ice heat the gas around a core, and that heat keeps the gas from shrinking and drawing in more. A core of 10 Earths is
+  heavy enough if less than 1 millionth of an Earth per year falls onto it, and the mass that is needed goes as that rain to the power 0.25 (Ikoma et al. 2000, ApJ 537, 1013: 0.2 to 0.3; ASSUMPTION: as much dust in that gas
+  as between the stars). Until version 1.28 it was always 10 Earths, chosen by hand.
+  - Bodies here are few and large and stand for many small ones. So the rain is an average over the time that the gas around the core takes to cool. A body that has only just come together counts as one big hit.
+  - The rain is counted at the real pace: what falls in one simulated year is taken as spread over 1,000 real ones. So this depends on the growth speed-up as far as real growth is not exactly 1,000 times slower.
+- After that gas comes in only as fast as it can cool: a planet becomes 2.7 times as heavy in 100 million years x (mass in Earths)^-2.5 (same paper), which is 320,000 years for 10 Earths, or 320 with the usual speed-up,
+  and 1.8 million for 5. So light cores hardly get any before the gas of the disk is gone.
 - How heavy a giant gets follows from the gas that flows past it (engine/src/gas.rs; Tanaka, Murase & Tanigawa 2020, arXiv:1907.02627):
   - The gas of the disk flows to the star and fades by that. The gas that is lost in a year is what planets can catch, minus what a wind blows away.
   - A planet catches the share S / (S + F). S is the area it sweeps clean per year, 0.29 (m/M)^(4/3) / thickness^2 / gap; F is the area that the flow fills up,
@@ -240,7 +245,7 @@ published study which grew thousands of systems in a computer (Emsenhuber et al.
   - The outermost planet comes first, and the next one gets what it lets through.
   - The wind (`gasWind`) takes 1e-9 star masses per year in a disk that lives 3 million years, the low end of what the paper uses. When only that much is lost, giants stop growing:
     in the usual disk when a third of the gas is left, after 3,300 years. A core that is ready after that stays small, like Uranus and Neptune.
-  - A lone core in the usual disk gets 2.2 Jupiter masses if it starts at once, 0.6 after 1,500 years, and next to nothing after 3,000 (results/NOTES.md).
+  - A lone core of 12 Earths onto which nothing falls gets, in the usual disk, 2.2 Jupiter masses if it starts at once, 0.6 after 1,500 years, and next to nothing after 3,000 (results/NOTES.md).
   - ASSUMPTIONS: everything here is sped up as much as the fading of the gas. alpha is 0.001, as for the waves; for heavy planets it hardly matters, because less stirring means a deeper gap, but also a slower flow to compete with. The gas flows in at the same rate everywhere, which holds for gas that thins out as
     1 / distance. Between 0.5 AU and `gasExtent`, giants can form; the gas lost to the star does not make it heavier. The gas right around a core at the start is not counted.
   - Until version 1.13 a fixed limit of 318 Earth masses did this, or the gas within reach if that was less. Older saved runs go on with the new rule.
