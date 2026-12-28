@@ -5,6 +5,7 @@
 //! in one usual step, so that comes in usual steps (gravity.rs, and `star_moves_by` below). Steps of different length for different
 //! forces are an old idea (Duncan, Levison & Lee 1998, AJ 116, 2067).
 use crate::close_passes::STRETCHED;
+use crate::gravity::close_share;
 use crate::probe;
 use crate::settings::G;
 use crate::sim::Sim;
@@ -49,19 +50,21 @@ impl Sim {
         self.inner = self.position.iter().map(|&p| length(p) < self.inner_edge()).collect();
     }
 
+    /// How much closer to the star or farther from it a body may get in this time, and how far from there it reaches. Near the star, bodies go so far round it
+    /// in one step that only the distance from the star is certain.
+    pub fn radial_reach(&self, i: usize, distance: f64, years: f64) -> f64 {
+        let (position, velocity) = (self.position[i], self.velocity[i]);
+        let outwards = dot(position, velocity) / distance;
+        let bend = (dot(velocity, velocity) - outwards * outwards) / distance - G * self.star_mass / distance.powi(2);
+        (outwards.abs() + bend.abs() * years / 2.0) * years + self.reach(i)
+    }
+
     /// Decides who takes short steps in the next step: all bodies that are near the star or get there, and all that may pass close to one of those, because
     /// a close pass must be followed as a whole.
     pub fn choose_inner(&mut self) {
         let (edge, years) = (self.inner_edge(), self.step_length());
         let distance: Vec<f64> = self.position.iter().map(|&p| length(p)).collect();
-        // How much closer or farther a body may get, and how far from there it reaches. Near the star, bodies go so far round it in one
-        // step that only the distance from the star is certain.
-        let reach = |i: usize| {
-            let (position, velocity) = (self.position[i], self.velocity[i]);
-            let outwards = dot(position, velocity) / distance[i];
-            let bend = (dot(velocity, velocity) - outwards * outwards) / distance[i] - G * self.star_mass / distance[i].powi(2);
-            (outwards.abs() + bend.abs() * years / 2.0) * years + self.reach(i)
-        };
+        let reach = |i: usize| self.radial_reach(i, distance[i], years);
         // Every change of the group costs a little energy. So it is harder to leave than to join. Otherwise a body right at the edge would go in and out on each round.
         let stays = |i: usize| if self.inner[i] { STAYS } else { 1.0 };
         let farthest = (0..self.count()).filter(|&i| distance[i] < stays(i) * edge).map(|i| distance[i] + reach(i)).fold(edge, f64::max);
@@ -84,17 +87,30 @@ impl Sim {
         if inner == self.inner {
             return;
         }
-        // `pull` leaves out what the old group did to each other. Now it must leave out what the new one does.
-        self.count_inner_pulls(1.0);
+        let changed: Vec<usize> = (0..self.count()).filter(|&i| inner[i] != self.inner[i]).collect();
+        probe::add("choose inner: changed (count/1000)", changed.len() as f64 / 1e3);
+        probe::time("choose inner: pulls", || self.count_inner_pulls(&changed, &inner));
         self.inner = inner;
-        self.count_inner_pulls(-1.0);
     }
 
-    fn count_inner_pulls(&mut self, times: f64) {
-        let bodies = self.inner_bodies();
-        let (_, pulls) = self.nearby_and_pulls(&bodies, 0.0, 1.0);
-        for (&i, pull) in bodies.iter().zip(pulls) {
-            self.pull[i] = along(self.pull[i], times, pull);
+    /// `pull` leaves out what two bodies of the inner group do to each other. When a few bodies join or leave, only the pairs with one of those change:
+    /// what is no longer inside the group must come back, and what is now inside it must go.
+    fn count_inner_pulls(&mut self, changed: &[usize], inner: &[bool]) {
+        for (k, &i) in changed.iter().enumerate() {
+            for j in 0..self.count() {
+                let (before, after) = (self.inner[i] && self.inner[j], inner[i] && inner[j]);
+                let counted = changed[..=k].contains(&j); // with both changed, or the body itself
+                if before == after || counted || !self.pull_on_each_other(i, j) {
+                    continue;
+                }
+                let apart = subtract(self.position[j], self.position[i]);
+                let (distance, softening) = (length(apart), self.settings.softening);
+                let share = 1.0 - close_share(distance, self.close_distance(i, j));
+                let pull = share * G / (distance * distance + softening * softening).powf(1.5);
+                let times = if before { pull } else { -pull };
+                self.pull[i] = along(self.pull[i], times * self.mass[j], apart);
+                self.pull[j] = along(self.pull[j], -times * self.mass[i], apart);
+            }
         }
     }
 
@@ -144,7 +160,7 @@ impl Sim {
             let clock = Instant::now();
             probe::time("inner collide", || self.collide(&nearby));
             probe::add("inner bodies (count/step/1000)", bodies.len() as f64 / self.short_steps as f64 / 1e3);
-            self.fall_into_star(short);
+            probe::time("inner fall", || self.fall_into_star(short));
             self.seconds.collisions += clock.elapsed().as_secs_f64();
 
             bodies = self.inner_bodies();

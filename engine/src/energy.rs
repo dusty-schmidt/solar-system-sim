@@ -32,24 +32,25 @@ impl Sim {
     /// The same, but pulls between two bodies that are both not on the list are left out. Comparing before and after a
     /// change to the bodies on the list gives the same difference, with far fewer pairs to work out.
     pub fn energy_and_spin_of(&self, list: &[usize]) -> [f64; 4] {
-        let momentum = self.momentum();
-        let mut energy = dot(momentum, momentum) / (2.0 * self.star_mass) + self.gas_energy(); // the first part is that of the star itself
-        let mut spin = [0.0; 3];
+        let (mut energy, mut spin, mut momentum) = (self.gas_energy(), [0.0; 3], [0.0; 3]);
         // Threads add up a batch each. The batches are always the same, and so is the order in which they are put together, so the result is too.
         let of_batch = |start: usize| {
-            let (mut energy, mut spin) = (0.0, [0.0; 3]);
+            let (mut energy, mut spin, mut momentum) = (0.0, [0.0; 3], [0.0; 3]);
             for i in start..(start + BATCH).min(self.count()) {
                 let (position, velocity, mass) = (self.position[i], self.velocity[i], self.mass[i]);
                 energy += 0.5 * mass * dot(velocity, velocity) - G * self.star_mass * mass / length(position);
                 spin = along(spin, mass, cross(position, velocity));
+                momentum = along(momentum, mass, velocity);
             }
-            (energy, spin)
+            (energy, spin, momentum)
         };
-        let batches: Vec<(f64, Vector)> = (0..self.count()).into_par_iter().step_by(BATCH).with_min_len(4).map(of_batch).collect();
-        for (part, part_of_spin) in batches {
+        let batches: Vec<(f64, Vector, Vector)> = (0..self.count()).into_par_iter().step_by(BATCH).with_min_len(4).map(of_batch).collect();
+        for (part, part_of_spin, part_of_momentum) in batches {
             energy += part;
             spin = along(spin, 1.0, part_of_spin);
+            momentum = along(momentum, 1.0, part_of_momentum);
         }
+        energy += dot(momentum, momentum) / (2.0 * self.star_mass); // that of the star itself
 
         // A pair with both on the list must count once: for the one that comes first.
         let mut place = vec![usize::MAX; self.count()];

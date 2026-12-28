@@ -331,7 +331,15 @@ impl Sim {
     }
 }
 
-fn keep_rest<T>(list: &mut Vec<T>, gone: &[bool]) {
-    let mut marks = gone.iter();
-    list.retain(|_| !marks.next().unwrap());
+/// Moves whole stretches of the list at once, which is quicker than looking at every body.
+fn keep_rest<T: Copy>(list: &mut Vec<T>, gone: &[bool]) {
+    let mut kept = 0;
+    let mut from = 0;
+    while from < list.len() {
+        let to = gone[from..].iter().position(|&g| g).map_or(list.len(), |k| from + k);
+        list.copy_within(from..to, kept);
+        kept += to - from;
+        from = to + 1;
+    }
+    list.truncate(kept);
 }

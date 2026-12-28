@@ -108,7 +108,8 @@ impl Sim {
     /// The bodies near each other, and the pulls of these bodies on each other alone.
     pub fn nearby_and_pulls(&mut self, bodies: &[usize], years: f64, light_weight: f64) -> (Vec<(usize, usize)>, Vec<Vector>) {
         if !self.card_pays_for(bodies.len()) {
-            let nearby = probe::time("inner nearby", || self.find_nearby(bodies, years));
+            let nearby = probe::time("inner nearby", || self.find_nearby_star(bodies, years));
+            probe::add("inner nearby: found (count/1000)", nearby.len() as f64 / 1e3);
             let pulls = probe::time("inner pulls", || self.pulls_among(bodies, &nearby, light_weight));
             return (nearby, pulls);
         }
@@ -117,7 +118,7 @@ impl Sim {
         let ranks = Ranks { order: bodies.to_vec(), inner: 0, heavy: count, pulling: count, light_weight: 1.0 };
         let card = self.card.as_mut().unwrap();
         probe::time("inner card start", || card.start(&self.position, &self.mass, self.star_mass, self.settings.softening, &ranks));
-        let nearby = probe::time("inner nearby", || if years > 0.0 { self.find_nearby(bodies, years) } else { Vec::new() });
+        let nearby = probe::time("inner nearby", || self.find_nearby_star(bodies, years));
         (nearby, probe::time("inner card wait", || self.card.as_mut().unwrap().answer(count)))
     }
 
