@@ -175,7 +175,7 @@ try {
   await main.send('Page.bringToFront');
   check(await main.until(`F.cfg.seed === ${seed + 1}`) && await main.js("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))") && (await main.value('n')) === '77', 'a run started there leaves the settings being typed on the computer alone');
   await main.type('speed', '99');
-  check(await main.until('F.diag.mergers > 20 && F.n < 300 && F.t > 20 && F.diag.planets.length > 0', 40), 'and that run plays, until there is a planet to look at below');
+  check(await main.until('F.diag.mergers > 20 && F.n < 300 && F.t > 20 && F.diag.planets.some(p => !p.moons.length)', 40), 'and that run plays, until there is a planet to look at below');
   await main.js("document.getElementById('speed').blur()");
   await own.press('play');
   check(await main.until('!F.playing'), 'the phone can pause it as well');
@@ -203,7 +203,8 @@ try {
   check(await main.until(`!${named}`), 'and they go away again');
 
   // The list of planets: choosing one there, following it, and going back.
-  const planet = await main.js('F.diag.planets[0]?.id');
+  // One without moons: the view of a planet with moons shows those too, from farther away.
+  const planet = await main.js('F.diag.planets.find(p => !p.moons.length)?.id');
   // Found by its name, because planets can change places in the list while the run plays.
   const row = `[...document.querySelectorAll('#planetRows button')].find(b => b.querySelector('.name').textContent === '#${planet}')`;
   check(await main.js("F.diag.planets.length > 0 && document.querySelectorAll('#planetRows button').length === F.diag.planets.length"), 'every planet is in the list');
