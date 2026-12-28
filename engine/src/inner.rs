@@ -5,8 +5,6 @@
 //! in one usual step, so that comes in usual steps (gravity.rs, and `star_moves_by` below). Steps of different length for different
 //! forces are an old idea (Duncan, Levison & Lee 1998, AJ 116, 2067).
 use crate::close_passes::STRETCHED;
-use crate::gravity::close_share;
-use crate::probe;
 use crate::settings::G;
 use crate::sim::Sim;
 use crate::vectors::*;
@@ -87,29 +85,25 @@ impl Sim {
         if inner == self.inner {
             return;
         }
-        let changed: Vec<usize> = (0..self.count()).filter(|&i| inner[i] != self.inner[i]).collect();
-        probe::add("choose inner: changed (count/1000)", changed.len() as f64 / 1e3);
-        probe::time("choose inner: pulls", || self.count_inner_pulls(&changed, &inner));
+        self.count_changed_pulls(&inner);
         self.inner = inner;
     }
 
-    /// `pull` leaves out what two bodies of the inner group do to each other. When a few bodies join or leave, only the pairs with one of those change:
-    /// what is no longer inside the group must come back, and what is now inside it must go.
-    fn count_inner_pulls(&mut self, changed: &[usize], inner: &[bool]) {
-        for (k, &i) in changed.iter().enumerate() {
+    /// `pull` leaves out what two bodies of the inner group do to each other. When some join or leave, that changes only for the pairs with one of those:
+    /// pulls inside the old group must come back, and those inside the new one must go.
+    fn count_changed_pulls(&mut self, inner: &[bool]) {
+        let mut done = vec![false; self.count()]; // so that a pair counts once if both have changed
+        for i in (0..self.count()).filter(|&i| inner[i] != self.inner[i]) {
+            done[i] = true;
             for j in 0..self.count() {
                 let (before, after) = (self.inner[i] && self.inner[j], inner[i] && inner[j]);
-                let counted = changed[..=k].contains(&j); // with both changed, or the body itself
-                if before == after || counted || !self.pull_on_each_other(i, j) {
+                if before == after || done[j] || !self.pull_on_each_other(i, j) {
                     continue;
                 }
+                let pull = if before { self.far_pull(i, j) } else { -self.far_pull(i, j) };
                 let apart = subtract(self.position[j], self.position[i]);
-                let (distance, softening) = (length(apart), self.settings.softening);
-                let share = 1.0 - close_share(distance, self.close_distance(i, j));
-                let pull = share * G / (distance * distance + softening * softening).powf(1.5);
-                let times = if before { pull } else { -pull };
-                self.pull[i] = along(self.pull[i], times * self.mass[j], apart);
-                self.pull[j] = along(self.pull[j], -times * self.mass[i], apart);
+                self.pull[i] = along(self.pull[i], pull * self.mass[j], apart);
+                self.pull[j] = along(self.pull[j], -pull * self.mass[i], apart);
             }
         }
     }
@@ -144,38 +138,32 @@ impl Sim {
 
     fn take_short_steps(&mut self, mut bodies: Vec<usize>, short: f64, outside: Vector) -> Vector {
         // Two light bodies pull on each other in every 4th short step, and then 4 times as much, as everywhere (gravity.rs). Rounded to a power of two, so that
-        // it fits into the number of short steps.
+        // it fits into the number of short steps. The graphics card does not need this short cut.
         let every = (1 << self.settings.light_pulls_every.ilog2()).min(self.short_steps);
         let light_weight = |step: usize| if step % every == 0 { every as f64 } else { 0.0 };
+        let clock = Instant::now();
         let (mut nearby, mut pulls) = self.look_around(&bodies, short, light_weight(0));
+        self.seconds.gravity += clock.elapsed().as_secs_f64();
         let mut star = [0.0; 3];
         for step in 1..=self.short_steps {
             self.push_inner(&bodies, &pulls, short / 2.0);
             bodies.iter().for_each(|&i| self.previous[i] = self.position[i]);
             star = along(star, 0.5, self.moves_star(&bodies, short));
-            probe::time("inner move", || self.move_all(short, &bodies, &nearby, outside));
-            probe::add("short steps (count/1000)", 1e-3);
+            self.move_all(short, &bodies, &nearby, outside);
             star = along(star, 0.5, self.moves_star(&bodies, short));
 
             let clock = Instant::now();
-            probe::time("inner collide", || self.collide(&nearby));
-            probe::add("inner bodies (count/step/1000)", bodies.len() as f64 / self.short_steps as f64 / 1e3);
-            probe::time("inner fall", || self.fall_into_star(short));
+            self.collide(&nearby);
+            self.fall_into_star(short);
             self.seconds.collisions += clock.elapsed().as_secs_f64();
 
             bodies = self.inner_bodies();
+            let clock = Instant::now();
             (nearby, pulls) = self.look_around(&bodies, short, light_weight(step));
+            self.seconds.gravity += clock.elapsed().as_secs_f64();
             self.push_inner(&bodies, &pulls, short / 2.0);
         }
         star
-    }
-
-    /// Which of these bodies may meet in the next `years`, and how they pull on each other.
-    fn look_around(&mut self, bodies: &[usize], years: f64, light_weight: f64) -> (Vec<(usize, usize)>, Vec<Vector>) {
-        let clock = Instant::now();
-        let (nearby, pulls) = self.nearby_and_pulls(bodies, years, light_weight);
-        self.seconds.gravity += clock.elapsed().as_secs_f64();
-        (nearby, pulls)
     }
 
     fn push_inner(&mut self, bodies: &[usize], pulls: &[Vector], years: f64) {

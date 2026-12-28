@@ -40,8 +40,6 @@ pub struct Settings {
     pub size_slope: f64,
     pub pulls_from: f64,
     pub light_pulls_every: usize,
-    pub group_angle: f64,
-    pub card_from: f64,
     pub star_mass: f64,
     pub disk_mass: f64,
     pub disk_slope: f64,

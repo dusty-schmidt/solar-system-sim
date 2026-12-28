@@ -12,6 +12,8 @@ const TOLERANCE: f64 = 1e-10;
 /// How close two bodies must get to count as passing, in close distances, and the same for the list made in advance (`find_nearby`).
 const MARGIN: f64 = 1.2;
 const LOOK_AHEAD: f64 = 1.3;
+/// The `reach` of two bodies together is about their close distance or more. With this much to spare it is never less, even next to a giant.
+const SPARE: f64 = 1.3;
 /// Position and velocity of one body.
 type Numbers = [f64; 6];
 
@@ -36,6 +38,15 @@ struct Pair {
     second_mass: f64,
     near: f64,
     touching: f64, // the two radii together
+}
+
+/// The distances from the star that a body may get to in a step.
+struct Ring {
+    from: f64,
+    to: f64,
+    reach: f64, // within which something is close to it
+    room: f64,  // within which it may touch it
+    body: usize,
 }
 
 /// Where one body was as seen from another, at the start and the end of the short time in which they touched.
@@ -79,58 +90,47 @@ impl Sim {
     /// velocities and masses a little, so this looks somewhat wider than `find_groups` and `find_hits`, which then pick from this list.
     /// Only among `bodies`, whose numbers must go up.
     pub fn find_nearby(&self, bodies: &[usize], years: f64) -> Vec<(usize, usize)> {
-        // For this moment the bodies are taken to go straight on. In truth their orbits bend, and near the star that is a lot: by this much.
-        let bend = |i: usize| G * self.star_mass / dot(self.position[i], self.position[i]) * years * years / 2.0;
-        let room: Vec<f64> = bodies.par_iter().with_min_len(BATCH).map(|&i| LOOK_AHEAD * (self.radius(self.mass[i]) + bend(i))).collect();
+        let room = self.room(bodies, years);
         let boxes = self.reach_boxes(bodies, years, &room);
-        crate::probe::add("nearby: calls (count/1000)", 1e-3);
-        let pairs = find_pairs(&boxes, |a, b| {
-            let (i, j) = (bodies[a], bodies[b]);
-            let closest = self.closest(i, j, years);
-            closest < room[a] + room[b] || (self.pull_on_each_other(i, j) && closest < LOOK_AHEAD * self.close_distance(i, j))
-        });
-        crate::probe::add("nearby: pairs found (count/1000)", pairs.len() as f64 / 1e3);
+        let pairs = find_pairs(&boxes, |a, b| self.may_meet(bodies[a], bodies[b], room[a] + room[b], years));
         pairs.into_iter().map(|(a, b)| (bodies[a], bodies[b])).collect()
     }
 
-    /// The same near the star, where paths bend so much that a box around a straight one takes in half the inner disk. But two bodies can only meet if their
-    /// distances from the star do, so here they are put in the order of that, and each is compared with those that follow until one is too far out.
+    /// The same for bodies near the star. Paths bend so much there that boxes around straight ones cover half of the inner disk, and nearly all overlap. But two
+    /// bodies can only meet if they get to the same distance from the star. So they are sorted by that, and each is compared with the next ones until
+    /// one stays too far out.
     pub fn find_nearby_star(&self, bodies: &[usize], years: f64) -> Vec<(usize, usize)> {
-        struct Ring {
-            from: f64,
-            to: f64,
-            reach: f64,
-            body: usize,
-        }
-        let ring = |&i: &usize| {
-            let distance = length(self.position[i]);
-            let reach = self.radial_reach(i, distance, years);
-            Ring { from: distance - reach, to: distance + reach, reach: 1.1 * self.reach(i), body: i }
+        let ring = |(&body, room): (&usize, f64)| {
+            let distance = length(self.position[body]);
+            let reach = SPARE * self.reach(body);
+            let covers = self.radial_reach(body, distance, years) - self.reach(body) + reach;
+            Ring { from: distance - covers, to: distance + covers, reach, room, body }
         };
-        let mut rings: Vec<Ring> = bodies.par_iter().with_min_len(BATCH).map(ring).collect();
-        rings.par_sort_unstable_by(|a, b| a.from.total_cmp(&b.from).then(a.body.cmp(&b.body)));
+        let mut rings: Vec<Ring> = bodies.iter().zip(self.room(bodies, years)).map(ring).collect();
+        rings.sort_unstable_by(|a, b| a.from.total_cmp(&b.from).then(a.body.cmp(&b.body)));
+        let of_one = |(k, a): (usize, &Ring)| -> Vec<(usize, usize)> {
+            let next = rings[k + 1..].iter().take_while(|b| b.from <= a.to);
+            // Most pairs are far out of reach. That is quick to see, and saves the cube root in `close_distance`.
+            let in_reach = |b: &&Ring| self.closest(a.body, b.body, years) < (a.room + b.room).max(a.reach + b.reach);
+            let meet = next.filter(in_reach).filter(|b| self.may_meet(a.body, b.body, a.room + b.room, years));
+            meet.map(|b| (a.body.min(b.body), a.body.max(b.body))).collect()
+        };
+        let mut pairs: Vec<(usize, usize)> = rings.par_iter().enumerate().with_min_len(32).flat_map_iter(of_one).collect();
+        pairs.sort_unstable();
+        pairs
+    }
+
+    /// Whether two bodies come within `room` or their close distance, if both go straight on.
+    fn may_meet(&self, i: usize, j: usize, room: f64, years: f64) -> bool {
+        let closest = self.closest(i, j, years);
+        closest < room || (self.pull_on_each_other(i, j) && closest < LOOK_AHEAD * self.close_distance(i, j))
+    }
+
+    /// How near something must come to each body to touch it, perhaps. For this moment the bodies are taken to go straight on. In truth their orbits bend, and
+    /// near the star that is a lot, so that is added.
+    fn room(&self, bodies: &[usize], years: f64) -> Vec<f64> {
         let bend = |i: usize| G * self.star_mass / dot(self.position[i], self.position[i]) * years * years / 2.0;
-        let room: Vec<f64> = rings.iter().map(|r| LOOK_AHEAD * (self.radius(self.mass[r.body]) + bend(r.body))).collect();
-        let of_one = |a: usize| {
-            let (rings, room) = (&rings, &room);
-            let near = move |&b: &usize| {
-                let (i, j) = (rings[a].body, rings[b].body);
-                let apart = subtract(self.position[j], self.position[i]);
-                let closest = closest_approach(apart, subtract(self.velocity[j], self.velocity[i]), years);
-                let squared = dot(closest, closest);
-                // Most are out of reach. That is quick to see, and saves the cube root in `close_distance`.
-                if squared > (room[a] + room[b]).max(rings[a].reach + rings[b].reach).powi(2) {
-                    return false;
-                }
-                let closest = squared.sqrt();
-                closest < room[a] + room[b] || (self.pull_on_each_other(i, j) && closest < LOOK_AHEAD * self.close_distance(i, j))
-            };
-            let pair = move |b: usize| (rings[a].body.min(rings[b].body), rings[a].body.max(rings[b].body));
-            (a + 1..rings.len()).take_while(move |&b| rings[b].from <= rings[a].to).filter(near).map(pair)
-        };
-        let mut found: Vec<(usize, usize)> = (0..rings.len()).into_par_iter().with_min_len(32).flat_map_iter(of_one).collect();
-        found.sort_unstable();
-        found
+        bodies.par_iter().with_min_len(BATCH).map(|&i| LOOK_AHEAD * (self.radius(self.mass[i]) + bend(i))).collect()
     }
 
     /// How far a body reaches to be close to another one, if that reaches as far as it does itself.

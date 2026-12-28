@@ -54,7 +54,7 @@ impl Sim {
         let mut involved: Vec<usize> = hits.iter().flat_map(|&(i, j, _)| [i, j]).collect();
         involved.sort_unstable();
         involved.dedup();
-        let before = crate::probe::time("collide: books", || self.energy_and_spin_of(&involved));
+        let before = self.energy_and_spin_of(&involved);
 
         let mut gone = vec![false; self.count()];
         for (i, j, (start, end)) in hits {
@@ -84,13 +84,13 @@ impl Sim {
         }
         involved.extend(gone.len()..self.count()); // the pieces
         gone.resize(self.count(), false);
-        crate::probe::time("collide: remove", || self.remove(&gone));
+        self.remove(&gone);
         self.changes += 1;
 
         // The lists are shorter now, so a body has moved up by the number of bodies gone before it.
         let gone_before = |i: usize| gone[..i].iter().filter(|&&g| g).count();
         let left: Vec<usize> = involved.iter().filter(|&&i| !gone[i]).map(|&i| i - gone_before(i)).collect();
-        let after = crate::probe::time("collide: books", || self.energy_and_spin_of(&left));
+        let after = self.energy_and_spin_of(&left);
         self.books.explain(before, after);
     }
 
