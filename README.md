@@ -5,7 +5,7 @@ they collide, merge and grow, and the biggest can pull in gas and become giants.
 An engine written in Rust does the calculating, with gravity on the graphics card if there is one. You watch in a browser, on as many devices as you like.
 The code is meant to be learned from: [GUIDE.md](GUIDE.md) is the way in.
 
-![A gas giant and its details window, with its moons on their orbits, and the list of planets at the left](docs/screenshot.png)
+![A disk of rubble grows into planets, and the view flies to a molten planet, a world with seas, and a gas giant with moons](docs/demo.webp)
 
 ## Run it
 
