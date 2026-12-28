@@ -10,17 +10,18 @@ import { paintBody } from './surfaces.js';
 
 // Sizes are for the eye. At true scale the star would be a tenth of a pixel wide, and nothing else could be seen. But the order is right: the
 // star is the largest by far, and Jupiter comes next.
-// The star grows and shrinks with the zoom, and leaves the empty middle of the disk open, so that the inner bodies are clear of it and its light.
-// From far away the empty middle is too small for that, and the star covers it. Far zoomed in it grows more slowly than the distances around it, and gets
-// close to its true size.
-const STAR = 0.62, SMALLEST_STAR = 4.5; // its radius, as part of the empty middle; and in page pixels
-const COVERS = 14; // up to this radius in page pixels it may be wider than the empty middle
+// The star grows and shrinks with the zoom. Close enough, it leaves the empty middle of the disk open, so that the inner bodies are clear of it and its
+// light. From farther away it covers the innermost ones: it has to stay large, or there would be no room for sizes between it and the smallest dots.
+// Far zoomed in it grows more slowly than the distances around it, and gets close to its true size.
+const STAR = 0.62; // its radius, as part of the empty middle
+const SMALLEST_STAR = 8, STAR_PART = 0.014; // but at least this in page pixels, and at least this part of the shorter side of the view
+const COVERS = 22; // up to this radius in page pixels it may be wider than the empty middle
 const SLOWER = 30; // from this radius on, in page pixels, it grows only as the square root of the zoom
 const GLOW = 2; // how far the light around it reaches, in star radii
 const WIDE = 0.5; // AU. The other bodies are drawn as large as if the empty middle were at least this wide
 const slower = r => r < SLOWER ? r : Math.sqrt(r * SLOWER);
-const sizeOfAll = (rIn, scale) => slower(Math.max(SMALLEST_STAR, STAR * Math.max(rIn, WIDE) * scale));
-const starRadius = (rIn, scale) => Math.min(sizeOfAll(rIn, scale), Math.max(COVERS, slower(STAR * rIn * scale)));
+const sizeOfAll = (rIn, scale, side) => slower(Math.max(SMALLEST_STAR, STAR_PART * side, STAR * Math.max(rIn, WIDE) * scale));
+const starRadius = (rIn, scale, side) => Math.min(sizeOfAll(rIn, scale, side), Math.max(COVERS, slower(STAR * rIn * scale)));
 const FULL = 26; // star radius at which the other bodies stop growing along, or they would cover their neighbours
 // From close by they grow again, so that there is something to look at. More slowly than the distances, so that a planet lets go of its moons.
 const CLOSE = 1500, GROW = 0.7; // from how many pixels per AU on, and with which power of the zoom
@@ -28,17 +29,20 @@ const LARGEST = 150; // radius in page pixels
 const CLEAR = 0.5; // a planet fills at most this part of the way to its innermost moon
 const LOOK = 80, LOOK_PART = 0.17; // radius of a planet that is looked at from close by: in page pixels, and at most as part of the view
 const JUPITER = 0.4, JUPITER_MASS = 318 * EARTH; // radius of a body of this mass, in star radii (really 0.1)
-const FLATTER = 0.2; // radius grows as mass to this power (really about a third), or small bodies would vanish next to large ones
-const SMALLEST = 0.75; // radius in page pixels
-// Zoomed out so far that the star has its smallest size, the smallest dots shrink a little too, or a crowded disk would run together.
-const FINEST = 0.6; // and this is the least of SMALLEST that is left
-const smallestDot = (rIn, scale) => SMALLEST * Math.min(1, Math.max(FINEST, Math.sqrt(STAR * Math.max(rIn, WIDE) * scale / SMALLEST_STAR)));
+const FLATTER = 0.25; // radius grows as mass to this power (really about a third), or small bodies would vanish next to large ones
+const SMALLEST = 0.4; // page pixels that every body gets on top of that, so that the lightest can be seen and the next heavier ones still look larger
+// Zoomed out far, this shrinks a little, or a crowded disk would run together.
+const CROWDED = 15, FINEST = 0.7; // from how many pixels per AU on; and the least of SMALLEST that is left
+const smallestDot = scale => SMALLEST * Math.min(1, Math.max(FINEST, Math.sqrt(scale / CROWDED)));
 // What sets a planet apart from the small bodies: it is at least this many times larger than the smallest dot, is brighter, has a thin
-// dark ring that keeps it apart from a crowd behind it, and has a day and a night side once it is large enough on the screen. Small bodies are dimmer. A body gets there little by little as it grows, from a tenth of a planet's mass on.
-const PLANET = 2.3, RING = 0.8; // smallest radius in smallest dots; width of the ring in page pixels
+// dark ring that keeps it apart from a crowd behind it, and has a day and a night side once it is large enough on the screen. Small bodies are dimmer.
+// A body gets there little by little as it grows, from half a planet's mass on. No body starts out heavier than that (`grown_mass` in
+// engine/src/settings.rs), so nothing looks like a planet from the start.
+const PLANET = 4.2, RING = 0.8; // smallest radius in smallest dots; width of the ring in page pixels
+const GROWING = 0.5; // the part of a planet's mass from which on a body begins to look like one
 const DULL = 0.65; // brightness of the small bodies
 const DIM = 0.3; // brightness of all others while some bodies are highlighted
-const planetLike = (mass, planet) => { const t = Math.min(1, Math.max(0, 1 + Math.log10(mass / planet))); return t * t * (3 - 2 * t); };
+const planetLike = (mass, planet) => { const t = Math.min(1, Math.max(0, 1 - Math.log(mass / planet) / Math.log(GROWING))); return t * t * (3 - 2 * t); };
 const bodyRadius = mass => JUPITER * Math.min(1, (mass / JUPITER_MASS) ** FLATTER);
 const LOOKS = ['m', 'gas', 'origin', 'glow', 'temperature', 'air', 'sea', 'ice']; // a body with the same of all these looks the same
 const SKY = [5, 7, 13].map(v => v / 255); // the background
@@ -53,7 +57,7 @@ const PLACE = `
   void main() {
     gl_Position = vec4((place - center) * zoom, 0.0, 1.0);
     float radius = body.x, planet = body.y;
-    size = min(largest, max(smallest * mix(1.0, PLANET, planet), radius * full));
+    size = min(largest, max(smallest * mix(1.0, PLANET, planet), smallest + radius * full));
     pixels = 2.0 * (size + ring) + 1.0;
     gl_PointSize = pixels;
     grown = planet; tint = light * mix(color * DULL, mix(color, vec3(1.0), 0.12), planet);
@@ -129,7 +133,8 @@ export class Renderer {
     if (this.masses !== f.m || this.iceLine !== f.cfg.iceLine) this.sendLooks(f);
     const lit = highlighted(f, view);
     this.sendLight(f, lit);
-    const { bodies, star } = this, starSize = starRadius(f.cfg.rIn, camera.scale), full = this.fullSize(f, camera, sizeOfAll(f.cfg.rIn, camera.scale)), smallest = smallestDot(f.cfg.rIn, camera.scale);
+    const { bodies, star } = this, side = Math.min(width, height), starSize = starRadius(f.cfg.rIn, camera.scale, side);
+    const full = this.fullSize(f, camera, sizeOfAll(f.cfg.rIn, camera.scale, side)), smallest = smallestDot(camera.scale);
     const zoom = [2 * camera.scale / width, 2 * camera.scale / height];
     this.send('place', f.pos, gl.STREAM_DRAW);
     gl.clear(gl.COLOR_BUFFER_BIT);
@@ -143,7 +148,7 @@ export class Renderer {
     gl.uniform2f(star.center, camera.cx, camera.cy); gl.uniform2f(star.zoom, ...zoom);
     gl.uniform2f(star.screen, w, h); gl.uniform1f(star.star, starSize * sharpness);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    const text = this.text, radius = i => Math.min(largest, Math.max(smallest * (f.m[i] >= f.planet ? PLANET : 1), full * this.radius[i]));
+    const text = this.text, radius = i => Math.min(largest, Math.max(smallest * (f.m[i] >= f.planet ? PLANET : 1), smallest + full * this.radius[i]));
     text.setTransform(sharpness, 0, 0, sharpness, 0, 0); text.clearRect(0, 0, width, height);
     drawLabels(text, f, view, width, height, radius, lit);
     this.drawnRadius = radius; // for clicks
@@ -189,13 +194,13 @@ export class Renderer {
       if (known && j >= 0 && LOOKS.every(name => known.of[name][j] === f[name][i])) {
         for (const name in lists) { const list = lists[name], wide = list.length / n; for (let k = 0; k < wide; k++) list[wide * i + k] = known.lists[name][wide * j + k]; }
       } else {
-        const planet = f.m[i] > 0.1 * f.planet ? planetLike(f.m[i], f.planet) : 0, { land, all } = bodyColors(f, i, planet);
+        const planet = planetLike(f.m[i], f.planet), { land, all } = bodyColors(f, i, planet);
         lists.body.set([bodyRadius(f.m[i]), planet], 2 * i);
         lists.land.set(land, 3 * i); lists.color.set(all, 3 * i);
         lists.look.set([f.glow[i], f.air[i], f.sea[i], f.ice[i]], 4 * i);
         lists.sort.set([gassy(f.gas[i] / f.m[i]), veiled(f.air[i] / 255, 10 * f.temperature[i]), chance(f.id[i], 5)].map(v => 255 * v), 3 * i); // the last makes its pattern its own
       }
-      (f.m[i] > 0.1 * f.planet ? large : small).push(i);
+      (f.m[i] > GROWING * f.planet ? large : small).push(i);
     }
     this.masses = f.m; this.iceLine = f.cfg.iceLine; this.looks = { of: f, lists }; this.radius = lists.body.filter((_, k) => k % 2 === 0);
     for (const name in lists) this.send(name, lists[name], this.gl.STATIC_DRAW);
