@@ -31,9 +31,32 @@ Since 1.28 the mass that takes follows from how much still falls onto it.
   gets 18%, with much smaller building blocks (Emsenhuber et al. 2021).
 - The new rule makes no clear difference: single systems go either way, and one run per seed cannot tell more.
 - It takes a heavy disk. All giants came from the 9 of the 60 disks with more than 200 Earth masses of solids.
+- Version 1.29 has 1.4 times fewer solids and a snow line that moves less with the star (PHYSICS.md). Of the 21 systems tried again with 500 bodies, among them all of the 60 with more than 100 Earth masses, 5 have a giant (34, 37, 38, 40, 53). Seeds 5 and
+  42 lost theirs. The lighter 39 were not all repeated; none of them had a giant before, when they were heavier.
 - With a fixed 3 Earths instead of 10, 7 of 10 of these systems made giants with 500 bodies, and 4 of 8 with 1,500. But 3 would be chosen by hand, and cores that light cool too slowly to get there while rock still falls.
 - With fewer bodies each one starts heavier, and that is a head start. So compare systems only at the same number of bodies.
 - 5,000 bodies: three tries, none finished within 20 minutes.
+
+## Pebbles, tried and left out
+Real cores also catch pebbles that drift inwards through the gas. A trial on the disks of version 1.29 took part of the solids as pebbles, out of the same total, and let cores catch them by published formulas: the supply from Lambrechts & Johansen 2014
+(arXiv:1408.6094), the share that a planet catches from Liu & Ormel 2018 (arXiv:1803.06149) and its second part, and the mass at which it pushes them back from Bitsch et al. 2018 (arXiv:1801.02341). 500 bodies, eight heavy disks, giants in Jupiters:
+
+| seed | solids (Earths) | no pebbles | half pebbles | 90% pebbles |
+|---|---|---|---|---|
+| 4 | 155 | none | none | none |
+| 5 | 199 | none | 0.1, 0.6 | 4.2 |
+| 9 | 119 | none | none | none |
+| 36 | 154 | none | none | none |
+| 37 | 138 | 1.6, 5.4 | 0.2 | not finished in 25 minutes |
+| 38 | 572 | 1.0, 1.2 | none | 0.2, 0.1 |
+| 40 | 232 | 0.7, 0.4 | none | 0.2, 3.1 |
+| 53 | 601 | 7 giants | 8 | 7 |
+
+- No clear change: 4 of 8 systems with a giant without pebbles, 3 with half, and 4 of the 7 that finished with 90%.
+- In this table every starting body catches pebbles. But each stands for many small ones, which are too light to catch any. If only bodies that have clearly grown count, nothing is caught at all (2 systems tried): the pebbles drift past before there are any.
+  So the result hangs on how to read the starting bodies, which are far too heavy for this question.
+- The share of pebbles is not known either. A study that varied it found fewer giants with a mix than with pebbles or larger bodies alone (Kessler & Alibert 2023, arXiv:2304.12788).
+- Worth another try once runs can start with bodies of about 0.0003 Earths, from where pebbles begin to count (Drazkowska et al. 2022, arXiv:2203.09759).
 
 ## How heavy giants get
 The table above is from before version 1.14, when gas growth stopped at 318 Earth masses. Since then the gas flow and the gap decide (PHYSICS.md). One core of 12 Earth masses alone, at 5 AU:
