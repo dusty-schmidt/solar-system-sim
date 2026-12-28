@@ -98,6 +98,20 @@ impl Sim {
         pulls.iter().sum()
     }
 
+    /// A copy with only what `unexplained` needs, so that another thread can work it out while the run goes on (check.rs).
+    pub fn copy_for_books(&self) -> Sim {
+        Sim {
+            position: self.position.clone(),
+            velocity: self.velocity.clone(),
+            mass: self.mass.clone(),
+            star_mass: self.star_mass,
+            gas: self.gas.clone(),
+            late: self.late,
+            books: self.books.clone(),
+            ..Sim::empty(self.settings.clone(), None)
+        }
+    }
+
     /// Energy and spin that changed without a reason, as a share of what there was at the start.
     pub fn unexplained(&self) -> (f64, f64) {
         let (now, start, explained) = (self.energy_and_spin(), self.books.start, self.books.explained);

@@ -4,6 +4,7 @@ pub mod auto;
 pub mod biography;
 pub mod breaking;
 pub mod card;
+pub mod check;
 pub mod climate;
 pub mod climate_fits;
 pub mod close_passes;

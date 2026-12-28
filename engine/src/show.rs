@@ -3,6 +3,7 @@
 //! a slow phone cannot hold up the simulation.
 use crate::auto::{Auto, HOLD_SECONDS, Meetings, RACE, settled};
 use crate::card::Card;
+use crate::check::Check;
 use crate::disk::Random;
 use crate::draw::{draw, new_seed};
 use crate::picture::{Body, Look, Picture, Screen, pack};
@@ -22,6 +23,7 @@ const PICTURE_EVERY: Duration = Duration::from_millis(50);
 const LOOKS_EVERY: Duration = Duration::from_secs(1);
 /// Slowest and fastest speed to ask for, in simulated years per second. No computer reaches the fastest, so it means: as fast as possible.
 const SPEEDS: (f64, f64) = (1e-4, RACE);
+const DIAGNOSTICS_EVERY: Duration = Duration::from_secs(1);
 const DETAIL_EVERY: Duration = Duration::from_secs(1);
 const SAVE_EVERY: Duration = Duration::from_secs(300);
 
@@ -113,6 +115,7 @@ pub struct Show {
     card: Option<Card>, // while it is not in use, because the processor is faster
     compared_at: usize, // number of bodies when the two were last compared
 
+    check: Check, // of energy and spin
     diagnostics: Value,
     diagnostics_next: Instant,
     detail_next: Instant,
@@ -155,6 +158,7 @@ impl Show {
             progress: Progress { since: now, year: 0.0, late: false, speed: None },
             card,
             compared_at: 0,
+            check: Check::new(),
             diagnostics: Value::Null,
             diagnostics_next: now,
             detail_next: now,
@@ -196,6 +200,10 @@ impl Show {
             if self.memory.playing {
                 self.play(passed);
             }
+            if self.check.update(&self.sim) {
+                self.diagnostics_next = Instant::now();
+                outdated = true;
+            }
             outdated |= self.memory.playing || asked;
             if outdated && Instant::now() >= next_picture {
                 next_picture = Instant::now() + PICTURE_EVERY;
@@ -223,6 +231,7 @@ impl Show {
             }),
             Request::Play { value } => {
                 self.memory.playing = value;
+                self.check.hurry();
                 self.diagnostics_next = Instant::now(); // no newer ones come during a pause, so these have to be right
                 self.save();
                 Ok(())
@@ -287,6 +296,7 @@ impl Show {
         self.compared_at = 0;
         self.error = None;
         self.bodies_changes = usize::MAX;
+        self.check.forget();
         self.diagnostics_next = Instant::now();
         self.save();
     }
@@ -361,6 +371,9 @@ impl Show {
         let mut fastest = [f64::INFINITY; 2];
         let every = self.sim.settings.light_pulls_every; // some steps have more pulls than others, so time a whole round
         for _ in 0..5 {
+            if 2.0 * fastest[1] < fastest[0] {
+                break; // clear already, and with many bodies every round holds up the run
+            }
             for time in &mut fastest {
                 let clock = Instant::now();
                 for _ in 0..every {
@@ -400,10 +413,8 @@ impl Show {
     fn make_picture(&mut self) {
         let sim = &self.sim;
         if Instant::now() >= self.diagnostics_next {
-            // Adding up the energy takes long with many bodies. Spend at most a thirtieth of the time on it.
-            let clock = Instant::now();
-            self.diagnostics = sim.diagnostics();
-            self.diagnostics_next = Instant::now() + (30 * clock.elapsed()).max(Duration::from_secs(1));
+            self.diagnostics_next = Instant::now() + DIAGNOSTICS_EVERY;
+            self.diagnostics = sim.diagnostics(self.check.found);
         }
         let changed = self.bodies_changes != sim.changes;
         if changed {
@@ -455,14 +466,14 @@ impl Show {
 }
 
 impl Sim {
-    fn diagnostics(&self) -> Value {
-        let (energy, spin) = self.unexplained();
+    /// `unexplained` is what the last check found, if there was one.
+    fn diagnostics(&self, unexplained: Option<(f64, f64)>) -> Value {
         let moons = self.history.moons.values().filter(|moon| moon.lasting(self.time)).count();
         json!({
             "mergers": self.mergers, "hitRuns": self.bounces, "broken": self.history.breaks.len(), "accreted": self.fallen, "flung": self.history.flung.len(), "starMass": self.star_mass,
             "diskMass": self.mass.iter().sum::<f64>(), "iceMass": self.matter.iter().map(|m| m.ice).sum::<f64>(),
             "gasMass": self.matter.iter().map(|m| m.gas).sum::<f64>(), "gasLeft": self.gas.left, "moons": moons,
-            "largest": self.mass.iter().copied().fold(0.0, f64::max), "planets": self.planet_list(), "dE": energy, "dL": spin,
+            "largest": self.mass.iter().copied().fold(0.0, f64::max), "planets": self.planet_list(), "dE": unexplained.map(|(energy, _)| energy), "dL": unexplained.map(|(_, spin)| spin),
             "gravity": self.card.as_ref().map_or(format!("{} processor threads", rayon::current_num_threads()), |c| c.name.clone()),
         })
     }
@@ -530,6 +541,29 @@ mod tests {
         show.make_picture();
         std::fs::remove_dir_all(&folder).unwrap();
         assert_eq!(show.diagnostics["mergers"], show.sim.mergers);
+    }
+
+    #[test]
+    fn the_books_are_checked_on_the_side() {
+        let folder = std::env::temp_dir().join(format!("solar-engine-check-{}", std::process::id()));
+        let mut show = show_in(&folder);
+        let check = |show: &mut Show| {
+            let end = Instant::now() + Duration::from_secs(20);
+            while !show.check.update(&show.sim) {
+                assert!(Instant::now() < end, "no answer");
+                std::thread::sleep(Duration::from_millis(1));
+            }
+        };
+        check(&mut show);
+        assert_eq!(show.check.found, Some(show.sim.unexplained()), "the copy has all it takes");
+        show.sim.step();
+        show.answer(Message { viewer: 0, request: Request::Play { value: false }, answer: channel().0 });
+        check(&mut show); // for a pause it does not wait
+        assert_eq!(show.check.found, Some(show.sim.unexplained()));
+        let sim = Sim::new(show.sim.settings.clone(), None);
+        show.replace(sim);
+        std::fs::remove_dir_all(&folder).unwrap();
+        assert!(show.check.found.is_none(), "another run has not been checked yet");
     }
 
     #[test]

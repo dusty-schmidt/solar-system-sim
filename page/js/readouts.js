@@ -71,12 +71,12 @@ function row(...cells) {
 }
 
 function showNumbers(f, drawn) {
-  const d = f.diag, mass = m => num(millionths(m, d.starMass));
+  const d = f.diag, mass = m => num(millionths(m, d.starMass)), error = share => share?.toExponential(1) ?? '…'; // not checked yet
   const groups = {
     'What became of them': [['merged', d.mergers], ['bounced off', d.hitRuns], ['broke', d.broken], ['fell into the star', d.accreted], ['flung out', d.flung]],
     'Mass, in millionths of the star': [['star (1 = usual)', d.starMass.toFixed(6)], ['solids at the start', `${mass(f.cfg.diskMass)} (usual ${num(millionths(SETTINGS.diskMass.default, 1))})`], ['all bodies', mass(d.diskMass)], ['heaviest body', mass(d.largest)], ['ice in them', `${(100 * d.iceMass / d.diskMass).toFixed(1)}%`], ['gas in them', mass(d.gasMass)],
       ['gas around the star', mass(d.gasLeft)], ['it fades in about', `${(+f.cfg.gasTau.toPrecision(2)).toLocaleString('en')} years`]],
-    'The computing': [['energy error', d.dE.toExponential(1)], ['spin error', d.dL.toExponential(1)], ['gravity by', d.gravity], ...(drawn ? [['drawn', drawn]] : [])],
+    'The computing': [['energy error', error(d.dE)], ['spin error', error(d.dL)], ['gravity by', d.gravity], ...(drawn ? [['drawn', drawn]] : [])],
   };
   $('numbers').replaceChildren(...Object.entries(groups).flatMap(([title, lines]) => {
     const heading = document.createElement('th');

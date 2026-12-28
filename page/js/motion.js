@@ -3,8 +3,9 @@
 // What is on screen runs a little behind, so that the next picture is there in time, also when the connection stutters.
 import { matching } from './engine.js';
 
-const BEHIND = [0.45, 2]; // seconds: usually, and at most, while pictures come irregularly
+const BEHIND = [0.45, 6]; // seconds: usually, and at most, while pictures come seldom (one per 2 seconds with 50,000 bodies) or irregularly
 const LOST = 3; // seconds; farther behind than this, jump ahead
+const SLOWEST = 0.5; // share of the speed, while a longer wait is being prepared for: going on slowly looks better than standing still
 const TURN = 2 * Math.PI;
 
 export class Motion {
@@ -29,8 +30,8 @@ export class Motion {
     const wanted = newest.shown + speed * ((now - this.arrived) / 1000 - this.behind);
     this.before = now;
     if (!newest.playing) this.year = newest.shown;
-    else if (this.year === null || Math.abs(wanted - this.year) > LOST * speed) this.year = wanted;
-    else this.year += speed * seconds + (wanted - this.year) * Math.min(1, seconds); // run on, and make up for differences slowly
+    else if (this.year === null || wanted - this.year > LOST * speed) this.year = wanted;
+    else this.year += Math.max(SLOWEST * speed * seconds, speed * seconds + (wanted - this.year) * Math.min(1, seconds)); // run on, and make up for differences slowly
     this.year = Math.min(newest.shown, Math.max(first.shown, this.year));
 
     while (this.pictures.length > 2 && this.pictures[1].shown < this.year) this.pictures.shift();

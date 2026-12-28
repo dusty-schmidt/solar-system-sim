@@ -68,7 +68,7 @@ pub struct Sim {
 }
 
 /// Checks that nothing is lost. Energy and spin (angular momentum) may only change for a reason, such as a collision.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Books {
     pub start: [f64; 4],     // energy, then spin around x, y and z
     pub explained: [f64; 4], // changes since the start that have a reason
