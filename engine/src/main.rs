@@ -141,6 +141,7 @@ fn measure(mut options: Options, card: Option<Card>) {
         sim.step();
     }
     sim.seconds = Seconds::default();
+    solar_engine::probe::SPENT.lock().unwrap().clear();
     let clock = Instant::now();
     for _ in 0..steps {
         sim.step();
@@ -154,6 +155,9 @@ fn measure(mut options: Options, card: Option<Card>) {
     print!("  gravity {:.3}, close passes {:.3}, ", per_step(s.gravity), per_step(s.close_passes));
     print!("collisions {:.3}, orbits {:.3}, ", per_step(s.collisions), per_step(s.orbits));
     println!("gas {:.3}", per_step(s.gas));
+    for (name, seconds) in solar_engine::probe::SPENT.lock().unwrap().iter() {
+        println!("    {name}: {:.3}", per_step(*seconds));
+    }
     println!("  year {:.2}: {} bodies left", sim.time, sim.count());
     println!(
         "  {} mergers, {} bounces, {} broken, {} fell into the star, {} flung out",

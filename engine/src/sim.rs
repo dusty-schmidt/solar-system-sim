@@ -16,6 +16,7 @@ use crate::gas::{Gas, rain_of};
 use crate::history::History;
 use crate::late::Late;
 use crate::materials::Matter;
+use crate::probe;
 use crate::settings::*;
 use crate::vectors::*;
 use std::time::Instant;
@@ -156,7 +157,7 @@ impl Sim {
     /// Moves everything forward by one step.
     pub fn step(&mut self) {
         let step = self.step_length();
-        self.choose_inner();
+        probe::time("choose inner", || self.choose_inner());
         let (inner, outer): (Vec<usize>, Vec<usize>) = (0..self.count()).partition(|&i| self.inner[i]);
         let nearby = std::mem::take(&mut self.nearby);
         let nearby: Vec<(usize, usize)> = nearby.into_iter().filter(|&(i, j)| !self.inner[i] && !self.inner[j]).collect();
@@ -171,9 +172,9 @@ impl Sim {
         self.steps += 1;
 
         let clock = Instant::now();
-        self.collide(&nearby);
+        probe::time("outer collide", || self.collide(&nearby));
         self.seconds.collisions += clock.elapsed().as_secs_f64();
-        let star = self.move_inner(step, outside);
+        let star = probe::time("inner, all", || self.move_inner(step, outside));
         let clock = Instant::now();
         let outer: Vec<usize> = (0..self.count()).filter(|&i| !self.inner[i]).collect();
         self.star_moved(&outer, subtract(star, first_half));
@@ -181,7 +182,7 @@ impl Sim {
         self.seconds.collisions += clock.elapsed().as_secs_f64();
 
         let clock = Instant::now();
-        self.find_pulls();
+        probe::time("outer pulls, all", || self.find_pulls());
         self.seconds.gravity += clock.elapsed().as_secs_f64();
         self.push(step / 2.0);
 
@@ -189,12 +190,14 @@ impl Sim {
         self.drag(step);
         self.gas(step);
         self.seconds.gas += clock.elapsed().as_secs_f64();
-        self.cool();
-        self.work_out_climates();
-        self.breathe();
-        self.record_growth();
-        self.record_moons();
-        self.look_for_late_stage();
+        probe::time("cool, climate, records", || {
+            self.cool();
+            self.work_out_climates();
+            self.breathe();
+            self.record_growth();
+            self.record_moons();
+            self.look_for_late_stage();
+        });
     }
 
     /// Moves these bodies as if there were no others: most along their orbits, and the difficult ones in small steps. `nearby` lists the pairs of them that

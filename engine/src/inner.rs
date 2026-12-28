@@ -5,6 +5,7 @@
 //! in one usual step, so that comes in usual steps (gravity.rs, and `star_moves_by` below). Steps of different length for different
 //! forces are an old idea (Duncan, Levison & Lee 1998, AJ 116, 2067).
 use crate::close_passes::STRETCHED;
+use crate::probe;
 use crate::settings::G;
 use crate::sim::Sim;
 use crate::vectors::*;
@@ -136,11 +137,13 @@ impl Sim {
             self.push_inner(&bodies, &pulls, short / 2.0);
             bodies.iter().for_each(|&i| self.previous[i] = self.position[i]);
             star = along(star, 0.5, self.moves_star(&bodies, short));
-            self.move_all(short, &bodies, &nearby, outside);
+            probe::time("inner move", || self.move_all(short, &bodies, &nearby, outside));
+            probe::add("short steps (count/1000)", 1e-3);
             star = along(star, 0.5, self.moves_star(&bodies, short));
 
             let clock = Instant::now();
-            self.collide(&nearby);
+            probe::time("inner collide", || self.collide(&nearby));
+            probe::add("inner bodies (count/step/1000)", bodies.len() as f64 / self.short_steps as f64 / 1e3);
             self.fall_into_star(short);
             self.seconds.collisions += clock.elapsed().as_secs_f64();
 
@@ -154,8 +157,8 @@ impl Sim {
     /// Which of these bodies may meet in the next `years`, and how they pull on each other.
     fn look_around(&mut self, bodies: &[usize], years: f64, light_weight: f64) -> (Vec<(usize, usize)>, Vec<Vector>) {
         let clock = Instant::now();
-        let nearby = self.find_nearby(bodies, years);
-        let pulls = self.pulls_among(bodies, &nearby, light_weight);
+        let nearby = probe::time("inner nearby", || self.find_nearby(bodies, years));
+        let pulls = probe::time("inner pulls", || self.pulls_among(bodies, &nearby, light_weight));
         self.seconds.gravity += clock.elapsed().as_secs_f64();
         (nearby, pulls)
     }

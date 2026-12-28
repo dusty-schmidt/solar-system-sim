@@ -6,6 +6,7 @@
 //! - of or on a heavy body: in every step
 //! - between two light bodies farther apart, by far the most pairs: every 4th step, and then it counts 4 times (setting `lightPullsEvery`).
 //!   In four steps of 0.01 years those hardly change. Energy is kept as well as before (the idea is from Saha & Tremaine 1994, AJ 108, 1962).
+use crate::probe;
 use crate::settings::*;
 use crate::sim::Sim;
 use crate::vectors::*;
@@ -22,9 +23,10 @@ impl Sim {
         let years = self.step_length();
         let softening = self.settings.softening;
         if let Some(card) = &mut self.card {
-            card.start(&self.position, &self.mass, self.star_mass, softening, &ranks);
-            self.nearby = self.find_nearby(&outer, years); // while the card is busy
-            self.card.as_mut().unwrap().finish(&ranks, &mut self.pull);
+            probe::time("card start", || card.start(&self.position, &self.mass, self.star_mass, softening, &ranks));
+            self.nearby = probe::time("outer nearby (card busy)", || self.find_nearby(&outer, years));
+            probe::time("card wait", || self.card.as_mut().unwrap().finish(&ranks, &mut self.pull));
+            probe::add("heavy bodies (count/1000)", ranks.heavy as f64 / 1e3);
         } else {
             all_pulls(&self.position, &self.mass, softening, &ranks, &mut self.pull);
             self.nearby = self.find_nearby(&outer, years);
