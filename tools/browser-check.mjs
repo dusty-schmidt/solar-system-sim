@@ -224,7 +224,10 @@ try {
     return right > 40 && right < 160 && Math.abs(down) < 15; })()`;
   check(await main.until(lookedAt), 'and flies to it, close enough to look at');
   const year = await main.js('F.t');
-  await main.press('play'); await main.until(`F.t > ${year} + 1`); await main.press('play'); await main.until('!F.playing');
+  // Slowly, and not for long: a giant catches moons within some 20 years, and their orbits are then drawn as well.
+  await main.type('speed', '8'); // a year per second
+  await main.press('play'); await main.until(`F.t > ${year} + 0.2`); await main.press('play'); await main.until('!F.playing');
+  await main.type('speed', '99'); await main.js("document.getElementById('speed').blur()");
   check(await main.until(lookedAt), 'where it stays in the middle while it goes around the star');
   await main.js("document.querySelector('#detail .close').click()"); await wait(1500);
   check(await main.js(`document.getElementById('detail').hidden && !document.getElementById('reopen').hidden && ${lookedAt}`), 'closing its details stays with the planet');
