@@ -37,4 +37,5 @@ pub mod show;
 pub mod sim;
 pub mod surface;
 pub mod survey;
+pub mod tree;
 pub mod vectors;

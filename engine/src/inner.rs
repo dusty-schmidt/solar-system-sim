@@ -92,7 +92,7 @@ impl Sim {
 
     fn count_inner_pulls(&mut self, times: f64) {
         let bodies = self.inner_bodies();
-        let pulls = self.pulls_among(&bodies, &self.find_nearby(&bodies, 0.0), 1.0);
+        let (_, pulls) = self.nearby_and_pulls(&bodies, 0.0, 1.0);
         for (&i, pull) in bodies.iter().zip(pulls) {
             self.pull[i] = along(self.pull[i], times, pull);
         }
@@ -157,8 +157,7 @@ impl Sim {
     /// Which of these bodies may meet in the next `years`, and how they pull on each other.
     fn look_around(&mut self, bodies: &[usize], years: f64, light_weight: f64) -> (Vec<(usize, usize)>, Vec<Vector>) {
         let clock = Instant::now();
-        let nearby = probe::time("inner nearby", || self.find_nearby(bodies, years));
-        let pulls = probe::time("inner pulls", || self.pulls_among(bodies, &nearby, light_weight));
+        let (nearby, pulls) = self.nearby_and_pulls(bodies, years, light_weight);
         self.seconds.gravity += clock.elapsed().as_secs_f64();
         (nearby, pulls)
     }

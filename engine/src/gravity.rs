@@ -6,7 +6,9 @@
 //! - of or on a heavy body: in every step
 //! - between two light bodies farther apart, by far the most pairs: every 4th step, and then it counts 4 times (setting `lightPullsEvery`).
 //!   In four steps of 0.01 years those hardly change. Energy is kept as well as before (the idea is from Saha & Tremaine 1994, AJ 108, 1962).
+use crate::card::close_factor;
 use crate::probe;
+use crate::tree::Tree;
 use crate::settings::*;
 use crate::sim::Sim;
 use crate::vectors::*;
@@ -22,10 +24,24 @@ impl Sim {
         let outer: Vec<usize> = (0..self.count()).filter(|&i| !self.inner[i] || length(self.position[i]) >= self.inner_edge()).collect();
         let years = self.step_length();
         let softening = self.settings.softening;
-        if let Some(card) = &mut self.card {
+        if self.settings.group_angle > 0.0 && self.pulls_from() == 0.0 && self.card.is_some() {
+            let near: Vec<f64> = self.mass.iter().map(|&m| close_factor(m, self.star_mass)).collect();
+            let trees = probe::time("trees", || {
+                [true, false].map(|inner| {
+                    let bodies: Vec<usize> = (0..self.count()).filter(|&i| self.inner[i] == inner).collect();
+                    Tree::new(&bodies, &self.position, &self.mass, &near)
+                })
+            });
+            let angle = self.settings.group_angle;
+            let card = self.card.as_mut().unwrap();
+            probe::time("card start", || card.start_groups(&self.position, &self.mass, self.star_mass, softening, &trees, angle));
+            self.nearby = probe::time("outer nearby (card busy)", || self.find_nearby(&outer, years));
+            let order: Vec<usize> = trees.iter().flat_map(|t| t.order.iter().copied()).collect();
+            probe::time("card wait", || self.card.as_mut().unwrap().finish(&order, &mut self.pull));
+        } else if let Some(card) = &mut self.card {
             probe::time("card start", || card.start(&self.position, &self.mass, self.star_mass, softening, &ranks));
             self.nearby = probe::time("outer nearby (card busy)", || self.find_nearby(&outer, years));
-            probe::time("card wait", || self.card.as_mut().unwrap().finish(&ranks, &mut self.pull));
+            probe::time("card wait", || self.card.as_mut().unwrap().finish(&ranks.order, &mut self.pull));
             probe::add("heavy bodies (count/1000)", ranks.heavy as f64 / 1e3);
         } else {
             all_pulls(&self.position, &self.mass, softening, &ranks, &mut self.pull);
@@ -82,6 +98,27 @@ impl Sim {
             return None;
         }
         Some(along([0.0; 3], close_share(distance, near) * G / (distance * distance + softening * softening).powf(1.5), apart))
+    }
+
+    /// Trial: whether the card works out the pulls of so many bodies on each other faster than the processor.
+    fn card_pays_for(&self, bodies: usize) -> bool {
+        self.card.is_some() && self.pulls_from() == 0.0 && bodies as f64 >= self.settings.card_from
+    }
+
+    /// The bodies near each other, and the pulls of these bodies on each other alone.
+    pub fn nearby_and_pulls(&mut self, bodies: &[usize], years: f64, light_weight: f64) -> (Vec<(usize, usize)>, Vec<Vector>) {
+        if !self.card_pays_for(bodies.len()) {
+            let nearby = probe::time("inner nearby", || self.find_nearby(bodies, years));
+            let pulls = probe::time("inner pulls", || self.pulls_among(bodies, &nearby, light_weight));
+            return (nearby, pulls);
+        }
+        // For the card all of them are heavy, so every pull counts in every short step.
+        let count = bodies.len();
+        let ranks = Ranks { order: bodies.to_vec(), inner: 0, heavy: count, pulling: count, light_weight: 1.0 };
+        let card = self.card.as_mut().unwrap();
+        probe::time("inner card start", || card.start(&self.position, &self.mass, self.star_mass, self.settings.softening, &ranks));
+        let nearby = probe::time("inner nearby", || if years > 0.0 { self.find_nearby(bodies, years) } else { Vec::new() });
+        (nearby, probe::time("inner card wait", || self.card.as_mut().unwrap().answer(count)))
     }
 
     /// The pulls of these bodies on each other alone, on the processor. Those between two light ones count `light_weight` times, as in `find_pulls`.
