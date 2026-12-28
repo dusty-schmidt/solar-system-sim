@@ -88,8 +88,8 @@ fn planets_close_to_the_star_take_short_steps() {
     assert_eq!((late.late.unwrap().step, late.short_steps), (4.0 * late.settings.dt, 16));
     let inner: Vec<f64> = (0..late.count()).filter(|&i| (900..904).contains(&late.id[i])).map(|i| late.orbit(i).size).collect();
     assert!(inner.len() == 4 && (inner[0] / 0.06 - 1.0).abs() < 1e-3, "{inner:?}");
-    let (energy, _) = late.unexplained();
-    assert!(energy.abs() < 1e-5, "energy {energy}");
+    let (energy, spin) = late.unexplained();
+    assert!(energy.abs() < 1e-5 && spin < 1e-7, "energy {energy}, spin {spin}");
 }
 
 /// Two giants: one dives to 0.15 AU from the star, where a step is too long, and the other moves the star meanwhile.

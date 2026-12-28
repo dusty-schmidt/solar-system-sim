@@ -63,6 +63,8 @@ In the engine since version 1.30 (`engine/src/inner.rs`): first what that gave, 
 
 - Half as many short steps as in the trial, 8 in a usual disk. One crowded ring near the star, 27 years: an energy error of 1.5e-6 with them and 0.9e-6 with short steps for everything, and about as many mergers.
 - The late stage keeps its long steps. Four planets of one Earth mass at 0.06 to 0.25 AU stayed on their orbits to 3 digits for 2,000 years, with an energy error below 1e-6.
+- Three systems of 200 bodies whose gas was gone early, 15,600 years, 12,800 of them in the late stage: energy errors of 4e-6, 1e-6 and 2e-7, and spin errors below 1e-8. Version 1.29.1 had 5e-8 and 2e-7 for the first two, with no bodies near the star.
+  Before it was made harder to leave the inner group than to join it, the errors were 2e-5 to 7e-5, because bodies near its edge went in and out in every round.
 - A planet near the star must not be followed with the small steps of `close_passes.rs` unless its orbit is stretched: one at 0.06 AU lost 2e-8 of its energy per year that way, and sank.
 - Two giants of 2,000 and 4,700 Earth masses, one of them swinging past the star at 0.05 to 0.15 AU. Every pass changes the energy by about 1e-4 up or down, as in earlier versions. The spin changes by 1e-7 a pass since the way of the star is added up
   in short steps, and by 1e-5 when it was taken from the start and the end of a usual step.

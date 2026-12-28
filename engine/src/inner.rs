@@ -18,6 +18,9 @@ const STEPS_PER_ROUND: f64 = 10.0;
 /// Not more than this many in one usual step, however close to the star a body is thrown.
 const MOST: usize = 64;
 
+/// A body leaves the inner group only when it is this many times farther out than where it would join.
+const STAYS: f64 = 1.2;
+
 impl Sim {
     /// The distance from the star at which one round on a circle takes this long: the third law of Kepler.
     pub fn distance_of_round(&self, years: f64) -> f64 {
@@ -58,11 +61,17 @@ impl Sim {
             let bend = (dot(velocity, velocity) - outwards * outwards) / distance[i] - G * self.star_mass / distance[i].powi(2);
             (outwards.abs() + bend.abs() * years / 2.0) * years + self.reach(i)
         };
-        let farthest = (0..self.count()).filter(|&i| distance[i] < edge).map(|i| distance[i] + reach(i)).fold(edge, f64::max);
-        let mut inner: Vec<bool> = (0..self.count()).map(|i| distance[i] < edge || distance[i] - reach(i) < farthest).collect();
+        // Every change of the group costs a little energy. So it is harder to leave than to join. Otherwise a body right at the edge would go in and out on each round.
+        let stays = |i: usize| if self.inner[i] { STAYS } else { 1.0 };
+        let farthest = (0..self.count()).filter(|&i| distance[i] < stays(i) * edge).map(|i| distance[i] + reach(i)).fold(edge, f64::max);
+        let mut inner: Vec<bool> =
+            (0..self.count()).map(|i| distance[i] < stays(i) * farthest || distance[i] - reach(i) < farthest).collect();
+        // `nearby` takes paths to be straight, and so lists pairs near the star that cannot meet: their distances from the star stay too different.
+        let may_meet = |&&(i, j): &&(usize, usize)| (distance[i] - distance[j]).abs() < stays(i).max(stays(j)) * (reach(i) + reach(j));
+        let nearby: Vec<(usize, usize)> = self.nearby.iter().filter(may_meet).copied().collect();
         loop {
             let mut changed = false;
-            for &(i, j) in &self.nearby {
+            for &(i, j) in &nearby {
                 if inner[i] != inner[j] {
                     (inner[i], inner[j], changed) = (true, true, true);
                 }
