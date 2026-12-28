@@ -75,6 +75,7 @@ If you know some Python, three things will look new:
   graphics card is made for. It calculates with about 7 digits, enough for these small pushes.
 - Everything else is on the processor, with about 16 digits. It is faster there: lots of different small cases, and little of each.
 - The trip to the card and back takes time, so with few bodies the processor is faster at gravity too. `choose_gravity` in `show.rs` times both.
+- With many bodies most of the time goes to the few in a hundred near the star, because they take 8 or 16 short steps in every usual one (`inner.rs`).
 - Any card with Vulkan works, whatever the brand, and on a Mac any with Metal. Without one, the processor does it all.
 
 On the processor a run is the same to the last digit every time, with any number of threads. On the card it is not.

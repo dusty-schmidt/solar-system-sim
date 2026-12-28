@@ -1,8 +1,11 @@
 //! The books: energy and spin (angular momentum). In nature neither disappears, so if they drift here, something is wrong.
 use crate::settings::*;
-use crate::sim::{Books, Sim};
+use crate::sim::{BATCH, Books, Sim};
 use crate::vectors::*;
 use rayon::prelude::*;
+
+/// Numbers that are added up side by side.
+const LANES: usize = 8;
 
 impl Books {
     /// Something happened that is allowed to change the totals, such as a collision that turned motion into heat.
@@ -29,14 +32,25 @@ impl Sim {
     /// The same, but pulls between two bodies that are both not on the list are left out. Comparing before and after a
     /// change to the bodies on the list gives the same difference, with far fewer pairs to work out.
     pub fn energy_and_spin_of(&self, list: &[usize]) -> [f64; 4] {
-        let momentum = self.momentum();
-        let mut energy = dot(momentum, momentum) / (2.0 * self.star_mass) + self.gas_energy(); // the first part is that of the star itself
-        let mut spin = [0.0; 3];
-        for i in 0..self.count() {
-            let (position, velocity, mass) = (self.position[i], self.velocity[i], self.mass[i]);
-            energy += 0.5 * mass * dot(velocity, velocity) - G * self.star_mass * mass / length(position);
-            spin = along(spin, mass, cross(position, velocity));
+        let (mut energy, mut spin, mut momentum) = (self.gas_energy(), [0.0; 3], [0.0; 3]);
+        // Threads add up a batch each. The batches are always the same, and so is the order in which they are put together, so the result is too.
+        let of_batch = |start: usize| {
+            let (mut energy, mut spin, mut momentum) = (0.0, [0.0; 3], [0.0; 3]);
+            for i in start..(start + BATCH).min(self.count()) {
+                let (position, velocity, mass) = (self.position[i], self.velocity[i], self.mass[i]);
+                energy += 0.5 * mass * dot(velocity, velocity) - G * self.star_mass * mass / length(position);
+                spin = along(spin, mass, cross(position, velocity));
+                momentum = along(momentum, mass, velocity);
+            }
+            (energy, spin, momentum)
+        };
+        let batches: Vec<(f64, Vector, Vector)> = (0..self.count()).into_par_iter().step_by(BATCH).with_min_len(4).map(of_batch).collect();
+        for (part, part_of_spin, part_of_momentum) in batches {
+            energy += part;
+            spin = along(spin, 1.0, part_of_spin);
+            momentum = along(momentum, 1.0, part_of_momentum);
         }
+        energy += dot(momentum, momentum) / (2.0 * self.star_mass); // that of the star itself
 
         // A pair with both on the list must count once: for the one that comes first.
         let mut place = vec![usize::MAX; self.count()];
@@ -45,12 +59,19 @@ impl Sim {
         }
         let softening = self.settings.softening;
         let pulls = |(k, &i): (usize, &usize)| -> f64 {
-            let others = (0..self.count()).filter(|&j| place[j] > k && self.pull_on_each_other(i, j));
-            let one = |j: usize| {
-                let apart = subtract(self.position[i], self.position[j]);
-                G * self.mass[i] * self.mass[j] / (dot(apart, apart) + softening * softening).sqrt()
-            };
-            others.map(one).sum()
+            let lightest = if self.mass[i] >= self.pulls_from() { 0.0 } else { self.pulls_from() };
+            let me = self.position[i];
+            // No jumps in this loop, so that the processor can work on several bodies at once: those that do not count, count 0 times.
+            let mut sums = [0.0; LANES];
+            let lists = self.position.chunks(LANES).zip(self.mass.chunks(LANES)).zip(place.chunks(LANES));
+            for ((positions, masses), places) in lists {
+                for (lane, ((p, &mass), &place)) in positions.iter().zip(masses).zip(places).enumerate() {
+                    let counts = if (place > k) & (mass >= lightest) { mass } else { 0.0 };
+                    let (x, y, z) = (p[0] - me[0], p[1] - me[1], p[2] - me[2]);
+                    sums[lane] += counts / (x * x + y * y + z * z + softening * softening).sqrt();
+                }
+            }
+            G * self.mass[i] * sums.iter().sum::<f64>()
         };
         let pulls: Vec<f64> = list.par_iter().enumerate().map(pulls).collect();
         energy -= pulls.iter().sum::<f64>();

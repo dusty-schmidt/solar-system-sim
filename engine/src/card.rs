@@ -132,17 +132,16 @@ impl Card {
         self.queue.submit([orders.finish()]);
     }
 
-    /// Waits for the answer and writes it into `pull`.
-    pub fn finish(&mut self, ranks: &Ranks, pull: &mut [Vector]) {
-        let answer = self.copy_of_pulls.slice(..16 * ranks.order.len() as u64);
+    /// Waits for the answer: the pull on each of the bodies, in the order in which they were sent.
+    pub fn finish(&mut self, count: usize) -> Vec<Vector> {
+        let answer = self.copy_of_pulls.slice(..16 * count as u64);
         answer.map_async(wgpu::MapMode::Read, |result| result.expect("cannot read from the graphics card"));
         self.device.poll(wgpu::PollType::wait_indefinitely()).expect("the graphics card stopped responding");
         let numbers = answer.get_mapped_range().expect("cannot read from the graphics card");
-        for (&i, sum) in ranks.order.iter().zip(bytemuck::cast_slice::<u8, [f32; 4]>(&numbers)) {
-            pull[i] = [sum[0] as f64, sum[1] as f64, sum[2] as f64];
-        }
+        let sums = bytemuck::cast_slice::<u8, [f32; 4]>(&numbers).iter().map(|sum| [sum[0], sum[1], sum[2]].map(f64::from)).collect();
         drop(numbers);
         self.copy_of_pulls.unmap();
+        sums
     }
 }
 

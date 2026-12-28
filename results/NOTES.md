@@ -309,6 +309,18 @@ Since 1.15.0 (`lightPullsEvery`). Twelve pairs of runs of 500 to 600 years, four
 - In a quiet disk the energy error is about three times larger, but still far below what giants cause.
 - In a first trial with 800 bodies every 8th and every 16th step gave errors up to 10 and 40 times larger in the quiet disk, and 6 times in the inner one. Hence 4.
 
+## Many bodies near the star
+Since 1.30.3 the graphics card works out every pull between bodies near the star in every short step, if there are 600 or more, and the search for neighbors there goes by distance from the star. Twelve heavy disks (800 bodies, 500 Earth masses, 1.3 Suns, 350 years), on the processor with the same seeds:
+
+| | mergers | bounces | broken | largest energy error |
+|---|---|---|---|---|
+| 1.30.2 | 3,556 | 95 | 55 | 9e-5 |
+| new search | 3,520 | 81 | 39 | 1.6e-4 |
+| new search, and every pull in every step (`lightPullsEvery` = 1), as on the card | 3,657 | 156 | 83 | 2.2e-4 |
+
+- Mergers in the last row differ by 8 per run on average, and by 32 from seed to seed, so this can be chance. The bounces come in bursts: two bodies on crossing orbits hit again and again.
+- With the pulls on the card there were 1,285 mergers instead of 1,226 in four more heavy disks, and 1,222 instead of 1,200 in four usual ones (2,500 bodies, 300 years). All lean the same way, by 2 to 5%. Too few runs to tell whether that is real.
+
 ## The late stage
 Since 1.21.0 (`engine/src/late.rs`). Three pairs of runs of 10,000 years, starting from a copy of a system 200,000 years old: 38 planets and 3,600 small bodies, no gas. Before the pairs,
 one trial of each: steps of 0.01 years with every pull made 20 years per second, steps of 0.04 without the pulls between bodies lighter than 0.1 Earths 68.

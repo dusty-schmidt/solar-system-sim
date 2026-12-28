@@ -188,6 +188,59 @@ fn the_graphics_card_agrees_with_the_processor() {
     }
 }
 
+/// A crowd so close to the star that all of it takes short steps.
+fn crowd_near_the_star() -> Settings {
+    settings(json!({ "n": 900, "rIn": 0.055, "rOut": 0.3, "gasStart": 0.055, "diskMass": 100.0 * EARTH, "lightPullsEvery": 1 }))
+}
+
+#[test]
+fn the_graphics_card_agrees_near_the_star() {
+    let Some(card) = Card::find(true) else {
+        return; // the test above says so
+    };
+    let (mut on_card, mut on_processor) = (Sim::new(crowd_near_the_star(), Some(card)), Sim::new(crowd_near_the_star(), None));
+    let bodies: Vec<usize> = (0..on_card.count()).filter(|&i| on_card.inner[i]).collect();
+    assert!(bodies.len() > 800);
+    let short = on_card.settings.dt / 8.0;
+    let ((near, pulls), (also_near, right)) = (on_card.look_around(&bodies, short, 1.0), on_processor.look_around(&bodies, short, 1.0));
+    assert_eq!(near, also_near);
+    for (pull, right) in pulls.iter().zip(&right) {
+        assert!(length(subtract(*pull, *right)) < 1e-4 * length(*right), "{pull:?} instead of {right:?}");
+    }
+}
+
+#[test]
+fn the_search_near_the_star_misses_none() {
+    let sim = Sim::new(crowd_near_the_star(), None);
+    let bodies: Vec<usize> = (0..sim.count()).collect();
+    let found = sim.find_nearby_star(&bodies, 0.0);
+    // Without time to move, any two that are close must be on the list, and the other search finds the same.
+    let close = |&(i, j): &(usize, usize)| length(subtract(sim.position[i], sim.position[j])) < sim.close_distance(i, j);
+    let all = bodies.iter().flat_map(|&i| (i + 1..sim.count()).map(move |j| (i, j)));
+    assert!(all.filter(close).all(|pair| found.binary_search(&pair).is_ok()));
+    assert!(found.len() > 50 && found == sim.find_nearby(&bodies, 0.0), "{} pairs", found.len());
+}
+
+#[test]
+fn joining_the_inner_group_changes_no_pull_from_outside() {
+    // Every time that bodies join or leave the group, the pulls corrected for that must be those worked out from nothing.
+    let mut sim = Sim::new(settings(json!({ "n": 600, "rOut": 1, "lightPullsEvery": 1 })), None);
+    let (mut joined, mut left) = (0, 0);
+    for _ in 0..400 {
+        sim.step();
+        let before = sim.inner.clone();
+        sim.choose_inner();
+        let changes = |to: bool| (0..before.len()).filter(|&i| before[i] != to && sim.inner[i] == to).count();
+        (joined, left) = (joined + changes(true), left + changes(false));
+        let corrected = sim.pull.clone();
+        sim.find_pulls();
+        for (pull, right) in corrected.iter().zip(&sim.pull) {
+            assert!(length(subtract(*pull, *right)) < 1e-9 * length(*right), "{pull:?} instead of {right:?}");
+        }
+    }
+    assert!(joined > 0 && left > 0, "{joined} joined and {left} left");
+}
+
 #[test]
 fn only_the_pull_between_two_light_bodies_can_be_left_out() {
     // Two light bodies and a heavy one. What the light ones do to each other is gone, and nothing else.

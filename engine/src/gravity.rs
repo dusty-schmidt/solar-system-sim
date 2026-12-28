@@ -13,6 +13,9 @@ use rayon::prelude::*;
 
 /// Numbers that the processor can work on with a single instruction.
 const LANES: usize = 8;
+/// From this many bodies near the star on, the graphics card works out their pulls on each other in every short step (inner.rs). With fewer, the trip to
+/// the card and back takes longer than the work. Measured on the reference machine (results/BENCH.md).
+const CARD_FROM: usize = 600;
 
 impl Sim {
     /// Works out `pull` for all bodies, and which of them are near each other.
@@ -24,7 +27,10 @@ impl Sim {
         if let Some(card) = &mut self.card {
             card.start(&self.position, &self.mass, self.star_mass, softening, &ranks);
             self.nearby = self.find_nearby(&outer, years); // while the card is busy
-            self.card.as_mut().unwrap().finish(&ranks, &mut self.pull);
+            let pulls = self.card.as_mut().unwrap().finish(ranks.order.len());
+            for (&i, pull) in ranks.order.iter().zip(pulls) {
+                self.pull[i] = pull;
+            }
         } else {
             all_pulls(&self.position, &self.mass, softening, &ranks, &mut self.pull);
             self.nearby = self.find_nearby(&outer, years);
@@ -82,9 +88,31 @@ impl Sim {
         Some(along([0.0; 3], close_share(distance, near) * G / (distance * distance + softening * softening).powf(1.5), apart))
     }
 
+    /// The part of the pull between two bodies that is not close, for each unit of mass of the other one and of distance.
+    pub fn far_pull(&self, i: usize, j: usize) -> f64 {
+        let (distance, softening) = (length(subtract(self.position[j], self.position[i])), self.settings.softening);
+        (1.0 - close_share(distance, self.close_distance(i, j))) * G / (distance * distance + softening * softening).powf(1.5)
+    }
+
+    /// For the short steps near the star: which of these bodies may meet in the next `years`, and how they pull on each other.
+    pub fn look_around(&mut self, bodies: &[usize], years: f64, light_weight: f64) -> (Vec<(usize, usize)>, Vec<Vector>) {
+        let count = bodies.len();
+        if self.card.is_none() || count < CARD_FROM || self.pulls_from() > 0.0 {
+            let nearby = self.find_nearby_star(bodies, years);
+            let pulls = self.pulls_among(bodies, &nearby, light_weight);
+            return (nearby, pulls);
+        }
+        // For so few bodies the card has time for every pull in every short step. So here all of them count as heavy.
+        let ranks = Ranks { order: bodies.to_vec(), inner: 0, heavy: count, pulling: count, light_weight: 1.0 };
+        let card = self.card.as_mut().unwrap();
+        card.start(&self.position, &self.mass, self.star_mass, self.settings.softening, &ranks);
+        let nearby = self.find_nearby_star(bodies, years); // while the card is busy
+        (nearby, self.card.as_mut().unwrap().finish(count))
+    }
+
     /// The pulls of these bodies on each other alone, on the processor. Those between two light ones count `light_weight` times, as in `find_pulls`.
     /// `nearby` lists the pairs of them that may be close. The answer is in the order of `bodies`, whose numbers must go up.
-    pub fn pulls_among(&self, bodies: &[usize], nearby: &[(usize, usize)], light_weight: f64) -> Vec<Vector> {
+    fn pulls_among(&self, bodies: &[usize], nearby: &[(usize, usize)], light_weight: f64) -> Vec<Vector> {
         let position: Vec<Vector> = bodies.iter().map(|&i| self.position[i]).collect();
         let mass: Vec<f64> = bodies.iter().map(|&i| self.mass[i]).collect();
         let mut pull = vec![[0.0; 3]; bodies.len()];

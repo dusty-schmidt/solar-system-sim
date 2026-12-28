@@ -48,19 +48,21 @@ impl Sim {
         self.inner = self.position.iter().map(|&p| length(p) < self.inner_edge()).collect();
     }
 
+    /// How much closer to the star or farther from it a body may get in this time, and how far from there it reaches. Near the star, bodies go so far round it
+    /// in one step that only the distance from the star is certain.
+    pub fn radial_reach(&self, i: usize, distance: f64, years: f64) -> f64 {
+        let (position, velocity) = (self.position[i], self.velocity[i]);
+        let outwards = dot(position, velocity) / distance;
+        let bend = (dot(velocity, velocity) - outwards * outwards) / distance - G * self.star_mass / distance.powi(2);
+        (outwards.abs() + bend.abs() * years / 2.0) * years + self.reach(i)
+    }
+
     /// Decides who takes short steps in the next step: all bodies that are near the star or get there, and all that may pass close to one of those, because
     /// a close pass must be followed as a whole.
     pub fn choose_inner(&mut self) {
         let (edge, years) = (self.inner_edge(), self.step_length());
         let distance: Vec<f64> = self.position.iter().map(|&p| length(p)).collect();
-        // How much closer or farther a body may get, and how far from there it reaches. Near the star, bodies go so far round it in one
-        // step that only the distance from the star is certain.
-        let reach = |i: usize| {
-            let (position, velocity) = (self.position[i], self.velocity[i]);
-            let outwards = dot(position, velocity) / distance[i];
-            let bend = (dot(velocity, velocity) - outwards * outwards) / distance[i] - G * self.star_mass / distance[i].powi(2);
-            (outwards.abs() + bend.abs() * years / 2.0) * years + self.reach(i)
-        };
+        let reach = |i: usize| self.radial_reach(i, distance[i], years);
         // Every change of the group costs a little energy. So it is harder to leave than to join. Otherwise a body right at the edge would go in and out on each round.
         let stays = |i: usize| if self.inner[i] { STAYS } else { 1.0 };
         let farthest = (0..self.count()).filter(|&i| distance[i] < stays(i) * edge).map(|i| distance[i] + reach(i)).fold(edge, f64::max);
@@ -83,17 +85,26 @@ impl Sim {
         if inner == self.inner {
             return;
         }
-        // `pull` leaves out what the old group did to each other. Now it must leave out what the new one does.
-        self.count_inner_pulls(1.0);
+        self.count_changed_pulls(&inner);
         self.inner = inner;
-        self.count_inner_pulls(-1.0);
     }
 
-    fn count_inner_pulls(&mut self, times: f64) {
-        let bodies = self.inner_bodies();
-        let pulls = self.pulls_among(&bodies, &self.find_nearby(&bodies, 0.0), 1.0);
-        for (&i, pull) in bodies.iter().zip(pulls) {
-            self.pull[i] = along(self.pull[i], times, pull);
+    /// `pull` leaves out what two bodies of the inner group do to each other. When some join or leave, that changes only for the pairs with one of those:
+    /// pulls inside the old group must come back, and those inside the new one must go.
+    fn count_changed_pulls(&mut self, inner: &[bool]) {
+        let mut done = vec![false; self.count()]; // so that a pair counts once if both have changed
+        for i in (0..self.count()).filter(|&i| inner[i] != self.inner[i]) {
+            done[i] = true;
+            for j in 0..self.count() {
+                let (before, after) = (self.inner[i] && self.inner[j], inner[i] && inner[j]);
+                if before == after || done[j] || !self.pull_on_each_other(i, j) {
+                    continue;
+                }
+                let pull = if before { self.far_pull(i, j) } else { -self.far_pull(i, j) };
+                let apart = subtract(self.position[j], self.position[i]);
+                self.pull[i] = along(self.pull[i], pull * self.mass[j], apart);
+                self.pull[j] = along(self.pull[j], -pull * self.mass[i], apart);
+            }
         }
     }
 
@@ -127,10 +138,12 @@ impl Sim {
 
     fn take_short_steps(&mut self, mut bodies: Vec<usize>, short: f64, outside: Vector) -> Vector {
         // Two light bodies pull on each other in every 4th short step, and then 4 times as much, as everywhere (gravity.rs). Rounded to a power of two, so that
-        // it fits into the number of short steps.
+        // it fits into the number of short steps. The graphics card does not need this short cut.
         let every = (1 << self.settings.light_pulls_every.ilog2()).min(self.short_steps);
         let light_weight = |step: usize| if step % every == 0 { every as f64 } else { 0.0 };
+        let clock = Instant::now();
         let (mut nearby, mut pulls) = self.look_around(&bodies, short, light_weight(0));
+        self.seconds.gravity += clock.elapsed().as_secs_f64();
         let mut star = [0.0; 3];
         for step in 1..=self.short_steps {
             self.push_inner(&bodies, &pulls, short / 2.0);
@@ -145,19 +158,12 @@ impl Sim {
             self.seconds.collisions += clock.elapsed().as_secs_f64();
 
             bodies = self.inner_bodies();
+            let clock = Instant::now();
             (nearby, pulls) = self.look_around(&bodies, short, light_weight(step));
+            self.seconds.gravity += clock.elapsed().as_secs_f64();
             self.push_inner(&bodies, &pulls, short / 2.0);
         }
         star
-    }
-
-    /// Which of these bodies may meet in the next `years`, and how they pull on each other.
-    fn look_around(&mut self, bodies: &[usize], years: f64, light_weight: f64) -> (Vec<(usize, usize)>, Vec<Vector>) {
-        let clock = Instant::now();
-        let nearby = self.find_nearby(bodies, years);
-        let pulls = self.pulls_among(bodies, &nearby, light_weight);
-        self.seconds.gravity += clock.elapsed().as_secs_f64();
-        (nearby, pulls)
     }
 
     fn push_inner(&mut self, bodies: &[usize], pulls: &[Vector], years: f64) {
