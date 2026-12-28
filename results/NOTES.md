@@ -299,6 +299,22 @@ Two systems, one run each, so only a first look:
 Steps of 0.01 years. Twice as long is fine for disks up to 60 Earth masses, but in two of six heavy runs of 30,000 years the energy error reached 0.2% and 0.7%.
 Short runs did not show this. The cause: a giant had thrown a planet onto a long orbit that passes the star at 0.14 AU, where it moves three times that distance in one step.
 
+## Coarser steps until the first heavy planet
+Since 1.31.0 (`engine/src/early.rs`): steps of 0.02 years instead of 0.01, and 5 short steps instead of 10 in the shortest round near the star. Against the finer steps, with the same seeds, and with typical errors of the energy:
+
+| Systems | finer | coarser | mergers |
+|---|---|---|---|
+| 3 light disks, 1,500 bodies, 150 years | 9e-7 | 6e-7 | 362, 364 |
+| 4 light disks, 200 bodies, 12,000 years | 9e-6 | 1e-5 | 218, 215 |
+| 6 disks of 150 Earths, 700 bodies, 400 years | 5e-6 (at most 8e-6) | 2.5e-5 (at most 1e-4) | 170, 173 on average |
+| 12 disks with giants, 300 bodies, 1,500 years | 2e-4 (at most 6e-4) | 3e-4 (at most 5e-3) | 180, 167 on average |
+
+- So giants need the finer steps, and coarse ones end with the first planet of 10 Earths. Four disks of 400 Earths that got there after some hundreds of years had errors of 3e-6 to 3e-5 at the end, against 2e-6 to 1e-4 with the finer steps all the time.
+- Four disks of 100 Earths with 200 bodies, for 15,000 to 18,000 years, most of them with fine steps after the first heavy planet: 4e-4, 9e-6, 2e-5 and 7e-5. The first three had 2e-5, 1e-6 and 5e-5 after 25,000 years of finer steps all the time.
+  Runs of 30,000 years were not tried.
+- There seem to be fewer bounces: 4,554 instead of 5,305 in 10 years with 50,000 bodies. But as many pairs meet. Two bodies that touch for longer bounce again in the next short step, and with fewer of those it is counted less often.
+  Six disks of 4,000 bodies, 8 years: 446, 518 and 562 bounces with 5, 10 and 20 short steps, and 310, 310 and 322 separate meetings.
+
 ## Fewer small steps in a close pass
 Since 1.13.1 a close pass is first tried as one small step, where it was always at least two. Its error limit is the same, and nearly all pass at once.
 In four runs of 600 years every pass was also followed in steps at least 50 times finer: all 602 hits came out the same. Six pairs of runs of 600 years

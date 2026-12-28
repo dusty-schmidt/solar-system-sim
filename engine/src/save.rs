@@ -25,6 +25,8 @@ struct Save {
     steps: usize,
     #[serde(default)]
     late: Option<Late>, // runs from before version 1.21 begin the late stage when they next look for it
+    #[serde(default)]
+    early: bool, // runs from before version 1.31 keep their steps
     #[serde(default, rename = "shortSteps")]
     short_steps: usize, // near the star, since version 1.30
     #[serde(rename = "M")]
@@ -201,6 +203,7 @@ impl Sim {
             cfg,
             t: self.time,
             steps: self.steps,
+            early: self.early,
             late: self.late,
             short_steps: self.short_steps,
             star_mass: self.star_mass,
@@ -281,6 +284,7 @@ impl Sim {
         sim.average_mass = save.m0;
         sim.time = save.t;
         sim.steps = save.steps;
+        sim.early = save.early;
         sim.late = save.late;
         if save.bodies.inner.len() == n {
             (sim.inner, sim.short_steps) = (save.bodies.inner, save.short_steps.max(1));
