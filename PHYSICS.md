@@ -84,7 +84,7 @@ The setting `gasPull` (1) makes it stronger or weaker; 0 switches it off. Runs f
   planets in gas (Tanaka & Ward 2004, ApJ 602, 388; Cresswell & Nelson 2008, arXiv:0811.4322). For 10 Earth masses at 5 AU: rounder within about 2,000 years, inwards within some 200,000.
 - A heavy planet clears a gap in the gas and makes weaker waves (Kanagawa et al. 2018, arXiv:1805.11101). In a deep gap the waves do not make an orbit any rounder once it
   is less stretched than the gas is thick, about 0.05 (after Duffell & Chiang 2015, arXiv:1507.08667, simplified).
-- ASSUMPTIONS: the gas starts 0.5 AU from the star, is 0.033 times as thick as its distance at 1 AU, growing as distance^(1/4) (Hayashi 1981; this holds for any star, because a heavier one warms the gas as much more as it pulls harder), and stirred with alpha = 0.001. The gap does not change the pull of the gas
+- ASSUMPTIONS: the gas starts 0.5 AU from the star, is 0.033 times as thick as its distance at 1 AU, growing as distance^(1/4) for the Sun (Hayashi 1981). Around other stars it goes as the square root of temperature over star mass, with the temperature from the snow line: 1.26 times thicker around half a Sun, 0.79 times around two, and stirred with alpha = 0.001. The gap does not change the pull of the gas
   as a whole. Gas that would push planets outwards in some places (corotation) is left out.
 - This works at its real pace, because gravity does. But growth is sped up, and so the gas is gone after 3,000 years instead of 3 million. In a usual run planets therefore hardly
   move inwards, and the giant's stirring has little time. Slower growth (`radiusInflation` 10 or less) shows more of both.
@@ -173,7 +173,7 @@ How warm the ground is, and what of the water is sea, ice or steam. Worked out e
 ## Surfaces (engine/src/surface.rs)
 Puts heat, air and climate together into one record per planet: temperature, air, seas and ice. The numbers beside the picture and the picture itself both come from it. It never changes the motion.
 - On rock that is still hot, water is steam. ASSUMPTION: a crust keeps the heat in once the rock is 700 degrees above its surroundings, and lets all of it out above 1,200.
-- The light a planet gets follows from its distance and the snow line: 278.3 K at 1 AU for a black ball if the snow line is at 2.7 AU, as for the Sun.
+- The light a planet gets follows from its distance and the mass of the star: 278.3 K at 1 AU for a black ball around the Sun. ASSUMPTION: a grown-up star shines as mass^4. (The snow line belongs to the young disk and follows another rule, below.)
 - Giants have clouds of ammonia, of water, or none, depending on the warmth (Sudarsky et al. 2000, arXiv:astro-ph/9910504). Those with less gas than rock and ice are blue, like Neptune. Their temperature is that of a black ball in
   the same light, and stands for the clouds.
 - For the eye only: how much sea, ice and air there is comes from the numbers above, but where the coasts, craters and bands lie, and the tilt of the axis, are random, always the same for the same planet. Clouds are drawn over
@@ -207,18 +207,21 @@ published study which grew thousands of systems in a computer (Emsenhuber et al.
 |---|---|---|
 | star | number falls as mass^-2.3, from 0.5 to 2 Suns; half are lighter than 0.76 | Kroupa 2001 |
 | gas | half of the disks have more than 3.2% of the star's mass; two thirds lie between 1.4 and 7%, all between 0.4 and 16% | the youngest disks, Tychoniec et al. 2018 |
-| solids | 1.49% of the gas (Lodders 2003), times how rich the star is in heavy elements (two thirds between 0.6 and 1.6 times the Sun). Ice that is vapour, and what would be inside 0.5 AU, is left out | Santos et al. 2005 |
+| solids | 0.49% of the gas as rock and metal, and 0.57% as water ice where it freezes (Lodders 2003), times how rich the star is in heavy elements (two thirds between 0.6 and 1.6 times the Sun). Ice that is vapour, and what would be inside 0.5 AU, is left out | Santos et al. 2005 |
 | size | the gas reaches 10 AU x (gas / 0.002 Suns)^0.625, the solids half as far | Andrews et al. 2010, Ansdell et al. 2018 |
 | how long the gas lasts | like radioactive atoms: 2.5 million years on average, 1.2 for stars above 1.3 Suns | Mamajek 2009 |
 
 - A disk counts as gone when it loses no more gas than the wind takes. From that follows how fast the gas has to fade (`gasTau`). The wind empties a very light disk sooner than some of the drawn lifetimes, and then the wind decides.
-- ASSUMPTION: the limits for stars. Lighter ones are the most common of all, but their planets sit closer in than this simulation can follow. Around heavier ones nearly the whole disk is inside the snow line.
+- ASSUMPTION: the limits for stars. Lighter ones are the most common of all, but their planets sit closer in than this simulation can follow. Heavier ones are rare.
+- Until version 1.28 the solids were 1.49% of the gas, half of it ice. That also counted methane and ammonia ice, which need far more cold, and so gave 1.5 times too much rock and 1.4 times too many solids in all. Adding up the atoms in
+  engine/src/materials.rs gives 0.50% rock, and 0.57% water if all other oxygen is in water. Real bodies far out seem less icy than that: Pluto is about a third ice (McKinnon et al. 2017), and about 40% of the oxygen between the stars
+  has not been found (Öberg & Bergin 2021, arXiv:2010.03529). So the ice may be too much, the rock is not.
 - Uncertain: lifetimes (Pfalzner et al. 2022, arXiv:2210.02420, argue that most disks last more than 5 million years), and the mass of young disks, because dust that has already grown into larger bodies does not show.
 - How often giants come out of this: results/NOTES.md. `solar-engine survey` repeats the count.
 
 ## Snow line and gas accretion (ASSUMPTIONS, all in engine/settings.json)
-- These are the defaults, for the preset Light disk and for what a random system does not draw. The disk spans 0.5-12 AU. iceLine 2.7 AU; far beyond it bodies are 50% ice, and that ice makes the solids twice as dense there. (Lodders 2003 gives 54% ice for the mix of the Sun.)
-- None of these borders is a sharp line (engine/src/disk.rs). From 1.8 to 4 AU the ice climbs from 0 to 50% and the density to x2, halfway
+- These are the defaults, for the preset Light disk and for what a random system does not draw. The disk spans 0.5-12 AU. iceLine 2.7 AU; far beyond it bodies are 54% ice, as in the mix of the Sun (Lodders 2003), and that ice makes the solids 2.2 times as dense there.
+- None of these borders is a sharp line (engine/src/disk.rs). From 1.8 to 4 AU the ice climbs from 0 to 54% and the density to x2.2, halfway
   at 2.7. The solids fade out between 8 and 18 AU, with half left at 12, and fade in from 0.5 to 0.75 AU. One setting, `blur` (1.5, an
   ASSUMPTION), sets how wide all of these are. The width is a guess, but that they are gradual is not: the snow line moved while the bodies
   formed (Oka et al. 2011, arXiv:1106.2682), kinds of asteroids are mixed across the belt (DeMeo & Carry 2014, arXiv:1408.2787), and disks
@@ -228,8 +231,9 @@ published study which grew thousands of systems in a computer (Emsenhuber et al.
 - How steeply the solids per area fall with distance is `diskSlope`, 1.5 by default as in Hayashi 1981. Then 2.9 of the 30 Earth masses start inside 1.5 AU, and 6.1 inside
   the snow line; with 1, the default before version 1.13 and still that of the presets with gas giants, 1.3 and 3.2. The gas always falls as r^-1, because the simple rule for its pull needs that.
 - Gas: 100 times the solids, spread as r^-1 out to 30 AU (gasExtent), decaying as exp(-t/gasTau), 3000 yr by default.
-- Star mass also moves the snow line as mass^2 and shortens the step for heavier stars, and disk mass sets the gas, unless
-  iceLine, dt or gasDiskMass is given (engine/src/settings.rs). Above about 2.1 Suns nearly all of the disk is inside the snow line: little ice.
+- Star mass also moves the snow line, as mass^(2/3): 1.7 AU around half a Sun, 4.3 around two. While planets form, the gas falling onto the star warms the disk more than the starlight does, up to about 3 Suns, and that inflow goes as the mass of the
+  star (Kennedy & Kenyon 2008, arXiv:0710.1065, section 6.1). Until version 1.28 it went as mass^2, which fits the light of grown-up stars: 0.7 and 10.8 AU. A heavier star also shortens the step, and disk mass sets the gas, unless
+  iceLine, dt or gasDiskMass is given (engine/src/settings.rs).
 - When a core starts to pull in gas follows from how much still falls onto it. Falling rock and ice heat the gas around a core, and that heat keeps the gas from shrinking and drawing in more. A core of 10 Earths is
   heavy enough if less than 1 millionth of an Earth per year falls onto it, and the mass that is needed goes as that rain to the power 0.25 (Ikoma et al. 2000, ApJ 537, 1013: 0.2 to 0.3; ASSUMPTION: as much dust in that gas
   as between the stars). Until version 1.28 it was always 10 Earths, chosen by hand.

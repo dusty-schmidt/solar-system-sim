@@ -181,7 +181,9 @@ mod tests {
         {
             assert!((of(1.0, name) - real).abs() < margin, "{name}: {}", of(1.0, name));
         }
-        assert!(of(2.7, "C") > 5.0 * of(1.0, "C") && of(8.0, "O") < 0.6);
+        assert!(of(2.7, "C") > 5.0 * of(1.0, "C"));
+        // Far out 54% is ice, which is 0.89 oxygen, and the rest rock with 0.31.
+        assert!((of(8.0, "O") - 0.62).abs() < 0.03, "{}", of(8.0, "O"));
         for distance in [0.3, 1.0, 2.0, 3.0, 8.0, 100.0, 500.0] {
             assert!((elements(distance).iter().sum::<f64>() - 1.0).abs() < 1e-12, "nothing gets lost");
         }

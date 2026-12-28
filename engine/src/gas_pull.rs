@@ -14,7 +14,7 @@ use std::f64::consts::PI;
 
 /// No gas is closer to the star than this many AU. ASSUMPTION: it ends where the solids of a usual disk do.
 const INNER_EDGE: f64 = 0.5;
-/// Thickness of the gas over the distance from the star, at 1 AU and growing as distance^(1/4) (Hayashi 1981).
+/// Thickness of the gas over the distance from the star, at 1 AU from the Sun (Hayashi 1981).
 const THICKNESS: f64 = 0.033;
 /// How strongly the gas is stirred, "alpha" in the literature. ASSUMPTION: disks seem to have 0.0001 to 0.01.
 pub const STIRRING: f64 = 0.001;
@@ -26,11 +26,6 @@ struct Times {
     round: f64,
     flat: f64,
     inwards: f64,
-}
-
-/// Thickness of the gas at this distance from the star, over that distance.
-pub fn thickness(distance: f64) -> f64 {
-    THICKNESS * distance.sqrt().sqrt()
 }
 
 /// A heavy planet clears a gap: the gas near its orbit is this many times thinner than without it (Kanagawa et al. 2018,
@@ -46,6 +41,12 @@ pub fn headwind(thickness: f64, falls: f64) -> f64 {
 }
 
 impl Sim {
+    /// Thickness of the gas at this distance from the star, over that distance. Warm gas swells, and a heavy star pulls it flat: the square of this goes as
+    /// temperature x distance / star mass. How warm it is follows from the snow line, as in `disk_temperature`.
+    pub fn thickness(&self, distance: f64) -> f64 {
+        THICKNESS * (self.settings.ice_line / 2.7 * distance).sqrt().sqrt() / self.star_mass.sqrt()
+    }
+
     /// Whether the disk has gas at this distance from the star.
     pub fn has_gas_at(&self, distance: f64) -> bool {
         (INNER_EDGE..self.settings.gas_extent).contains(&distance)
@@ -120,7 +121,7 @@ impl Sim {
         let per_ring = self.gas_per_ring();
         let wave_time = |distance: f64| {
             let ratio = self.mass[i] / self.star_mass;
-            let thickness = thickness(distance);
+            let thickness = self.thickness(distance);
             let gas_nearby = per_ring * distance / (2.0 * PI) / self.star_mass; // mass per area times distance^2
             let gap = gap(ratio, thickness); // less gas to make waves in
             let radians_per_year = (G * self.star_mass / distance.powi(3)).sqrt();

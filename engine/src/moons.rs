@@ -8,7 +8,7 @@
 use crate::biography::Orbit;
 use crate::drag::Wind;
 use crate::gas::gas_around;
-use crate::gas_pull::{STIRRING, headwind, thickness};
+use crate::gas_pull::{STIRRING, headwind};
 use crate::settings::G;
 use crate::sim::Sim;
 use crate::vectors::*;
@@ -87,7 +87,7 @@ impl Sim {
                 edge: EDGE * hill,
                 falls_in: FALLS_IN * hill,
                 inflow: inflow / self.settings.gas_pace(),
-                sound: thickness(distance) * (G * self.star_mass / distance).sqrt(),
+                sound: self.thickness(distance) * (G * self.star_mass / distance).sqrt(),
             }
         };
         self.inflows(1.0).into_iter().map(disk).collect()

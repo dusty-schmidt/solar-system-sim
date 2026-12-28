@@ -13,16 +13,17 @@ const DRAWN: [&str; 6] = ["starMass", "gasDiskMass", "diskMass", "gasExtent", "r
 const FOLLOW: [&str; 5] = ["iceLine", "dt", "rIn", "diskSlope", "gasWind"];
 
 /// Stars, in Suns. There are more light than heavy ones: their number falls as mass^-2.3 (Kroupa 2001, arXiv:astro-ph/0009005).
-/// ASSUMPTION: the limits. Lighter stars are the most common of all, but their planets grow closer in than this simulation can follow,
-/// and around heavier ones nearly the whole disk would be inside the snow line.
+/// ASSUMPTION: the limits. Lighter stars are the most common of all, but their planets grow closer in than this simulation can follow.
+/// Heavier ones are rare.
 const STARS: (f64, f64) = (0.5, 2.0);
 const STAR_SLOPE: f64 = 2.3;
 /// Gas over the mass of the star, as a power of ten: middle, spread and limits. Measured in the youngest disks (Tychoniec et al. 2018, in the study).
 const GAS: Bell = Bell { middle: -1.49, spread: 0.35, from: -2.4, to: -0.8 };
 /// Heavy elements in the star compared with the Sun, as a power of ten. The disk is made of the same stuff (Santos et al. 2005, in the study).
 const METALS: Bell = Bell { middle: -0.02, spread: 0.22, from: -0.6, to: 0.5 };
-/// Solids over gas in a disk with the mix of the Sun, where all ice is frozen (Lodders 2003).
-const SOLIDS: f64 = 0.0149;
+/// Solids over gas in a disk with the mix of the Sun, where water is frozen: 0.49% rock and metal, and 0.57% water ice (Lodders 2003). The other ices need
+/// more cold than there is where planets grow.
+const SOLIDS: f64 = 0.0106;
 /// Heavier disks are larger: a disk with SMALL_DISK Suns of gas reaches out to 10 AU, and the mass goes as distance^1.6 (Andrews et al. 2010, in the study).
 const SMALL_DISK: f64 = 0.002;
 const SIZE_POWER: f64 = 1.6;
@@ -147,7 +148,7 @@ mod tests {
         assert_eq!(one, two);
         assert_ne!(one["starMass"], draw(given.as_object().unwrap(), 8.0).unwrap()["starMass"]);
         let s = Settings::new(&one).unwrap();
-        assert!(s.n == 300 && s.disk_mass != 0.01 && (s.ice_line - 2.7 * s.star_mass.powi(2)).abs() < 1e-9);
+        assert!(s.n == 300 && s.disk_mass != 0.01 && (s.ice_line - 2.7 * s.star_mass.powf(2.0 / 3.0)).abs() < 1e-9);
         let usual = Settings::new(&draw(&Map::new(), 7.0).unwrap()).unwrap();
         assert!((s.gas_tau / usual.gas_tau / s.slowdown() - 1.0).abs() < 1e-9, "slower growth needs gas that lasts longer");
     }

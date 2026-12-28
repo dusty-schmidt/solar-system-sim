@@ -4,7 +4,7 @@
 //! gets, the more it can catch, until its pull starts to push the gas away from its orbit. In that gap there is less and less to catch. So no
 //! limit has to be set: the planet's own gap slows it down, and it stops when the wind takes all that is left (Tanaka, Murase & Tanigawa,
 //! arXiv:1907.02627).
-use crate::gas_pull::{STIRRING, gap, headwind, thickness};
+use crate::gas_pull::{STIRRING, gap, headwind};
 use crate::heat::FALLING_GAS;
 use crate::settings::*;
 use crate::sim::Sim;
@@ -142,7 +142,7 @@ impl Sim {
     /// What counts is how these two compare. How much gas there is makes no difference.
     fn share_caught(&self, mass: f64, distance: f64) -> f64 {
         let ratio = mass / self.star_mass;
-        let thickness = thickness(distance);
+        let thickness = self.thickness(distance);
         // Both areas are in units of distance^2 times the angle that the planet goes round in a year.
         let swept = 0.29 * ratio.powf(4.0 / 3.0) / thickness.powi(2) / gap(ratio, thickness);
         let replaced = 3.0 * PI * STIRRING * thickness.powi(2);
@@ -154,7 +154,7 @@ impl Sim {
         along(
             star_velocity,
             1.0,
-            gas_around(position, self.mass_inside(length(position)), headwind(thickness(length(position)), PRESSURE_FALLS)),
+            gas_around(position, self.mass_inside(length(position)), headwind(self.thickness(length(position)), PRESSURE_FALLS)),
         )
     }
 }

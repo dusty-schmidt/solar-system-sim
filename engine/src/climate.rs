@@ -217,7 +217,7 @@ mod tests {
 
     /// A planet like the Earth with this much carbon dioxide, at this distance from the Sun.
     fn earth(carbon: f64, distance: f64) -> Climate {
-        let light = starlight(distance, 2.7);
+        let light = starlight(distance, 1.0);
         Place { light, carbon, nitrogen: 0.8, water: 270.0, wet: 0.7, volcanoes: 1.0 }.climate()
     }
 
@@ -226,7 +226,7 @@ mod tests {
         // Without life there is slightly more carbon dioxide in the air, and it is a few degrees warmer (Haqq-Misra et al. 2016 find 23 degrees Celsius).
         let ours = earth(90.0, 1.0);
         assert!((285.0..298.0).contains(&ours.temperature) && (1e-3..1e-2).contains(&ours.carbon), "{ours:?}");
-        let light = starlight(1.0, 2.7);
+        let light = starlight(1.0, 1.0);
         let place = Place { light, carbon: 3.3e-4, nitrogen: 0.8, water: 270.0, wet: 1.0, volcanoes: 1e9 };
         assert!((place.climate().temperature - 288.0).abs() < 1.5, "with the air of 1950: {:?}", place.climate());
     }
