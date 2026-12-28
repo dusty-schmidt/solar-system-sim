@@ -177,9 +177,11 @@ fn the_graphics_card_agrees_with_the_processor() {
         }
     };
     compare(&card.pull, &processor.pull);
-    card = run(card, 50);
-    let processor = run(processor, 50);
+    // Not for long: near the star a round takes 5 steps, and every close pass there makes the tiny difference in the last digits larger, until another two bodies hit.
+    card = run(card, 20);
+    let processor = run(processor, 20);
     assert_eq!(card.id, processor.id);
+    compare(&card.pull, &processor.pull);
     for i in 0..card.count() {
         assert!(length(subtract(card.position[i], processor.position[i])) < 1e-6);
     }
