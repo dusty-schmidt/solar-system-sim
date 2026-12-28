@@ -23,10 +23,10 @@ fn rise(x: f64, start: f64, end: f64) -> f64 {
     t * t * (3.0 - 2.0 * t)
 }
 
-/// The temperature in kelvin of a black ball in the light of the star. The Earth would have 278.3 without its air. The brighter a star, the farther out its snow line;
-/// that of the Sun was at 2.7 AU.
-pub fn starlight(distance: f64, ice_line: f64) -> f64 {
-    278.3 * (ice_line / 2.7 / distance).sqrt()
+/// The temperature in kelvin of a black ball in the light of the star. The Earth would have 278.3 without its air.
+/// ASSUMPTION: a grown-up star shines as mass^4, and the temperature goes as the fourth root of that.
+pub fn starlight(distance: f64, star_mass: f64) -> f64 {
+    278.3 * star_mass / distance.sqrt()
 }
 
 impl Surface {
@@ -77,7 +77,7 @@ impl Sim {
         let around_star = self.planet_of(i).map_or(i, |(planet, _)| planet);
         let size = self.orbit_from(around_star, star_velocity).size;
         let distance = if size > 0.0 { size } else { length(self.position[around_star]) };
-        starlight(distance, self.settings.ice_line)
+        starlight(distance, self.settings.star_mass)
     }
 
     /// Once the ground has cooled. The temperature of a giant is that of its clouds. ASSUMPTION: they are as warm as a black ball.

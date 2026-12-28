@@ -202,7 +202,7 @@ fn wrong_settings_are_refused_and_others_follow() {
         refused(json!({ "bodies": 5 })) && refused(json!({ "n": -1 })) && refused(json!({ "n": "many" })) && refused(json!({ "drag": 1 }))
     );
     let heavy = settings(json!({ "starMass": 2, "diskMass": 0.001 }));
-    assert_eq!((heavy.ice_line, heavy.gas_disk_mass), (2.7 * 4.0, 0.1));
+    assert!((heavy.ice_line - 2.7 * 2f64.powf(2.0 / 3.0)).abs() < 1e-12 && heavy.gas_disk_mass == 0.1);
     assert!((heavy.dt - 0.01 / 2f64.sqrt()).abs() < 1e-15);
     assert_eq!(settings(json!({ "starMass": 2, "iceLine": 3 })).ice_line, 3.0);
     let masses = settings(json!({})).starting_masses();

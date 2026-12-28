@@ -103,8 +103,9 @@ impl Settings {
         let (inflation, slower) = (number("radiusInflation"), slowdown_of(number("radiusInflation")));
         let follow = [
             ("gasDiskMass", within_limits("gasDiskMass", GAS_TO_SOLIDS * number("diskMass"))),
-            // ASSUMPTION: a star shines as mass^4, which moves the snow line as mass^2 in a thin disk.
-            ("iceLine", within_limits("iceLine", number("iceLine") * star * star)),
+            // While planets form, the gas that falls onto the star is what warms the disk, more than starlight does, and it goes as the mass of the star
+            // (Kennedy & Kenyon 2008, arXiv:0710.1065, section 6.1).
+            ("iceLine", within_limits("iceLine", number("iceLine") * star.powf(2.0 / 3.0))),
             // Everything goes round a heavier star faster. A shorter step keeps the number of steps per orbit.
             ("dt", number("dt") / star.max(1.0).sqrt()),
             // Slower growth needs gas that lasts longer. All else that the gas does follows from that (`gas_pace`).

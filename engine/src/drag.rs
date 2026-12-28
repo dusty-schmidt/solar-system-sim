@@ -6,7 +6,6 @@
 //! Nothing here is chosen by hand. How strong the drag is follows from how much gas there is, how warm it is, and how large the body really is
 //! (Adachi, Hayashi & Nakazawa 1976, Progress of Theoretical Physics 56, 1756).
 use crate::collisions::real_radius;
-use crate::gas_pull::thickness;
 use crate::settings::*;
 use crate::sim::{BATCH, Sim};
 use crate::vectors::*;
@@ -53,13 +52,13 @@ impl Sim {
     /// The gas of the big disk at `position`. It is densest in the middle plane, and thins out above and below.
     fn wind(&self, position: Vector, star_velocity: Vector) -> Wind {
         let distance = length(position);
-        let height = thickness(distance) * distance;
+        let height = self.thickness(distance) * distance;
         let layer = (-0.5 * (position[2] / height).powi(2)).exp() / ((2.0 * PI).sqrt() * height);
         let round = (G * self.star_mass / distance).sqrt();
         Wind {
             density: self.gas_per_area(distance) * layer,
             velocity: self.gas_velocity(position, star_velocity),
-            sound: thickness(distance) * round,
+            sound: self.thickness(distance) * round,
         }
     }
 
