@@ -12,7 +12,7 @@ use crate::card::Card;
 use crate::climate::Climate;
 use crate::close_passes::{Group, Touch};
 use crate::disk::make_disk;
-use crate::gas::Gas;
+use crate::gas::{Gas, rain_of};
 use crate::history::History;
 use crate::late::Late;
 use crate::materials::Matter;
@@ -34,6 +34,7 @@ pub struct Sim {
     pub mass: Vec<f64>,
     pub matter: Vec<Matter>,
     pub heat: Vec<f64>,                // degrees that the inside is warmer than the surroundings, if it were all rock
+    pub rain: Vec<f64>,                // rock and ice falling onto it lately, in Earths per year at the real pace (gas.rs)
     pub air: Vec<Air>,                 // gases in it and around it
     pub climate: Vec<Option<Climate>>, // of planets, as last worked out
     pub id: Vec<u32>,                  // stays the same when other bodies disappear and the lists get shorter
@@ -104,6 +105,7 @@ impl Sim {
             mass: Vec::new(),
             matter: Vec::new(),
             heat: Vec::new(),
+            rain: Vec::new(),
             air: Vec::new(),
             climate: Vec::new(),
             id: Vec::new(),
@@ -267,6 +269,7 @@ impl Sim {
         self.mass.push(mass);
         self.matter.push(matter);
         self.heat.push(0.0);
+        self.rain.push(rain_of(mass, mass)); // it has only just come together
         self.air.push(Air::in_rock(&matter));
         self.climate.push(None);
         self.id.push(id);
@@ -281,6 +284,7 @@ impl Sim {
         keep_rest(&mut self.mass, gone);
         keep_rest(&mut self.matter, gone);
         keep_rest(&mut self.heat, gone);
+        keep_rest(&mut self.rain, gone);
         keep_rest(&mut self.air, gone);
         keep_rest(&mut self.climate, gone);
         keep_rest(&mut self.id, gone);

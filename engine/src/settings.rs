@@ -14,7 +14,8 @@ pub const EARTH: f64 = 1.0 / 332946.0;
 const GAS_TO_SOLIDS: f64 = 100.0;
 
 /// Settings of earlier versions that are gone, because real physics decides now. Saved runs and presets may still have them, and go on without.
-const GONE: [&str; 9] = ["maxPlanet", "eta", "stopTime0", "gasPower", "moonGas", "iceBoost", "gasKH", "hitRunSpeed", "restitution"];
+const GONE: [&str; 10] =
+    ["critCore", "maxPlanet", "eta", "stopTime0", "gasPower", "moonGas", "iceBoost", "gasKH", "hitRunSpeed", "restitution"];
 
 /// How many times wider than real the bodies are in a usual run. Growth then goes about 1,000 times faster than in reality.
 const USUAL_INFLATION: f64 = 50.0;
@@ -57,7 +58,6 @@ pub struct Settings {
     pub ice_line: f64,
     pub ice_fraction: f64,
     pub gas_accretion: bool,
-    pub crit_core: f64,
     pub gas_disk_mass: f64,
     pub gas_extent: f64,
     pub gas_wind: f64,

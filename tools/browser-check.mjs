@@ -175,7 +175,7 @@ try {
   await main.send('Page.bringToFront');
   check(await main.until(`F.cfg.seed === ${seed + 1}`) && await main.js("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))") && (await main.value('n')) === '77', 'a run started there leaves the settings being typed on the computer alone');
   await main.type('speed', '99');
-  check(await main.until('F.diag.mergers > 20 && F.n < 300 && F.t > 20', 40), 'and that run plays');
+  check(await main.until('F.diag.mergers > 20 && F.n < 300 && F.t > 20 && F.diag.planets.length > 0', 40), 'and that run plays, until there is a planet to look at below');
   await main.js("document.getElementById('speed').blur()");
   await own.press('play');
   check(await main.until('!F.playing'), 'the phone can pause it as well');

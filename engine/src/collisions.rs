@@ -1,6 +1,7 @@
 //! What happens when bodies touch each other, or fall into the star.
 use crate::breaking::Hit;
 use crate::close_passes::Touch;
+use crate::gas::rain_of;
 use crate::heat::warmth_of_hit;
 use crate::history::Merger;
 use crate::pairs::touched;
@@ -24,6 +25,8 @@ struct Broken {
 
 /// Mass of Jupiter, in Suns.
 const JUPITER: f64 = 9.55e-4;
+/// From this mass on, planets are less and less too wide. ASSUMPTION: about where they begin to hold a lot of gas.
+const NARROWER: f64 = 10.0 * EARTH;
 
 impl Sim {
     /// Radius in AU, made wider than real (`width`). A planet heavier than Jupiter is not larger: its gas is only packed tighter
@@ -34,10 +37,10 @@ impl Sim {
 
     /// How many times wider than a ball of rock a body is. Small ones are far too wide, so that they meet often enough to grow. A giant that
     /// wide would swallow everything that comes near. Close to its real size, it flings most of it away. The change
-    /// is gradual, from the mass at which planets start to pull in gas to ten times that.
+    /// is gradual, from NARROWER to ten times that.
     fn width(&self, mass: f64) -> f64 {
         let s = &self.settings;
-        let grown = (mass / s.crit_core).log10().clamp(0.0, 1.0);
+        let grown = (mass / NARROWER).log10().clamp(0.0, 1.0);
         s.radius_inflation * (s.giant_width.min(s.radius_inflation) / s.radius_inflation).powf(grown)
     }
 
@@ -183,6 +186,7 @@ impl Sim {
         self.position[big] = along(self.position[big], share, apart);
         self.velocity[big] = along(self.velocity[big], share, speed);
         self.mass[big] = mass;
+        self.rain[big] += rain_of(self.mass[small] - self.matter[small].gas, mass);
         self.mix_heat(big, share, self.heat[small]);
         let matter = self.matter[small];
         self.matter[big] += matter;

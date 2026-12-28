@@ -18,9 +18,7 @@ fn run(mut sim: Sim, steps: usize) -> Sim {
 }
 /// A narrow, crowded ring: a lot happens in a short time.
 fn crowd(pulls_from: f64) -> Settings {
-    settings(
-        json!({ "n": 500, "rOut": 2, "diskMass": 100.0 * EARTH, "radiusInflation": 150, "critCore": 3.0 * EARTH, "pullsFrom": pulls_from }),
-    )
+    settings(json!({ "n": 500, "rOut": 2, "diskMass": 100.0 * EARTH, "radiusInflation": 150, "pullsFrom": pulls_from }))
 }
 
 #[test]
@@ -263,6 +261,24 @@ fn a_body_that_is_too_fast_leaves_for_good() {
     assert!(sim.id == [1, 3] && sim.history.flung[0].1 == 2, "{:?}", sim.id);
     let (energy, spin) = sim.unexplained();
     assert!(energy.abs() < 1e-9 && spin.abs() < 1e-9, "energy {energy}, spin {spin}");
+}
+
+/// Rock that keeps falling in keeps the gas around a core warm. A light core has to wait longer until it is quiet.
+#[test]
+fn a_core_pulls_in_gas_once_little_falls_onto_it() {
+    let begins = |earths: f64| {
+        let mut sim = Sim::empty(settings(json!({ "gasTau": 1e6, "gasWind": 0, "gasPull": 0, "drag": false, "dt": 0.1 })), None);
+        sim.add_body([5.0, 0.0, 0.0], [0.0, (G / 5.0).sqrt(), 0.0], earths * EARTH, Matter::default(), 1);
+        while sim.matter[0].gas == 0.0 && sim.time < 20_000.0 {
+            sim.step();
+        }
+        sim.time
+    };
+    let (light, usual, heavy) = (begins(5.0), begins(10.0), begins(20.0));
+    // The rain of a body that has only just come together fades by a factor of 2.7 in each cooling time: 316 years here for 10 Earths.
+    let expected = 316.2 * (10.0 / 316_228.0 / 1e-6f64).ln();
+    assert!((usual / expected - 1.0).abs() < 0.01, "{usual} years, not {expected}");
+    assert!(light > 5.0 * usual && heavy < 0.2 * usual, "{light}, {usual} and {heavy} years");
 }
 
 /// A giant at 5 AU, and a small body that drifts by, 1 Hill radius away. The star will pull it away again, unless something slows it down.
