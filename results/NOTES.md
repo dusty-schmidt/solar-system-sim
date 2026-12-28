@@ -58,7 +58,22 @@ Real cores also catch pebbles that drift inwards through the gas. A trial on the
 - The share of pebbles is not known either. A study that varied it found fewer giants with a mix than with pebbles or larger bodies alone (Kessler & Alibert 2023, arXiv:2304.12788).
 - Worth another try once runs can start with bodies of about 0.0003 Earths, from where pebbles begin to count (Drazkowska et al. 2022, arXiv:2203.09759).
 
-## Planets close to the star, a trial
+## Planets close to the star
+In the engine since version 1.30 (`engine/src/inner.rs`): first what that gave, then the trial before it.
+
+- Half as many short steps as in the trial, 8 in a usual disk. One crowded ring near the star, 27 years: an energy error of 1.5e-6 with them and 0.9e-6 with short steps for everything, and about as many mergers.
+- The late stage keeps its long steps. Four planets of one Earth mass at 0.06 to 0.25 AU stayed on their orbits to 3 digits for 2,000 years, with an energy error below 1e-6.
+- Three systems of 200 bodies whose gas was gone early, 15,600 years, 12,800 of them in the late stage: energy errors of 4e-6, 1e-6 and 2e-7, and spin errors below 1e-8. Version 1.29.1 had 5e-8 and 2e-7 for the first two, with no bodies near the star.
+  Before it was made harder to leave the inner group than to join it, the errors were 2e-5 to 7e-5, because bodies near its edge went in and out in every round.
+- A planet near the star must not be followed with the small steps of `close_passes.rs` unless its orbit is stretched: one at 0.06 AU lost 2e-8 of its energy per year that way, and sank.
+- Two giants of 2,000 and 4,700 Earth masses, one of them swinging past the star at 0.05 to 0.15 AU. Every pass changes the energy by about 1e-4 up or down, as in earlier versions. The spin changes by 1e-7 a pass since the way of the star is added up
+  in short steps, and by 1e-5 when it was taken from the start and the end of a usual step.
+- The error that the program shows is compared with the energy at the start. A light disk that grows two such giants ends with some 200 times that much, so there 1e-2 is still only about 1e-4 of what there is.
+- When many pieces of a broken planet fall into the star in one step, the books show an error of up to 1e-2 of the energy at the start. It is in the energy of the bodies that are gone, so it does not touch the rest.
+
+- Twelve random systems (seeds 34 to 45, 500 bodies): 3 with a giant, and 4 with version 1.29.1. In the one that made the difference the heaviest planet has 28 Earth masses, just under the 30 from which the survey counts. Twelve are too few to tell this from chance.
+
+### The trial
 Most known planets sit closer to their star than the disk here begins (0.5 AU). The study that the random systems come from starts the gas where one round takes as long as the young star needs to turn once: 4.7 days in the middle,
 or 0.055 AU around a Sun, and two thirds of the disks lie within a factor of 2 of those 4.7 days (Venuti et al. 2017, in Emsenhuber et al. 2021, arXiv:2007.05562). A step of 0.01 years is nearly one round there. The trial is on top of version 1.29.1 and not in the engine:
 disk and gas from 0.055 AU, a star 0.01 AU wide, and 16 short steps in every usual one, either for everything or only for bodies within 0.35 AU and those that come near them (the split).

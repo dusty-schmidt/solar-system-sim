@@ -9,11 +9,11 @@ use serde_json::{Map, Value};
 use std::f64::consts::{E, PI};
 
 /// The settings that are drawn, besides the seed. Those that follow from them (settings.rs) are worked out again.
-const DRAWN: [&str; 6] = ["starMass", "gasDiskMass", "diskMass", "gasExtent", "rOut", "gasTau"];
-const FOLLOW: [&str; 5] = ["iceLine", "dt", "rIn", "diskSlope", "gasWind"];
+const DRAWN: [&str; 8] = ["starMass", "gasDiskMass", "diskMass", "gasStart", "gasExtent", "rIn", "rOut", "gasTau"];
+const FOLLOW: [&str; 4] = ["iceLine", "dt", "diskSlope", "gasWind"];
 
 /// Stars, in Suns. There are more light than heavy ones: their number falls as mass^-2.3 (Kroupa 2001, arXiv:astro-ph/0009005).
-/// ASSUMPTION: the limits. Lighter stars are the most common of all, but their planets grow closer in than this simulation can follow.
+/// ASSUMPTION: the limits. Lighter stars are the most common of all, but not tried here yet.
 /// Heavier ones are rare.
 const STARS: (f64, f64) = (0.5, 2.0);
 const STAR_SLOPE: f64 = 2.3;
@@ -29,6 +29,10 @@ const SMALL_DISK: f64 = 0.002;
 const SIZE_POWER: f64 = 1.6;
 /// Dust drifts inwards before it clumps together, so the solids reach half as far as the gas (Ansdell et al. 2018, in the study).
 const SOLIDS_REACH: f64 = 0.5;
+/// The magnetic field of the star keeps the disk away from it, out to about where one round takes as long as the star needs to turn once. That is in
+/// days, as a power of ten: 4.7 in the middle, and not less than 0.77 (young stars in Venuti et al. 2017, in the study). Solids and gas both begin there.
+const FIRST_ROUND: Bell = Bell { middle: 0.676, spread: 0.306, from: -0.114, to: f64::INFINITY };
+const DAYS: f64 = 365.25;
 /// How many million years disks last, on average. In groups of young stars their number falls evenly, like that of radioactive atoms. Those of stars
 /// above 1.3 Suns are gone sooner (Mamajek 2009, arXiv:0906.5011).
 const LASTS: f64 = 2.5;
@@ -78,10 +82,15 @@ pub fn draw(given: &Map<String, Value>, seed: f64) -> Result<Map<String, Value>,
     let mean = if star > HEAVY_STAR { LASTS_HEAVY_STAR } else { LASTS };
     let lasts = -1e6 * mean * (1.0 - random.next()).ln();
 
+    let days = 10f64.powf(FIRST_ROUND.draw(&mut random));
+    let start = ((days / DAYS).powi(2) * star).cbrt(); // the third law of Kepler
+
     let mut set = |name: &str, value: f64| all.insert(name.to_string(), value.into());
     set("starMass", star);
     set("gasDiskMass", gas);
+    set("gasStart", start);
     set("gasExtent", reach);
+    set("rIn", start);
     set("rOut", SOLIDS_REACH * reach);
 
     // Two of them need the rest of the settings.
@@ -128,6 +137,8 @@ mod tests {
         assert!(all.iter().all(|s| (STARS.0..=STARS.1).contains(&s.star_mass) && s.r_out < s.gas_extent));
         assert!((middle(&all, |s| s.gas_disk_mass / s.star_mass) / 0.032 - 1.0).abs() < 0.1);
         assert!((middle(&all, |s| s.star_mass) - 0.76).abs() < 0.05, "half of the stars are lighter than this");
+        assert!((middle(&all, |s| (s.r_in.powi(3) / s.star_mass).sqrt() * DAYS) - 4.7).abs() < 0.3, "days for the first round");
+        assert!(all.iter().all(|s| s.r_in > 1.2 * s.accrete_radius && s.r_in < s.r_out && s.gas_start == s.r_in));
         let light = all.iter().filter(|s| s.disk_mass < 50.0 * EARTH).count();
         let heavy = all.iter().filter(|s| s.disk_mass > 200.0 * EARTH).count();
         assert!(light > 200 && heavy > 200, "all kinds: {light} light and {heavy} heavy disks");

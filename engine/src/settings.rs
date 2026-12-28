@@ -59,6 +59,7 @@ pub struct Settings {
     pub ice_fraction: f64,
     pub gas_accretion: bool,
     pub gas_disk_mass: f64,
+    pub gas_start: f64,
     pub gas_extent: f64,
     pub gas_wind: f64,
     pub pieces: f64,
@@ -108,6 +109,9 @@ impl Settings {
             ("iceLine", within_limits("iceLine", number("iceLine") * star.powf(2.0 / 3.0))),
             // Everything goes round a heavier star faster. A shorter step keeps the number of steps per orbit.
             ("dt", number("dt") / star.max(1.0).sqrt()),
+            // Young stars turn once in 4.7 days, whatever their mass. The disk begins where one round takes as long (draw.rs), farther out around a heavy star.
+            ("rIn", within_limits("rIn", number("rIn") * star.cbrt())),
+            ("gasStart", within_limits("gasStart", number("gasStart") * star.cbrt())),
             // Slower growth needs gas that lasts longer. All else that the gas does follows from that (`gas_pace`).
             ("gasTau", within_limits("gasTau", number("gasTau") * slower)),
             // Narrow bodies come closer before they touch, and must feel their full pull until then.

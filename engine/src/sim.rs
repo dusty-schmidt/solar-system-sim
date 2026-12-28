@@ -40,12 +40,14 @@ pub struct Sim {
     pub id: Vec<u32>,                  // stays the same when other bodies disappear and the lists get shorter
     pub pull: Vec<Vector>,             // of all other bodies together: change of velocity per year
     pub previous: Vec<Vector>,         // position at the start of this step
+    pub inner: Vec<bool>,              // whether it is so close to the star that it takes short steps (inner.rs)
 
     pub star_mass: f64,
     pub gas: Gas,
     pub time: f64,
     pub steps: usize,
     pub late: Option<Late>, // once the late stage has begun
+    pub short_steps: usize, // so many of them make up one step
 
     pub mergers: usize,
     pub bounces: usize,
@@ -92,6 +94,7 @@ impl Sim {
         sim.start_hot();
         sim.work_out_climates();
         sim.record_births();
+        sim.start_inner();
         sim.find_pulls();
         sim.books.start = sim.energy_and_spin();
         sim
@@ -111,11 +114,13 @@ impl Sim {
             id: Vec::new(),
             pull: Vec::new(),
             previous: Vec::new(),
+            inner: Vec::new(),
             star_mass: settings.star_mass,
             gas: Gas { left: settings.gas_disk_mass, ..Gas::default() },
             time: 0.0,
             steps: 0,
             late: None,
+            short_steps: 1,
             mergers: 0,
             bounces: 0,
             fallen: 0,
@@ -151,15 +156,27 @@ impl Sim {
     /// Moves everything forward by one step.
     pub fn step(&mut self) {
         let step = self.step_length();
+        self.choose_inner();
+        let (inner, outer): (Vec<usize>, Vec<usize>) = (0..self.count()).partition(|&i| self.inner[i]);
+        let nearby = std::mem::take(&mut self.nearby);
+        let nearby: Vec<(usize, usize)> = nearby.into_iter().filter(|&(i, j)| !self.inner[i] && !self.inner[j]).collect();
         self.previous.clone_from(&self.position);
         self.push(step / 2.0);
-        self.move_all(step);
+        let first_half = self.moves_star(&inner, step / 2.0);
+        self.star_moved(&outer, first_half);
+        let before = self.momentum_of(&outer);
+        self.move_all(step, &outer, &nearby, [0.0; 3]);
+        let outside = along(before, 0.5, subtract(self.momentum_of(&outer), before)); // on average during the step
         self.time += step;
         self.steps += 1;
 
         let clock = Instant::now();
-        self.collide();
-        self.fall_into_star();
+        self.collide(&nearby);
+        self.seconds.collisions += clock.elapsed().as_secs_f64();
+        let star = self.move_inner(step, outside);
+        let clock = Instant::now();
+        let outer: Vec<usize> = (0..self.count()).filter(|&i| !self.inner[i]).collect();
+        self.star_moved(&outer, subtract(star, first_half));
         self.let_go();
         self.seconds.collisions += clock.elapsed().as_secs_f64();
 
@@ -180,19 +197,21 @@ impl Sim {
         self.look_for_late_stage();
     }
 
-    /// Moves every body: most along their orbits, and the difficult ones in small steps.
-    fn move_all(&mut self, years: f64) {
+    /// Moves these bodies as if there were no others: most along their orbits, and the difficult ones in small steps. `nearby` lists the pairs of them that
+    /// may pass close to each other, and `outside` is the momentum of others that move the star meanwhile.
+    pub fn move_all(&mut self, years: f64, bodies: &[usize], nearby: &[(usize, usize)], outside: Vector) {
         let clock = Instant::now();
-        let groups = self.find_groups(years);
+        let groups = self.find_groups(years, bodies, nearby);
         let (near_star, passing): (Vec<Group>, Vec<Group>) = groups.into_iter().partition(|group| group.near_star);
-        self.follow_star(years / 2.0, &passing, &near_star);
+        self.follow_star(years / 2.0, bodies, &passing, &near_star, outside);
         self.passes.clear();
-        let before = self.momentum_without(&near_star);
+        let before = self.momentum_without(bodies, &near_star);
         self.move_groups(&passing, years, [0.0; 3]);
         self.seconds.close_passes += clock.elapsed().as_secs_f64();
 
         let clock = Instant::now();
-        let mut done = vec![false; self.count()];
+        let mut done = vec![true; self.count()];
+        bodies.iter().for_each(|&i| done[i] = false);
         passing.iter().chain(&near_star).flat_map(|group| &group.bodies).for_each(|&i| done[i] = true);
         self.move_along_orbits(years, &done);
         self.seconds.orbits += clock.elapsed().as_secs_f64();
@@ -200,10 +219,10 @@ impl Sim {
         // The planets near the star go last. By now it is known how the others moved the star during the step: on average, about
         // halfway between the start and the end.
         let clock = Instant::now();
-        let others = along(before, 0.5, subtract(self.momentum_without(&near_star), before));
-        self.move_groups(&near_star, years, others);
+        let others = along(before, 0.5, subtract(self.momentum_without(bodies, &near_star), before));
+        self.move_groups(&near_star, years, along(others, 1.0, outside));
         self.passes.sort_unstable_by_key(|&(i, j, _)| (i, j));
-        self.follow_star(years / 2.0, &passing, &near_star);
+        self.follow_star(years / 2.0, bodies, &passing, &near_star, outside);
         self.seconds.close_passes += clock.elapsed().as_secs_f64();
     }
 
@@ -218,22 +237,29 @@ impl Sim {
     /// The star is pulled around by the bodies. Positions are measured from it, so when it moves, all of them shift.
     /// What a body does to the star itself is left out for that body, because orbits.rs already counts it. For a group, close_passes.rs
     /// counts what the whole group does, and for the planets near the star everything.
-    fn follow_star(&mut self, years: f64, passing: &[Group], near_star: &[Group]) {
-        let everyone = self.momentum();
-        let mut counted: Vec<Vector> = self.velocity.iter().zip(&self.mass).map(|(velocity, mass)| velocity.map(|v| mass * v)).collect();
-        for group in passing {
-            let together = group.bodies.iter().fold([0.0; 3], |sum, &i| along(sum, 1.0, counted[i]));
-            group.bodies.iter().for_each(|&i| counted[i] = together);
+    fn follow_star(&mut self, years: f64, bodies: &[usize], passing: &[Group], near_star: &[Group], outside: Vector) {
+        let everyone = along(self.momentum_of(bodies), 1.0, outside);
+        let share = years / self.star_mass;
+        for &i in bodies {
+            let others = along(everyone, -self.mass[i], self.velocity[i]);
+            self.position[i] = along(self.position[i], share, others);
         }
-        near_star.iter().flat_map(|group| &group.bodies).for_each(|&i| counted[i] = everyone);
-        for (position, counted) in self.position.iter_mut().zip(counted) {
-            *position = along(*position, years / self.star_mass, subtract(everyone, counted));
+        for (group, all_counted) in passing.iter().map(|group| (group, false)).chain(near_star.iter().map(|group| (group, true))) {
+            let counted = if all_counted { everyone } else { self.momentum_of(&group.bodies) };
+            for &i in &group.bodies {
+                let rest_of_counted = along(counted, -self.mass[i], self.velocity[i]);
+                self.position[i] = along(self.position[i], -share, rest_of_counted);
+            }
         }
     }
 
-    fn momentum_without(&self, groups: &[Group]) -> Vector {
-        let bodies = groups.iter().flat_map(|group| &group.bodies);
-        bodies.fold(self.momentum(), |sum, &i| along(sum, -self.mass[i], self.velocity[i]))
+    fn momentum_without(&self, bodies: &[usize], groups: &[Group]) -> Vector {
+        groups.iter().fold(self.momentum_of(bodies), |sum, group| subtract(sum, self.momentum_of(&group.bodies)))
+    }
+
+    /// Mass times velocity of these bodies together.
+    pub fn momentum_of(&self, bodies: &[usize]) -> Vector {
+        bodies.iter().fold([0.0; 3], |sum, &i| along(sum, self.mass[i], self.velocity[i]))
     }
 
     pub fn shift(&mut self, by: Vector) {
@@ -275,6 +301,7 @@ impl Sim {
         self.id.push(id);
         self.pull.push([0.0; 3]);
         self.previous.push(position);
+        self.inner.push(false);
     }
 
     /// Takes the bodies marked in `gone` off every list.
@@ -290,6 +317,7 @@ impl Sim {
         keep_rest(&mut self.id, gone);
         keep_rest(&mut self.pull, gone);
         keep_rest(&mut self.previous, gone);
+        keep_rest(&mut self.inner, gone);
     }
 
     pub fn event(&mut self, text: String) {

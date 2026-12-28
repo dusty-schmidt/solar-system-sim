@@ -11,11 +11,16 @@ import { paintBody } from './surfaces.js';
 // Sizes are for the eye. At true scale the star would be a tenth of a pixel wide, and nothing else could be seen. But the order is right: the
 // star is the largest by far, and Jupiter comes next.
 // The star grows and shrinks with the zoom, and leaves the empty middle of the disk open, so that the inner bodies are clear of it and its light.
-// Far zoomed in it grows more slowly than the distances around it, and gets close to its true size.
+// From far away the empty middle is too small for that, and the star covers it. Far zoomed in it grows more slowly than the distances around it, and gets
+// close to its true size.
 const STAR = 0.62, SMALLEST_STAR = 4.5; // its radius, as part of the empty middle; and in page pixels
+const COVERS = 14; // up to this radius in page pixels it may be wider than the empty middle
 const SLOWER = 30; // from this radius on, in page pixels, it grows only as the square root of the zoom
 const GLOW = 2; // how far the light around it reaches, in star radii
-const starRadius = (rIn, scale) => { const r = Math.max(SMALLEST_STAR, STAR * rIn * scale); return r < SLOWER ? r : Math.sqrt(r * SLOWER); };
+const WIDE = 0.5; // AU. The other bodies are drawn as large as if the empty middle were at least this wide
+const slower = r => r < SLOWER ? r : Math.sqrt(r * SLOWER);
+const sizeOfAll = (rIn, scale) => slower(Math.max(SMALLEST_STAR, STAR * Math.max(rIn, WIDE) * scale));
+const starRadius = (rIn, scale) => Math.min(sizeOfAll(rIn, scale), Math.max(COVERS, slower(STAR * rIn * scale)));
 const FULL = 26; // star radius at which the other bodies stop growing along, or they would cover their neighbours
 // From close by they grow again, so that there is something to look at. More slowly than the distances, so that a planet lets go of its moons.
 const CLOSE = 1500, GROW = 0.7; // from how many pixels per AU on, and with which power of the zoom
@@ -27,7 +32,7 @@ const FLATTER = 0.2; // radius grows as mass to this power (really about a third
 const SMALLEST = 0.75; // radius in page pixels
 // Zoomed out so far that the star has its smallest size, the smallest dots shrink a little too, or a crowded disk would run together.
 const FINEST = 0.6; // and this is the least of SMALLEST that is left
-const smallestDot = (rIn, scale) => SMALLEST * Math.min(1, Math.max(FINEST, Math.sqrt(STAR * rIn * scale / SMALLEST_STAR)));
+const smallestDot = (rIn, scale) => SMALLEST * Math.min(1, Math.max(FINEST, Math.sqrt(STAR * Math.max(rIn, WIDE) * scale / SMALLEST_STAR)));
 // What sets a planet apart from the small bodies: it is at least this many times larger than the smallest dot, is brighter, has a thin
 // dark ring that keeps it apart from a crowd behind it, and has a day and a night side once it is large enough on the screen. Small bodies are dimmer. A body gets there little by little as it grows, from a tenth of a planet's mass on.
 const PLANET = 2.3, RING = 0.8; // smallest radius in smallest dots; width of the ring in page pixels
@@ -124,7 +129,7 @@ export class Renderer {
     if (this.masses !== f.m || this.iceLine !== f.cfg.iceLine) this.sendLooks(f);
     const lit = highlighted(f, view);
     this.sendLight(f, lit);
-    const { bodies, star } = this, starSize = starRadius(f.cfg.rIn, camera.scale), full = this.fullSize(f, camera, starSize), smallest = smallestDot(f.cfg.rIn, camera.scale);
+    const { bodies, star } = this, starSize = starRadius(f.cfg.rIn, camera.scale), full = this.fullSize(f, camera, sizeOfAll(f.cfg.rIn, camera.scale)), smallest = smallestDot(f.cfg.rIn, camera.scale);
     const zoom = [2 * camera.scale / width, 2 * camera.scale / height];
     this.send('place', f.pos, gl.STREAM_DRAW);
     gl.clear(gl.COLOR_BUFFER_BIT);
@@ -145,8 +150,8 @@ export class Renderer {
   }
 
   // The star radius that the sizes of all bodies on the screen are worked out from.
-  fullSize(f, camera, starSize) {
-    const usual = Math.min(FULL, starSize), close = usual * Math.max(1, camera.scale / CLOSE) ** GROW;
+  fullSize(f, camera, size) {
+    const usual = Math.min(FULL, size), close = usual * Math.max(1, camera.scale / CLOSE) ** GROW;
     if (close === usual) return usual;
     // The planet whose moons are in view decides, so that none of them ends up inside it.
     const [w, h] = [this.canvas.clientWidth, this.canvas.clientHeight];

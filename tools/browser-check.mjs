@@ -140,10 +140,11 @@ try {
   // The layout for phones: every tab opens its own sheet, and the sky ends where the sheet begins.
   check(await own.js(`(async () => {
     const parts = ['speedBox', 'planets', 'events', 'sizes', 'menu'], shown = () => parts.filter(id => document.getElementById(id).checkVisibility()), good = [];
+    // Its heading alone is 43 high, and one line of text, such as when there is no news yet, adds about 18.
     for (const id of parts) {
       document.querySelector('[data-opens=' + id + ']').click();
       const sheet = document.getElementById(id).getBoundingClientRect(), sky = document.getElementById('sky').getBoundingClientRect(), bar = document.querySelector('#tabs button').getBoundingClientRect();
-      good.push(shown().every(other => other === id) && sheet.height > 60 && sheet.height < 0.7 * innerHeight && sheet.left === 0 && sheet.right === innerWidth && Math.abs(sheet.top - sky.bottom) < 1 && Math.abs(sheet.bottom - bar.top) < 1);
+      good.push(shown().every(other => other === id) && sheet.height > 50 && sheet.height < 0.7 * innerHeight && sheet.left === 0 && sheet.right === innerWidth && Math.abs(sheet.top - sky.bottom) < 1 && Math.abs(sheet.bottom - bar.top) < 1);
     }
     document.querySelector('[data-opens=menu]').click();
     // A sheet is only as high as its contents: with many planets it reaches its limit, with one it is lower.

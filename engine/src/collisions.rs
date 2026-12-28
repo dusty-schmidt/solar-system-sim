@@ -1,4 +1,5 @@
 //! What happens when bodies touch each other, or fall into the star.
+use crate::biography::Orbit;
 use crate::breaking::Hit;
 use crate::close_passes::Touch;
 use crate::gas::rain_of;
@@ -44,8 +45,9 @@ impl Sim {
         s.radius_inflation * (s.giant_width.min(s.radius_inflation) / s.radius_inflation).powf(grown)
     }
 
-    pub fn collide(&mut self) {
-        let hits = self.find_hits();
+    /// Deals with all hits in this step. `nearby` lists the pairs that may have touched.
+    pub fn collide(&mut self, nearby: &[(usize, usize)]) {
+        let hits = self.find_hits(nearby);
         if hits.is_empty() {
             return;
         }
@@ -95,7 +97,7 @@ impl Sim {
     /// Pairs that touched during this step. For close passes, close_passes.rs has seen it. The rest hardly bend each other's path, so
     /// a straight line from where each body was to where it is will do. Looking at the whole line keeps fast bodies from jumping
     /// over each other. All that can touch are on the list `nearby`.
-    fn find_hits(&self) -> Vec<(usize, usize, Touch)> {
+    fn find_hits(&self, nearby: &[(usize, usize)]) -> Vec<(usize, usize, Touch)> {
         let (now, previous) = (&self.position, &self.previous);
         let passed_close = |pair| self.passes.binary_search_by_key(&pair, |pass| (pass.0, pass.1)).is_ok();
         let hit = |&(i, j): &(usize, usize)| {
@@ -103,7 +105,7 @@ impl Sim {
             let touching = self.radius(self.mass[i]) + self.radius(self.mass[j]);
             (touched(start, end, touching) && !passed_close((i, j))).then_some((i, j, (start, end)))
         };
-        let mut hits: Vec<(usize, usize, Touch)> = self.nearby.par_iter().with_min_len(BATCH).filter_map(hit).collect();
+        let mut hits: Vec<(usize, usize, Touch)> = nearby.par_iter().with_min_len(BATCH).filter_map(hit).collect();
         hits.extend(self.passes.iter().filter_map(|&(i, j, touch)| Some((i, j, touch?))));
         hits.sort_unstable_by_key(|&(i, j, _)| (i, j));
         hits
@@ -216,9 +218,24 @@ impl Sim {
         self.mass[i] >= self.grown_mass
     }
 
-    pub fn fall_into_star(&mut self) {
+    /// The closest that body `i` has been to the star in the last `years`. Near the star it moves so far in one step that it could jump right over it. So
+    /// if it is on the way out, its orbit tells how close it came.
+    fn closest_to_star(&self, i: usize, years: f64) -> f64 {
+        let (position, velocity) = (self.position[i], self.velocity[i]);
+        let distance = length(position);
+        let outwards = dot(position, velocity) / distance;
+        // A body that falls to the star from far away and comes out again gets slower on the way, and has needed two thirds of this distance / speed since then.
+        if outwards <= 0.0 || 2.0 / 3.0 * distance / outwards > years {
+            return distance;
+        }
+        let orbit = Orbit::new(position, velocity, self.star_mass + self.mass[i]);
+        distance.min(orbit.size * (1.0 - orbit.stretch))
+    }
+
+    /// `years` is the length of the step that the inner group has just made. All others are too far out to fall in.
+    pub fn fall_into_star(&mut self, years: f64) {
         for i in (0..self.count()).rev() {
-            if length(self.position[i]) >= self.settings.accrete_radius {
+            if !self.inner[i] || self.closest_to_star(i, years) >= self.settings.accrete_radius {
                 continue;
             }
             let before = self.energy_and_spin_of(&[i]);
