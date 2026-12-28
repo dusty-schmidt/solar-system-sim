@@ -2,6 +2,7 @@
 
 Milliseconds per step; lower is better. Reference machine: Intel Core Ultra 7 270K Plus (8 fast and 16 slower cores), NVIDIA RTX 5070 Ti.
 Measured with `solar-engine measure --steps=1000 --n=...`. Add a row for every change that is meant to affect speed.
+Simulated years per second are 10 divided by these numbers, for a star like the Sun: 11 for 2,500 bodies, 3 for 10,000, 1.6 for 20,000 and 0.45 for 50,000 in version 1.30.4. That is for a young disk; it speeds up as bodies merge.
 
 | Version | 2,500 bodies | 10,000 | 20,000 | 50,000 |
 |---|---|---|---|---|
@@ -34,10 +35,11 @@ Measured with `solar-engine measure --steps=1000 --n=...`. Add a row for every c
   At 10,000 bodies most of the gain comes from the collisions (0.25 to 0.04). Pulling every 4th step pays off with more bodies: with few, the search for nearby bodies takes longer than the card.
 - For 1.13.1 the version before (1.13.0) was timed in the same minutes, both on the 8 fast cores: 0.46, 2.05 and 5.33. A heavy disk (5,000 bodies, 500 Earth masses,
   1.3 Suns) went from 1.25 to 1.01. At 10,000 bodies, close passes now take 0.26, gravity 0.59, collisions 0.25, gas 0.20 and orbits 0.08.
-- The two trials were pinned to the 8 fast cores (`taskset -c 0-7`), and the last row was not, with more other programs running. So the last step up is not a like-for-like comparison.
+- The two trials were pinned to the 8 fast cores (`taskset -c 0-7`), and the row of the complete engine (0.9.21) was not, with more other programs running. So the step up to that one is not a like-for-like comparison.
+- The row with `pullsFrom` has not been measured again since 1.6.0. With it, the pulls near the star stay on the processor (since 1.30.3), so it may save less now, or nothing.
 - With `pullsFrom` there were fewer mergers in the 10 years measured: 29 instead of 34, and 57 instead of 76. One short run each cannot show whether that is more than chance.
 - In 0.9.21, of the 2.05 ms at 10,000 bodies, close passes take 0.72, gravity 0.61, collisions 0.37, gas 0.15 and orbits 0.13.
-- The whole page at 10,000 bodies and the highest speed: 4.5 simulated years per second, against 0.77 before. It gets 19 pictures per second.
+- The whole page at 10,000 bodies and the highest speed, in version 1.0: 4.5 simulated years per second, against 0.77 in the browser version. It gets 19 pictures per second.
 
 ## What the parts are for
 A graphics card has thousands of small workers. With one sum per body, 10,000 bodies keep only some of them busy. So each sum is split, and the parts are added at the end:

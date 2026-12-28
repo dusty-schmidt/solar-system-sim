@@ -5,7 +5,7 @@ they collide, merge and grow, and the biggest can pull in gas and become giants.
 An engine written in Rust does the calculating, with gravity on the graphics card if there is one. You watch in a browser, on as many devices as you like.
 The code is meant to be learned from: [GUIDE.md](GUIDE.md) is the way in.
 
-![A gas giant and its details window, with its moons on their orbits, and the list of planets at the left](docs/screenshot.png)
+![A disk of rubble grows into planets, and the view flies to a molten planet, a world with seas, and a gas giant with moons](docs/demo.webp)
 
 ## Run it
 
@@ -83,7 +83,7 @@ so you don't know what will grow. **This system again** repeats the one you see,
 type a name and press **Save preset**. Your presets come right after those two. Saving under the same name replaces one.
 
 - **Make gas giants.** Random systems have them now and then, mostly in heavy disks. To be sure, pick the preset Gas giants, quick (300 bodies), tap the speed at the top right, and turn it all the way up. The first
-  giants usually appear after a few hundred simulated years. The preset Gas giants (2,500 bodies in a lighter disk) makes fewer, and takes 2,000 to 3,000.
+  giants usually appear after 100 to 300 simulated years. The preset Gas giants (2,500 bodies in a lighter disk) makes fewer, and takes longer.
 - **Play with gravity.** Under Change settings, **Gravity and size** holds how wide bodies and giants are, how strongly the gas calms orbits, and which bodies pull on each
   other. Giants near their real size swallow about half as much as wide ones, and stir up the rest. **All numbers** in the menu counts what is flung out for good.
 - **Catch moons.** Giants that pull in gas have a disk of it around them. It slows down bodies that fly through, so a giant can keep some as moons. Start Gas giants, quick, and watch
@@ -91,14 +91,16 @@ type a name and press **Save preset**. Your presets come right after those two. 
 - **Break things.** A hit that is fast enough breaks bodies, and the pieces go on as bodies of their own. It takes giants that stir up the others. **All numbers** in the menu counts the bodies that broke, and the details of a
   piece say where it came from. **Pieces per hit** (Gravity and size) set to 0 turns it off.
 - **Grow small planets.** The preset Light disk has solids of 90 millionths of the star's mass, about what the young solar system had out to 12 AU. It
-  makes rocky and icy worlds of up to about 3 millionths, which is what the Earth weighs, and no giants.
-- **Move material towards the star.** Under Change settings, change **packed towards the star**. The usual 1.5 is the estimate for our own solar system. With 1, less than half as much
+  makes rocky and icy worlds of up to a few millionths, and no giants. The Earth weighs 3.
+- **Move material towards the star.** Under Change settings, change **packed towards the star**. The usual 1.5 is the estimate for our own solar system. With 1, about a third as much
   starts inside 1.5 AU, where rocky planets grow. In a heavy disk, more material there mostly makes giants.
+- **Look close to the star.** The disk begins where one round takes a few days, as around most real young stars. Planets grow there first. Zoom in on the star, and set the speed to a day or so per second to see them go round.
+- **Use many bodies.** Under Change settings, up to 50,000. More of them start smaller, which is closer to reality, but takes more work: see [How fast is it?](#how-fast-is-it)
 - **Grow planets more slowly.** Bodies are 50 times too wide, which makes planets grow about 1,000 times faster than in reality. The
   Slower growth preset makes them 10 times too wide instead, and the gas lasts 17 times longer to match. Give them an hour or more at full speed.
 - **Wait for the last big collisions.** After about 30,000 years or more the gas is gone and planets hold half of the material. The News says when that late stage begins. From then on
   the years go by several times faster, and in a million of them, some hours at full speed, planets disturb each other's orbits and the last ones collide.
-- **Change the star.** Try the Small star and Big star presets. Around half the usual mass the ice line, and the giants, sit much closer in. Around twice that mass only the outer edge is icy.
+- **Change the star.** Try the Small star and Big star presets. Ice begins at 2.7 AU around a star like the Sun, at 1.7 around one of half that mass, and at 4.3 around one of twice the mass. A heavy star also pulls harder, so everything goes round faster.
 - **Fly to a planet.** Click it in the list at the left. The view goes close enough to look at it and its moons, and stays with it while it goes around the star.
   Close its details, or click the empty sky, to see more of it; the button with its name brings them back. Dragging the view lets go of it. **Whole system** or the round button at the top right brings you back. To follow a body from farther away, click it in the sky and press **Follow**.
 - **On a phone** the same things are behind the tabs at the bottom: Speed, Planets, News, Masses and Menu. Tap the sky to put a sheet away. Turn the phone and the sheet moves beside the sky.
@@ -133,20 +135,34 @@ nearly everything is in small bodies. As they merge, the bars move down to the h
 
 ## How realistic is it?
 
-The gravity is careful: every body pulls on every other, and energy is conserved to about 0.01% or better over 30,000 years
-in our tests. The rest is simplified, so enjoy the patterns but do not trust the exact numbers:
+The gravity is careful: every body pulls on every other, and in our tests the energy stays the same to about 0.001% without giants. Heavy giants that throw each other
+around cost more, mostly less than 0.1% and at worst nearly 1%. The rest is simplified, so enjoy the patterns but do not trust the exact numbers:
 
 - **Bodies collide far too easily.** They count as 50 times wider than they are, so planets form in thousands of years, not millions.
 - **Giants depend on simple rules.** They form near and beyond the ice line, as expected, but their exact masses and distances
-  follow from assumptions about how much gas a planet can reach.
+  follow from estimates of how much gas flows past a planet. In random systems they are rarer than around real stars.
 - **Collisions follow simple rules.** Bodies merge, bounce or break into a few pieces, and giants rarely keep their moons for long.
-- **It starts with small bodies, not dust.** How dust grows into those is not simulated.
+- **It starts with small bodies, not dust.** How dust and pebbles grow into those is not simulated.
 
 [PHYSICS.md](PHYSICS.md) has the methods, sources and assumptions.
+
+## How fast is it?
+
+At full speed, for a young disk around a star like the Sun, on a fast desktop computer (Intel Core Ultra 7, NVIDIA RTX 5070 Ti):
+
+| bodies | simulated years per second |
+|---|---|
+| 2,500 | 11 |
+| 10,000 | 3 |
+| 20,000 | 1.6 |
+| 50,000 | 0.45 |
+
+It speeds up as bodies merge, and several times more in the late stage. So the usual 2,500 bodies need an hour or less to use up the gas, and some hours more for a million years. [results/BENCH.md](results/BENCH.md) has the details.
 
 ## Good to know
 
 - The run goes on when you close the page. It is saved every 5 minutes, and when you stop the engine. **Export** and **Import** (in the menu, under Files and this device) keep runs as files.
+- A body counts as a planet once it weighs about as much as Mercury (0.15 on the page, around a star like the Sun) and clearly more than any body did at the start. With few bodies in a heavy disk that takes a while.
 - There is one run at a time. Starting a new one replaces it.
 - Any graphics card with Vulkan will do, and so will the one in a Mac. Without one the processor does everything: fine up to a few thousand bodies. With few bodies the processor is faster
   anyway, so the engine times both and picks. **All numbers** in the menu shows which one is at work (`gravity by`).
@@ -157,7 +173,11 @@ in our tests. The rest is simplified, so enjoy the patterns but do not trust the
 
 ## For developers
 
-[GUIDE.md](GUIDE.md) explains the code, [ROADMAP.md](ROADMAP.md) what comes next, and [results/](results/NOTES.md) the experiments so far.
+- [GUIDE.md](GUIDE.md) explains the code, and what to try changing first.
+- [PHYSICS.md](PHYSICS.md) has the rules, their sources, and what is assumed.
+- [ROADMAP.md](ROADMAP.md) says what comes next.
+- [results/NOTES.md](results/NOTES.md) has the experiments so far, and [results/BENCH.md](results/BENCH.md) the speed.
+- [AGENTS.md](AGENTS.md) has the working rules, for people and for coding agents.
 
 ## Licence
 
