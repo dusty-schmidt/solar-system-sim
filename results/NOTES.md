@@ -58,6 +58,28 @@ Real cores also catch pebbles that drift inwards through the gas. A trial on the
 - The share of pebbles is not known either. A study that varied it found fewer giants with a mix than with pebbles or larger bodies alone (Kessler & Alibert 2023, arXiv:2304.12788).
 - Worth another try once runs can start with bodies of about 0.0003 Earths, from where pebbles begin to count (Drazkowska et al. 2022, arXiv:2203.09759).
 
+## Planets close to the star, a trial
+Most known planets sit closer to their star than the disk here begins (0.5 AU). The study that the random systems come from starts the gas where one round takes as long as the young star needs to turn once: 4.7 days in the middle,
+or 0.055 AU around a Sun, and two thirds of the disks lie within a factor of 2 of those 4.7 days (Venuti et al. 2017, in Emsenhuber et al. 2021, arXiv:2007.05562). A step of 0.01 years is nearly one round there. The trial is on top of version 1.29.1 and not in the engine:
+disk and gas from 0.055 AU, a star 0.01 AU wide, and 16 short steps in every usual one, either for everything or only for bodies within 0.35 AU and those that come near them (the split).
+
+Simulated years per second on the reference machine, usual disk, first 12 to 460 years, with the live simulator running too. So compare only within the table:
+
+| | 2,500 bodies | 10,000 |
+|---|---|---|
+| version 1.29.1, from 0.5 AU | 17.7 to 23.0 (3 runs) | 4.2 to 6.5 (3) |
+| from 0.055 AU, short steps for everything | 0.60 (1) | not timed on a free card |
+| from 0.055 AU, split | 5.9 to 7.3 (3) | 1.6 and 1.9 |
+| the same with 8 short steps instead of 16 | 9.3 (1) | not timed on a free card |
+
+- So the split costs about 3 times the speed. More than half of its time goes into the short steps, which run on the processor.
+- Accuracy, 600 bodies and 40 years: energy error 1.4e-7 for the split and 4.6e-7 with short steps for everything, nearly the same planets, 20 and 25 mergers. With usual steps for everything the error was 8e-6. An earlier try with those, 2,500 bodies and the gas still
+  beginning at 0.5 AU, went wrong: 2,448 bodies broke in 10 years, and the error was 3e-3.
+- Four whole systems (500 bodies, 3,000 years: the usual disk and random seeds 2, 4 and 7) had 5 to 11 planets of 0.1 to 1.8 Earth masses inside 0.5 AU. But with 500 bodies the starting ones are already that heavy there, so few of them had to grow.
+- Growing from small bodies: 600 of them between 0.055 and 0.5 AU, two seeds each. 10 Earth masses became about 60 bodies in 850 years, 30 of them above 0.1 Earth masses and none above 0.7. 2 Earth masses, about what the usual disk
+  has there, gave one planet above 0.1 in 350 years. Then the orbits are nearly round and growth slows down. Not tested: whether later collisions make them as heavy as the planets known from other stars.
+- Not tested: the late stage. Its long steps follow the innermost planet, so one at 0.1 AU would keep them from getting longer. Nor the disks that begin closer in than usual, which need even shorter steps.
+
 ## How heavy giants get
 The table above is from before version 1.14, when gas growth stopped at 318 Earth masses. Since then the gas flow and the gap decide (PHYSICS.md). One core of 12 Earth masses alone, at 5 AU:
 
