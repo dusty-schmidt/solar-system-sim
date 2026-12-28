@@ -1,0 +1,155 @@
+//! Bodies close to the star. At 0.055 AU, where many disks begin, one round takes 4.7 days, and a usual step is 3.7. That would go wrong. Shorter steps for everything
+//! would make the whole simulation many times slower, for a few bodies in a hundred. So only those near the star take short steps, 8 or so in every usual one.
+//!
+//! In its short steps the inner group is a small system of its own, with the same rules as the large one. What it and the rest do to each other changes little
+//! in one usual step, so that comes in usual steps (gravity.rs, and `star_moves_by` below). Steps of different length for different
+//! forces are an old idea (Duncan, Levison & Lee 1998, AJ 116, 2067).
+use crate::close_passes::STRETCHED;
+use crate::settings::G;
+use crate::sim::Sim;
+use crate::vectors::*;
+use std::time::Instant;
+
+/// A body belongs to the inner group where one round on a circle takes fewer usual steps than this: within 0.36 AU of a Sun.
+const FEW_STEPS: f64 = 22.0;
+/// The innermost body gets at least this many short steps for one round, at the speed that it has where it is closest to the star. In the late stage half as
+/// many do, as for all planets then (late.rs). Bodies on long orbits do not count: they are there only for a moment, and close_passes.rs looks after the heavy ones.
+const STEPS_PER_ROUND: f64 = 10.0;
+/// Not more than this many in one usual step, however close to the star a body is thrown.
+const MOST: usize = 64;
+
+impl Sim {
+    /// The distance from the star at which one round on a circle takes this long: the third law of Kepler.
+    pub fn distance_of_round(&self, years: f64) -> f64 {
+        (years * years * self.star_mass).cbrt()
+    }
+
+    /// Everything closer to the star than this is in the inner group.
+    pub fn inner_edge(&self) -> f64 {
+        self.distance_of_round(FEW_STEPS * self.settings.dt).max(self.settings.accrete_radius)
+    }
+
+    /// How many short steps the innermost body needs now. Always a power of two, so that it does not change all the time.
+    pub fn short_steps_needed(&self) -> usize {
+        let star_velocity = self.star_velocity();
+        let orbits = (0..self.count()).filter(|&i| length(self.position[i]) < self.inner_edge()).map(|i| self.orbit_from(i, star_velocity));
+        let rounds = orbits.filter(|orbit| orbit.stretch < STRETCHED).map(|orbit| orbit.shortest_round(self.star_mass));
+        let round = rounds.fold(f64::INFINITY, f64::min);
+        let steps = if self.late.is_some() { STEPS_PER_ROUND / 2.0 } else { STEPS_PER_ROUND };
+        ((steps * self.step_length() / round).ceil() as usize).clamp(1, MOST).next_power_of_two()
+    }
+
+    /// For a run that has just begun.
+    pub fn start_inner(&mut self) {
+        self.short_steps = self.short_steps_needed();
+        self.inner = self.position.iter().map(|&p| length(p) < self.inner_edge()).collect();
+    }
+
+    /// Decides who takes short steps in the next step: all bodies that are near the star or get there, and all that may pass close to one of those, because
+    /// a close pass must be followed as a whole.
+    pub fn choose_inner(&mut self) {
+        let (edge, years) = (self.inner_edge(), self.step_length());
+        let distance: Vec<f64> = self.position.iter().map(|&p| length(p)).collect();
+        // How much closer or farther a body may get, and how far from there it reaches. Near the star, bodies go so far round it in one
+        // step that only the distance from the star is certain.
+        let reach = |i: usize| {
+            let (position, velocity) = (self.position[i], self.velocity[i]);
+            let outwards = dot(position, velocity) / distance[i];
+            let bend = (dot(velocity, velocity) - outwards * outwards) / distance[i] - G * self.star_mass / distance[i].powi(2);
+            (outwards.abs() + bend.abs() * years / 2.0) * years + self.reach(i)
+        };
+        let farthest = (0..self.count()).filter(|&i| distance[i] < edge).map(|i| distance[i] + reach(i)).fold(edge, f64::max);
+        let mut inner: Vec<bool> = (0..self.count()).map(|i| distance[i] < edge || distance[i] - reach(i) < farthest).collect();
+        loop {
+            let mut changed = false;
+            for &(i, j) in &self.nearby {
+                if inner[i] != inner[j] {
+                    (inner[i], inner[j], changed) = (true, true, true);
+                }
+            }
+            if !changed {
+                break;
+            }
+        }
+        if inner == self.inner {
+            return;
+        }
+        // `pull` leaves out what the old group did to each other. Now it must leave out what the new one does.
+        self.count_inner_pulls(1.0);
+        self.inner = inner;
+        self.count_inner_pulls(-1.0);
+    }
+
+    fn count_inner_pulls(&mut self, times: f64) {
+        let bodies = self.inner_bodies();
+        let pulls = self.pulls_among(&bodies, &self.find_nearby(&bodies, 0.0));
+        for (&i, pull) in bodies.iter().zip(pulls) {
+            self.pull[i] = along(self.pull[i], times, pull);
+        }
+    }
+
+    fn inner_bodies(&self) -> Vec<usize> {
+        (0..self.count()).filter(|&i| self.inner[i]).collect()
+    }
+
+    /// Positions are measured from the star. When others move it this far, these bodies shift the other way.
+    pub fn star_moved(&mut self, bodies: &[usize], distance: Vector) {
+        if distance != [0.0; 3] {
+            bodies.iter().for_each(|&i| self.position[i] = subtract(self.position[i], distance));
+        }
+    }
+
+    /// How far these bodies move the star in this time, if they keep their speed.
+    pub fn moves_star(&self, bodies: &[usize], years: f64) -> Vector {
+        along([0.0; 3], -years / self.star_mass, self.momentum_of(bodies))
+    }
+
+    /// Moves the inner group in short steps, `years` in all. Each is the same as a step in sim.rs, only without gas.
+    /// `outside` is the momentum of all others, which move the star too.
+    /// Returns how far the inner group moved the star. That is added up in short steps: a giant planet that swings round the star turns within one usual step.
+    pub fn move_inner(&mut self, years: f64, outside: Vector) -> Vector {
+        let bodies = self.inner_bodies();
+        if bodies.is_empty() {
+            return [0.0; 3];
+        }
+        // All of it on one thread of the pool, which hands out parts to the others. Calling them from outside takes longer than the work for a few planets.
+        rayon::scope(|_| self.take_short_steps(bodies, years / self.short_steps as f64, outside))
+    }
+
+    fn take_short_steps(&mut self, mut bodies: Vec<usize>, short: f64, outside: Vector) -> Vector {
+        let (mut nearby, mut pulls) = self.look_around(&bodies, short);
+        let mut star = [0.0; 3];
+        for _ in 0..self.short_steps {
+            self.push_inner(&bodies, &pulls, short / 2.0);
+            bodies.iter().for_each(|&i| self.previous[i] = self.position[i]);
+            star = along(star, 0.5, self.moves_star(&bodies, short));
+            self.move_all(short, &bodies, &nearby, outside);
+            star = along(star, 0.5, self.moves_star(&bodies, short));
+
+            let clock = Instant::now();
+            self.collide(&nearby);
+            self.fall_into_star(short);
+            self.seconds.collisions += clock.elapsed().as_secs_f64();
+
+            bodies = self.inner_bodies();
+            (nearby, pulls) = self.look_around(&bodies, short);
+            self.push_inner(&bodies, &pulls, short / 2.0);
+        }
+        star
+    }
+
+    /// Which of these bodies may meet in the next `years`, and how they pull on each other.
+    fn look_around(&mut self, bodies: &[usize], years: f64) -> (Vec<(usize, usize)>, Vec<Vector>) {
+        let clock = Instant::now();
+        let nearby = self.find_nearby(bodies, years);
+        let pulls = self.pulls_among(bodies, &nearby);
+        self.seconds.gravity += clock.elapsed().as_secs_f64();
+        (nearby, pulls)
+    }
+
+    fn push_inner(&mut self, bodies: &[usize], pulls: &[Vector], years: f64) {
+        for (&i, &pull) in bodies.iter().zip(pulls) {
+            self.velocity[i] = along(self.velocity[i], years, pull);
+        }
+    }
+}

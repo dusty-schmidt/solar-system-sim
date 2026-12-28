@@ -153,7 +153,7 @@ mod tests {
     fn a_steeper_disk_has_more_close_to_the_star() {
         // Without ice and soft edges the mass between two distances is simple to work out: distance^(2 - slope) at one, minus the other.
         for slope in [0.0, 1.0, 1.5, 3.0] {
-            let s = Settings::new(json!({ "diskSlope": slope, "blur": 1, "iceFraction": 0 }).as_object().unwrap()).unwrap();
+            let s = Settings::new(json!({ "rIn": 0.5, "diskSlope": slope, "blur": 1, "iceFraction": 0 }).as_object().unwrap()).unwrap();
             let up_to = |distance: f64| distance.powf(2.0 - slope);
             let expected = (up_to(2.0) - up_to(0.5)) / (up_to(12.0) - up_to(0.5));
             let found = crowding(&s, 0.5, 2.0) * 1.5 / 20_000.0;

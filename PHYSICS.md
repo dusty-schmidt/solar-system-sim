@@ -8,9 +8,9 @@ The rule (owner, 2026-12-27): what appears comes from real physics, and what can
 | | what | which |
 |---|---|---|
 | Physics | follows from a law or a published formula, with nothing to choose | gravity, orbits, when bodies merge, bounce or break, gas drag, the waves and the pull of the gas, how giants grow, the gas around giants and the moons it catches |
-| Measured | a starting value taken from real disks, planets or meteorites | how much gas and solids there are and how they are spread, how warm the gas is, how long it lasts, the wind, the sizes of the first bodies, the density of rock |
-| Shortcut | not real, there because no computer could do it otherwise | the growth speed-up (bodies 50 times too wide, and all the gas does except gravity 1,000 times faster), at most 12 pieces per hit, a few thousand bodies that start as heavy as moons, 0.1 AU as the edge of the star, the late stage |
-| Guess | no good source for the exact number | `blur`, how strongly the gas is stirred (0.001; disks have 0.0001 to 0.01), where the gas starts (0.5 AU), how gradually giants get narrower, the first small wobbles of the orbits, ice and rock equally dense |
+| Measured | a starting value taken from real disks, planets or meteorites | how much gas and solids there are and how they are spread, how warm the gas is, how long it lasts, how close to the star it begins, the wind, the sizes of the first bodies, the density of rock |
+| Shortcut | not real, there because no computer could do it otherwise | the growth speed-up (bodies 50 times too wide, and all the gas does except gravity 1,000 times faster), at most 12 pieces per hit, a few thousand bodies that start as heavy as moons, 0.01 AU as the edge of the star (the Sun is half as wide), the late stage |
+| Guess | no good source for the exact number | `blur`, how strongly the gas is stirred (0.001; disks have 0.0001 to 0.01), how gradually giants get narrower, the first small wobbles of the orbits, ice and rock equally dense |
 
 Each guess is marked ASSUMPTION below. The largest departure from reality by far is the growth speed-up. Chosen by hand until version 1.26 and gone since: the strength of the drag and how it changes with distance, the headwind, the density of the gas
 around giants, the speed left after a bounce, and how much denser the solids are beyond the snow line. Heat, surfaces and materials have their own assumptions, listed there.
@@ -20,13 +20,20 @@ The star's pull is solved with a formula (Kepler's), and the pull of the bodies 
 accurate with steps of 0.01 yr, and energy does not slowly drift when gas and mergers are off. The star moves too: positions are measured from the
 star, velocities from the centre of mass of everything. In the literature: a democratic-heliocentric Wisdom-Holman integrator (engine/src/sim.rs).
 
-## Close to the star (engine/src/close_passes.rs)
+## Close to the star (engine/src/inner.rs, close_passes.rs)
+Disks begin where one round takes a few days, and a usual step is 3.7 days. So bodies near the star take short steps:
+- Everything within 0.36 AU of a Sun, where a round takes fewer than 22 usual steps, belongs to the inner group, together with all that may come near it in the next step. In every usual step the inner group takes 8 short ones, or 4 or 16: always
+  enough for 10 in the shortest round. While it does, its bodies pull on each other, collide and break as everywhere else.
+- What the inner group and the rest do to each other changes slowly, so that comes in usual steps (Duncan, Levison & Lee 1998, AJ 116, 2067, have the same idea). The gas does its work in usual steps too.
+- ASSUMPTIONS: the 22, and the 10 short steps. With twice as many the results did not get better (results/NOTES.md).
+
 A heavy planet moves the star, and near the star a tiny shift means a lot: at 0.15 AU the star's pull is over 40 times stronger than at 1 AU. When giants throw a planet that far in, a step
 of 0.01 yr is too long to work out orbit and star one after the other. So:
 - A planet and what it does to the star itself are solved together, because Kepler's formula knows the exact answer for two bodies (engine/src/orbits.rs).
-- Planets of one Earth mass or more within 0.6 AU are followed in small steps, all of them together, including how every other body moves the star meanwhile.
+- Planets of one Earth mass or more within 0.6 AU, on orbits stretched by more than 0.3, are followed in small steps, all of them together, including how every other body moves the star meanwhile.
 - The price: spin (angular momentum) used to be kept to about 1 part in a billion. With giants thrown around near the star it is now about 1 in a million, at worst 1 in 100,000. Energy, the larger
   error, gets about 7 times better in the worst case. Numbers: results/NOTES.md.
+- Planets on rounder orbits are left out, because these small steps lose a little energy each time. A planet that stays near the star for a million years would slowly sink.
 - The 0.6 AU is an ASSUMPTION that fits steps of 0.01 yr. Lighter bodies are not treated this way: they hardly count for the energy.
 - Shortening the steps only while a planet is near the star does not work: every change of the step length adds an error of its own.
 
@@ -67,7 +74,8 @@ This is a common trick, though research uses about 6 (Wallace & Quinn 2019, arXi
 ## The late stage (engine/src/late.rs)
 The last giant collisions take millions of years: the pulls between finished planets work at their real pace, however wide the bodies are. So once a system has grown up, two short cuts start by themselves:
 - Steps are up to 4 times longer, as long as the innermost planet still gets 5 of them for one round, at the speed it has where it is closest to the star. With fewer than 16 this method can go wrong
-  (Wisdom 2015, AJ 150, 127), but the pulls between these planets are weak, and in tests it did not down to 5 (results/NOTES.md). The step is looked at again every 100 years.
+  (Wisdom 2015, AJ 150, 127), but the pulls between these planets are weak, and in tests it did not down to 5 (results/NOTES.md). The step is looked at again every 100 years. Planets within 0.36 AU
+  do not count for this: they take short steps anyway (above), here at least 5 for one round.
 - Two bodies that are both lighter than 0.05 Earths no longer pull on each other. They still feel all planets, planets feel them, and they still hit each other. So the small bodies go on calming the orbits of
   the planets, but no longer stir each other.
 - It begins when less than 0.01% of the gas is left and bodies of at least 0.05 Earths, about the mass of Mercury, hold half of the solids. In simulations about then the small bodies can no longer keep the orbits of planets round, and planets start
@@ -84,7 +92,7 @@ The setting `gasPull` (1) makes it stronger or weaker; 0 switches it off. Runs f
   planets in gas (Tanaka & Ward 2004, ApJ 602, 388; Cresswell & Nelson 2008, arXiv:0811.4322). For 10 Earth masses at 5 AU: rounder within about 2,000 years, inwards within some 200,000.
 - A heavy planet clears a gap in the gas and makes weaker waves (Kanagawa et al. 2018, arXiv:1805.11101). In a deep gap the waves do not make an orbit any rounder once it
   is less stretched than the gas is thick, about 0.05 (after Duffell & Chiang 2015, arXiv:1507.08667, simplified).
-- ASSUMPTIONS: the gas starts 0.5 AU from the star, is 0.033 times as thick as its distance at 1 AU, growing as distance^(1/4) for the Sun (Hayashi 1981). Around other stars it goes as the square root of temperature over star mass, with the temperature from the snow line: 1.26 times thicker around half a Sun, 0.79 times around two, and stirred with alpha = 0.001. The gap does not change the pull of the gas
+- ASSUMPTIONS: the gas is 0.033 times as thick as its distance at 1 AU, growing as distance^(1/4) for the Sun (Hayashi 1981). Around other stars it goes as the square root of temperature over star mass, with the temperature from the snow line: 1.26 times thicker around half a Sun, 0.79 times around two, and stirred with alpha = 0.001. The gap does not change the pull of the gas
   as a whole. Gas that would push planets outwards in some places (corotation) is left out.
 - This works at its real pace, because gravity does. But growth is sped up, and so the gas is gone after 3,000 years instead of 3 million. In a usual run planets therefore hardly
   move inwards, and the giant's stirring has little time. Slower growth (`radiusInflation` 10 or less) shows more of both.
@@ -183,7 +191,7 @@ Puts heat, air and climate together into one record per planet: temperature, air
 - Starts with planetesimals, not micron dust.
 - Close encounters: a pair that comes close is moved in many small steps (Chambers 1999, engine/src/close_passes.rs).
   Hits during such a pass are looked for in every one of those steps, because the pair bends its own path; for all others, along a straight line from
-  where each body was to where it is. Bodies inside 0.1 AU are absorbed by the star.
+  where each body was to where it is. Bodies inside 0.01 AU are absorbed by the star.
 - Bodies do not spin. After a grazing hit two bodies slide past each other: the speed straight towards each other is lost, the speed sideways stays, and is at least what they need to get away
   (a fit to simulations of such hits, Kokubo & Genda 2010, arXiv:1003.4384).
 
@@ -207,12 +215,13 @@ published study which grew thousands of systems in a computer (Emsenhuber et al.
 |---|---|---|
 | star | number falls as mass^-2.3, from 0.5 to 2 Suns; half are lighter than 0.76 | Kroupa 2001 |
 | gas | half of the disks have more than 3.2% of the star's mass; two thirds lie between 1.4 and 7%, all between 0.4 and 16% | the youngest disks, Tychoniec et al. 2018 |
-| solids | 0.49% of the gas as rock and metal, and 0.57% as water ice where it freezes (Lodders 2003), times how rich the star is in heavy elements (two thirds between 0.6 and 1.6 times the Sun). Ice that is vapour, and what would be inside 0.5 AU, is left out | Santos et al. 2005 |
+| solids | 0.49% of the gas as rock and metal, and 0.57% as water ice where it freezes (Lodders 2003), times how rich the star is in heavy elements (two thirds between 0.6 and 1.6 times the Sun). Ice that is vapour is left out | Santos et al. 2005 |
 | size | the gas reaches 10 AU x (gas / 0.002 Suns)^0.625, the solids half as far | Andrews et al. 2010, Ansdell et al. 2018 |
+| where the disk begins | where one round takes as long as the young star needs to turn once, because its magnetism holds the gas off there: 4.7 days in the middle, 0.055 AU around a Sun; two thirds lie between 2.3 and 9.6 days | Venuti et al. 2017 |
 | how long the gas lasts | like radioactive atoms: 2.5 million years on average, 1.2 for stars above 1.3 Suns | Mamajek 2009 |
 
 - A disk counts as gone when it loses no more gas than the wind takes. From that follows how fast the gas has to fade (`gasTau`). The wind empties a very light disk sooner than some of the drawn lifetimes, and then the wind decides.
-- ASSUMPTION: the limits for stars. Lighter ones are the most common of all, but their planets sit closer in than this simulation can follow. Heavier ones are rare.
+- ASSUMPTION: the limits for stars. Lighter ones are the most common of all, but not tried here yet. Heavier ones are rare.
 - Until version 1.28 the solids were 1.49% of the gas, half of it ice. That also counted methane and ammonia ice, which need far more cold, and so gave 1.5 times too much rock and 1.4 times too many solids in all. Adding up the atoms in
   engine/src/materials.rs gives 0.50% rock, and 0.57% water if all other oxygen is in water. Real bodies far out seem less icy than that: Pluto is about a third ice (McKinnon et al. 2017), and about 40% of the oxygen between the stars
   has not been found (Öberg & Bergin 2021, arXiv:2010.03529). So the ice may be too much, the rock is not.
@@ -251,7 +260,7 @@ published study which grew thousands of systems in a computer (Emsenhuber et al.
     in the usual disk when a third of the gas is left, after 3,300 years. A core that is ready after that stays small, like Uranus and Neptune.
   - A lone core of 12 Earths onto which nothing falls gets, in the usual disk, 2.2 Jupiter masses if it starts at once, 0.6 after 1,500 years, and next to nothing after 3,000 (results/NOTES.md).
   - ASSUMPTIONS: everything here is sped up as much as the fading of the gas. alpha is 0.001, as for the waves; for heavy planets it hardly matters, because less stirring means a deeper gap, but also a slower flow to compete with. The gas flows in at the same rate everywhere, which holds for gas that thins out as
-    1 / distance. Between 0.5 AU and `gasExtent`, giants can form; the gas lost to the star does not make it heavier. The gas right around a core at the start is not counted.
+    1 / distance. Between `gasStart` and `gasExtent`, giants can form; the gas lost to the star does not make it heavier. The gas right around a core at the start is not counted.
   - Until version 1.13 a fixed limit of 318 Earth masses did this, or the gas within reach if that was less. Older saved runs go on with the new rule.
 
 ## Materials (engine/src/materials.rs)

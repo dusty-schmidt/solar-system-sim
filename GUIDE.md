@@ -44,6 +44,7 @@ Everything is in `engine/src/`. Start with `settings.rs` and `sim.rs`; the other
 | `moons.rs` | the gas around giants, with which they catch moons; who is a moon of whom |
 | `pairs.rs` | finding bodies near each other without looking at every pair |
 | `close_passes.rs` | bodies that pass so close to each other or the star that one step is too long |
+| `inner.rs` | bodies close to the star, which take several short steps in every usual one |
 | `late.rs` | the late stage: when it begins, and what makes the last millions of years quick to work out |
 | `energy.rs` | the books: is anything lost? |
 | `heat.rs` | how hot each body is: hits warm it, then it cools |

@@ -12,8 +12,6 @@ use crate::vectors::*;
 use rayon::prelude::*;
 use std::f64::consts::PI;
 
-/// No gas is closer to the star than this many AU. ASSUMPTION: it ends where the solids of a usual disk do.
-const INNER_EDGE: f64 = 0.5;
 /// Thickness of the gas over the distance from the star, at 1 AU from the Sun (Hayashi 1981).
 const THICKNESS: f64 = 0.033;
 /// How strongly the gas is stirred, "alpha" in the literature. ASSUMPTION: disks seem to have 0.0001 to 0.01.
@@ -49,12 +47,12 @@ impl Sim {
 
     /// Whether the disk has gas at this distance from the star.
     pub fn has_gas_at(&self, distance: f64) -> bool {
-        (INNER_EDGE..self.settings.gas_extent).contains(&distance)
+        (self.settings.gas_start..self.settings.gas_extent).contains(&distance)
     }
 
     /// Mass per AU of distance, in Suns. The gas thins out as 1 / distance, so every ring of the same width has the same mass.
     fn gas_in_ring(&self) -> f64 {
-        let width = self.settings.gas_extent - INNER_EDGE;
+        let width = self.settings.gas_extent - self.settings.gas_start;
         if width <= 0.0 { 0.0 } else { self.gas.left / width }
     }
 
@@ -71,7 +69,7 @@ impl Sim {
     /// The gas closer to the star than this. In such a disk the gas farther out does not count, and the rest pulls as if it were
     /// all in the star (Mestel 1963, MNRAS 126, 553). The formula is for a disk without edges, so near those it is rough.
     fn gas_inside(&self, distance: f64) -> f64 {
-        self.gas_per_ring() * (distance.min(self.settings.gas_extent) - INNER_EDGE).max(0.0)
+        self.gas_per_ring() * (distance.min(self.settings.gas_extent) - self.settings.gas_start).max(0.0)
     }
 
     /// Everything that keeps the gas at this distance on its round orbit.
@@ -91,11 +89,12 @@ impl Sim {
         if per_ring == 0.0 {
             return 0.0;
         }
+        let start = self.settings.gas_start;
         let one = |(position, mass): (&Vector, &f64)| {
             let distance = length(*position);
             let outside = 1.0 / distance.max(edge); // from here to far away
-            let within = distance.clamp(INNER_EDGE, edge); // and from here to the edge
-            -G * per_ring * mass * ((edge / within).ln() + INNER_EDGE * (1.0 / edge - 1.0 / within) + (edge - INNER_EDGE) * outside)
+            let within = distance.clamp(start, edge); // and from here to the edge
+            -G * per_ring * mass * ((edge / within).ln() + start * (1.0 / edge - 1.0 / within) + (edge - start) * outside)
         };
         // Added up in parts of fixed size, so that the number of threads does not change the rounding.
         let parts = self.position.par_chunks(BATCH).zip(self.mass.par_chunks(BATCH));

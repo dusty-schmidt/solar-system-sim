@@ -7,7 +7,7 @@ export const num = v => v >= 1000 ? Math.round(v).toLocaleString('en') : String(
 export const SETTINGS = Object.fromEntries((await (await fetch('/settings.json')).json()).map(s => [s.name, s]));
 
 // These settings follow from another one, unless they are given too (engine/src/settings.rs).
-const FOLLOWERS = { diskMass: ['gasDiskMass'], starMass: ['iceLine', 'dt'], radiusInflation: ['gasTau', 'softening'] };
+const FOLLOWERS = { diskMass: ['gasDiskMass'], starMass: ['iceLine', 'dt', 'rIn', 'gasStart'], radiusInflation: ['gasTau', 'softening'] };
 
 // Those that have a box on the page, with narrower limits than the engine's. Masses `ofStar` are in millionths of the star in the box.
 export const BOXES = {

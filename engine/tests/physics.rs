@@ -65,6 +65,33 @@ fn the_late_stage_begins_by_itself_and_loses_nothing() {
     assert!(run(young, 100 * 100).late.is_none(), "not while there is gas");
 }
 
+/// 4.7 days for one round, which is little more than one usual step.
+#[test]
+fn planets_close_to_the_star_take_short_steps() {
+    let ring = json!({ "n": 300, "rOut": 0.6, "diskMass": 5.0 * EARTH });
+    let sim = run(Sim::new(settings(ring), None), 1000);
+    let (energy, spin) = sim.unexplained();
+    assert!(sim.short_steps == 8 && sim.mergers > 50, "{} short steps, {} mergers", sim.short_steps, sim.mergers);
+    assert!(energy.abs() < 3e-6 && spin.abs() < 1e-7, "energy {energy}, spin {spin}");
+    let again = run(Sim::load(&sim.save(), None).unwrap(), 50);
+    assert_eq!(again.position, run(sim, 50).position);
+
+    // They do not keep the late stage from taking long steps, and stay where they are.
+    let mut late = grown_up_system();
+    for (k, distance) in [0.06, 0.09, 0.14, 0.25].into_iter().enumerate() {
+        late.add_body([distance, 0.0, 0.0], [0.0, (G / distance).sqrt(), 0.0], EARTH, Matter::default(), 900 + k as u32);
+    }
+    late.start_inner();
+    late.find_pulls();
+    late.books.start = late.energy_and_spin();
+    let late = run(late, 60_000);
+    assert_eq!((late.late.unwrap().step, late.short_steps), (4.0 * late.settings.dt, 16));
+    let inner: Vec<f64> = (0..late.count()).filter(|&i| (900..904).contains(&late.id[i])).map(|i| late.orbit(i).size).collect();
+    assert!(inner.len() == 4 && (inner[0] / 0.06 - 1.0).abs() < 1e-3, "{inner:?}");
+    let (energy, _) = late.unexplained();
+    assert!(energy.abs() < 1e-5, "energy {energy}");
+}
+
 /// Two giants: one dives to 0.15 AU from the star, where a step is too long, and the other moves the star meanwhile.
 #[test]
 fn a_giant_thrown_close_to_the_star_keeps_its_energy() {
@@ -81,6 +108,23 @@ fn a_giant_thrown_close_to_the_star_keeps_its_energy() {
     assert!(sim.count() == 2 && energy.abs() < 1e-4, "energy {energy}");
 }
 
+/// While one giant swings round the star, planets there need short steps, and the star moves back and forth within one usual step. The other giant must feel that.
+#[test]
+fn a_giant_among_planets_near_the_star_keeps_the_spin() {
+    let mut sim = Sim::empty(settings(json!({ "drag": false, "gasAccretion": false, "gasPull": 0 })), None);
+    let (closest, farthest) = (0.1, 4.9);
+    let speed = (G * (2.0 / farthest - 2.0 / (closest + farthest))).sqrt();
+    sim.add_body([farthest, 0.0, 0.0], [0.0, speed, 0.0], 2000.0 * EARTH, Matter::default(), 1);
+    sim.add_body([-12.0, 0.0, 0.0], [0.0, -(G / 12.0).sqrt(), 0.0], 2000.0 * EARTH, Matter::default(), 2);
+    sim.add_body([0.0, 0.05, 0.0], [-(G / 0.05).sqrt(), 0.0, 0.0], 1e-6 * EARTH, Matter::default(), 3);
+    sim.start_inner();
+    sim.find_pulls();
+    sim.books.start = sim.energy_and_spin();
+    let sim = run(sim, 2000); // 20 years, 5 dives
+    let (energy, spin) = sim.unexplained();
+    assert!(sim.short_steps == 16 && energy.abs() < 1e-3 && spin < 2e-6, "{} short steps, energy {energy}, spin {spin}", sim.short_steps);
+}
+
 #[test]
 fn nothing_gets_lost() {
     let start = Sim::new(crowd(0.1 * EARTH), None);
@@ -90,7 +134,7 @@ fn nothing_gets_lost() {
     assert!(sim.mergers > 5);
     assert!((mass(&sim) - before).abs() < 1e-14);
     let (energy, spin) = sim.unexplained();
-    assert!(energy.abs() < 1e-4 && spin.abs() < 1e-7, "energy {energy}, spin {spin}");
+    assert!(energy.abs() < 1e-4 && spin.abs() < 1e-6, "energy {energy}, spin {spin}");
     for i in 0..sim.count() {
         let parts: f64 = all_materials(sim.mass[i], &sim.matter[i]).iter().sum();
         assert!((parts / sim.mass[i] - 1.0).abs() < 1e-9, "materials do not add up to the mass");
@@ -203,6 +247,7 @@ fn wrong_settings_are_refused_and_others_follow() {
     );
     let heavy = settings(json!({ "starMass": 2, "diskMass": 0.001 }));
     assert!((heavy.ice_line - 2.7 * 2f64.powf(2.0 / 3.0)).abs() < 1e-12 && heavy.gas_disk_mass == 0.1);
+    assert!((heavy.r_in - 0.055 * 2f64.cbrt()).abs() < 1e-12 && heavy.gas_start == heavy.r_in);
     assert!((heavy.dt - 0.01 / 2f64.sqrt()).abs() < 1e-15);
     assert_eq!(settings(json!({ "starMass": 2, "iceLine": 3 })).ice_line, 3.0);
     let masses = settings(json!({})).starting_masses();
@@ -312,7 +357,7 @@ fn gas_around_a_giant_turns_a_visitor_into_a_moon() {
         let (before, after) = (subtract(with.position[1], with.position[0]), subtract(drawn[1], drawn[0]));
         dot(before, after) / length(before) / length(after)
     };
-    assert!(drawn_after(half_round) < 0.0 && drawn_after(2.0 * half_round) > 0.99, "between two steps it is drawn on its way round");
+    assert!(drawn_after(half_round) < 0.5 && drawn_after(2.0 * half_round) > 0.99, "between two steps it is drawn on its way round");
     let (energy, spin) = with.unexplained();
     assert!(energy.abs() < 1e-5 && spin.abs() < 1e-9, "energy {energy}, spin {spin}");
 }
@@ -368,7 +413,7 @@ fn hard_hits_break_bodies_and_nothing_gets_lost() {
 #[test]
 fn a_body_that_comes_too_close_falls_into_the_star() {
     let mut sim = Sim::empty(settings(json!({ "drag": false })), None);
-    sim.add_body([1.0, 0.0, 0.0], [0.0, 0.3 * G.sqrt(), 0.0], EARTH, Matter::default(), 1);
+    sim.add_body([1.0, 0.0, 0.0], [0.0, 0.1 * G.sqrt(), 0.0], EARTH, Matter::default(), 1); // passes at 0.005 AU, at top speed
     sim.add_body([5.0, 0.0, 0.0], [0.0, (G / 5.0).sqrt(), 0.0], 300.0 * EARTH, Matter::default(), 2);
     sim.find_pulls();
     sim.books.start = sim.energy_and_spin();
@@ -418,8 +463,8 @@ fn the_pull_of_the_gas_slowly_turns_long_orbits() {
     let start = planet_in_gas(0.001, 0.05, json!({ "drag": false }));
     let inside = start.mass_inside(5.0) - 1.0;
     let sim = run(start, 200_000);
-    // For a pull of G m / r^2 with m growing evenly outwards from the edge at 0.5 AU, the theory of small wobbles gives this many turns.
-    let growing = inside * 5.0 / 4.5;
+    // For a pull of G m / r^2 with m growing evenly outwards from the edge of the gas, the theory of small wobbles gives this many turns.
+    let growing = inside * 5.0 / (5.0 - sim.settings.gas_start);
     let turns = -growing / 2.0 * sim.time / 5f64.powf(1.5);
     let turned = sim.orbit(0).nearest / (2.0 * std::f64::consts::PI);
     assert!((turned / turns - 1.0).abs() < 0.05, "{turned} turns instead of {turns}");

@@ -25,6 +25,8 @@ struct Save {
     steps: usize,
     #[serde(default)]
     late: Option<Late>, // runs from before version 1.21 begin the late stage when they next look for it
+    #[serde(default, rename = "shortSteps")]
+    short_steps: usize, // near the star, since version 1.30
     #[serde(rename = "M")]
     star_mass: f64,
     m0: f64,
@@ -81,6 +83,8 @@ struct Lists {
     air: Vec<Air>,
     #[serde(default)]
     climate: Vec<Option<Climate>>,
+    #[serde(default)]
+    inner: Vec<bool>,
 }
 
 impl Lists {
@@ -107,6 +111,7 @@ impl Lists {
             rain: Vec::new(),
             air: Vec::new(),
             climate: Vec::new(),
+            inner: Vec::new(),
         }
     }
 
@@ -197,6 +202,7 @@ impl Sim {
             t: self.time,
             steps: self.steps,
             late: self.late,
+            short_steps: self.short_steps,
             star_mass: self.star_mass,
             m0: self.average_mass,
             mergers: self.mergers,
@@ -210,6 +216,7 @@ impl Sim {
                 rain: self.rain.clone(),
                 air: self.air.clone(),
                 climate: self.climate.clone(),
+                inner: self.inner.clone(),
                 ..Lists::new(&self.position, &self.velocity, &self.mass, &self.matter, &self.heat)
             },
         })
@@ -235,6 +242,10 @@ impl Sim {
         // And before version 1.11 the gas had no pull.
         if file["cfg"]["gasPull"].is_null() {
             file["cfg"]["gasPull"] = json!(0);
+        }
+        // And before version 1.30 the gas always began here.
+        if file["cfg"]["gasStart"].is_null() {
+            file["cfg"]["gasStart"] = json!(0.5);
         }
         // And before version 1.13 the disk was less packed towards the star, unless the file says how much.
         if file["cfg"]["diskSlope"].is_null() {
@@ -271,6 +282,11 @@ impl Sim {
         sim.time = save.t;
         sim.steps = save.steps;
         sim.late = save.late;
+        if save.bodies.inner.len() == n {
+            (sim.inner, sim.short_steps) = (save.bodies.inner, save.short_steps.max(1));
+        } else {
+            sim.start_inner(); // before version 1.30 all bodies took the same steps
+        }
         sim.mergers = save.mergers;
         sim.bounces = save.state.collisions.bounces;
         sim.fallen = save.accreted;

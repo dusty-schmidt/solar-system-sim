@@ -8,8 +8,8 @@
 const PARTS = 16u; // must match card.rs
 
 // Of the `count` bodies, the first are heavy and feel all others. The pull between two that are not heavy counts `light_weight` times, which is
-// 0 in most steps. Those from `pulling` on never pull on each other (Ranks in gravity.rs).
-struct Settings { count: u32, heavy: u32, pulling: u32, unused: u32, G: f32, softening_squared: f32, light_weight: f32 }
+// 0 in most steps. The first `inner` do not feel each other here, but in short steps (inner.rs). Those from `pulling` on never pull on each other (Ranks in gravity.rs).
+struct Settings { count: u32, heavy: u32, pulling: u32, inner: u32, G: f32, softening_squared: f32, light_weight: f32 }
 struct Body {
   cell: vec3<i32>,
   near: f32,      // its part in the distance at which a pass counts as close
@@ -33,8 +33,10 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
   var others = settings.heavy;
   if (i < settings.heavy || (settings.light_weight > 0.0 && i < settings.pulling)) { others = settings.count; }
   else if (settings.light_weight > 0.0) { others = settings.pulling; }
+  let start = select(0u, settings.inner, i < settings.inner);
+  others -= min(start, others);
   let weight = select(settings.light_weight, 1.0, i < settings.heavy);
-  for (var j = part * others / PARTS; j < (part + 1u) * others / PARTS; j++) {
+  for (var j = start + part * others / PARTS; j < start + (part + 1u) * others / PARTS; j++) {
     let other = bodies[j];
     let apart = vec3<f32>(other.cell - me.cell) / 1024.0 + (other.rest - me.rest);
     let squared = dot(apart, apart);

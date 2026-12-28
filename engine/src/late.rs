@@ -54,12 +54,14 @@ impl Sim {
             self.books.explain(before, self.energy_and_spin());
             self.event("The gas is gone and planets hold half of the solids: the late stage begins".to_string());
         }
-        let Some(late) = self.late else { return };
-        let step = self.longest_step(late.step);
-        if step != late.step || late.since == self.time {
-            self.late = Some(Late { step, ..late });
-            self.find_pulls(); // also finds out which bodies may meet in a step of this length
+        if let Some(late) = self.late {
+            let step = self.longest_step(late.step);
+            if step != late.step || late.since == self.time {
+                self.late = Some(Late { step, ..late });
+                self.find_pulls(); // also finds out which bodies may meet in a step of this length
+            }
         }
+        self.short_steps = self.short_steps_needed();
     }
 
     fn is_grown_up(&self) -> bool {
@@ -71,12 +73,10 @@ impl Sim {
 
     fn longest_step(&self, now: f64) -> f64 {
         let star_velocity = self.star_velocity();
-        // The years for one round on a circle at that closest point would be sqrt(closest^3 / mass of the star), the third law of Kepler.
-        // On a long orbit the planet passes there faster than it would on a circle, up to sqrt(2) times.
+        // Closer to the star than `inner_edge` it takes short steps (inner.rs), and there the usual ones may be as long as they like.
         let round = |i: usize| {
             let orbit = self.orbit_from(i, star_velocity);
-            let closest = orbit.size * (1.0 - orbit.stretch); // also right for a body that flies away: then both are negative
-            (closest.powi(3) / (1.0 + orbit.stretch) / self.star_mass).sqrt()
+            if orbit.size * (1.0 - orbit.stretch) < self.inner_edge() { f64::INFINITY } else { orbit.shortest_round(self.star_mass) }
         };
         let round = (0..self.count()).filter(|&i| self.mass[i] >= PULLS_FROM).map(round).fold(f64::INFINITY, f64::min);
         let fits = |step: &f64| STEPS_PER_ROUND * step * if *step > now { TO_SPARE } else { 1.0 } <= round;

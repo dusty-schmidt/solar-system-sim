@@ -115,7 +115,7 @@ impl Card {
             *self = Card::with_room_for(2 * bodies.len(), self.name.clone(), self.device.clone(), self.queue.clone());
         }
         let numbers = [G as f32, (softening * softening) as f32, ranks.light_weight as f32, 0.0].map(f32::to_bits);
-        let settings = [[count, ranks.heavy as u32, ranks.pulling as u32, 0], numbers];
+        let settings = [[count, ranks.heavy as u32, ranks.pulling as u32, ranks.inner as u32], numbers];
         self.queue.write_buffer(&self.settings, 0, bytemuck::cast_slice(&settings));
         self.queue.write_buffer(&self.bodies, 0, bytemuck::cast_slice(&bodies));
 

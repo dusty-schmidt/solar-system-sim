@@ -39,6 +39,13 @@ impl Orbit {
         }
     }
 
+    /// The time that one round would take, in years, if the body always went round as fast as where it is closest to the star. On a circle there it
+    /// would be sqrt(closest^3 / mass), the third law of Kepler. On a long orbit the body passes there faster, up to sqrt(2) times.
+    pub fn shortest_round(&self, mass: f64) -> f64 {
+        let closest = self.size * (1.0 - self.stretch); // also right for a body that flies away: then both are negative
+        (closest.powi(3) / (1.0 + self.stretch) / mass).sqrt()
+    }
+
     /// The time for one round, in years.
     pub fn years(&self, mass: f64) -> f64 {
         (self.size.powi(3) / mass).sqrt()
