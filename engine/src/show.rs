@@ -9,7 +9,7 @@ use crate::draw::{draw, new_seed};
 use crate::picture::{Body, Look, Picture, Screen, pack};
 use crate::settings::*;
 use crate::sim::Sim;
-use crate::vectors::{along, length};
+use crate::vectors::length;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use std::collections::HashMap;
@@ -439,11 +439,9 @@ impl Show {
             }
         }
 
-        // At a slow pace a step comes only every few seconds, so in between every body is drawn a little farther along its way.
+        // At a slow pace a step comes only every few seconds, so in between every body is drawn a little farther along its orbit.
         let ahead = self.owed.min(sim.step_length());
-        let star = sim.star_velocity();
-        let drawn = |(position, velocity): (&[f64; 3], &[f64; 3])| along(along(*position, ahead, *velocity), -ahead, star);
-        let mut places: Vec<[f64; 3]> = sim.position.iter().zip(&sim.velocity).map(drawn).collect();
+        let mut places = sim.places_ahead(ahead);
         sim.turn_moons(&mut places, ahead);
         let events: Vec<Value> = sim.events.iter().rev().take(12).rev().map(|(t, text)| json!({ "t": t, "text": text })).collect();
         let header = json!({

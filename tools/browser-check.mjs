@@ -263,6 +263,24 @@ try {
     const f = { cfg: { rIn: 0.05 }, id: [1, 2, 3, 4], pos: [0.05, 0, 0.051, 0, 0, 0.2, 30, 0], diag: { planets: [{ id: 1, moons: [{ id: 2 }] }] } };
     return [5, 40, 400, 4000].every(scale => { const { pos } = stretched(f, scale, 400), star = starRadius(0.05, scale, 400) / scale;
       return pos[0] > 1.4 * star && pos[5] > pos[0] && Math.abs(pos[2] - pos[0] - 0.001) < 1e-6 && Math.abs(pos[6] / 30 - 1) < 0.01 && [0, 1, 2, 3].every(i => Math.hypot(pos[2 * i] - shownAt(f, i, scale, 400)[0], pos[2 * i + 1] - shownAt(f, i, scale, 400)[1]) < 1e-5); }); })`;
+  // 30 pictures a second at a quarter of a year per second: a body at 0.05 AU gets three quarters of a round further from one to the next.
+  const forwards = `import('/js/whirl.js').then(({ Whirl }) => {
+    const whirl = new Whirl(), orbits = [0.05, 0.06, 1], id = [1, 2, 3], angles = [];
+    let year = 0, now = 0, good = true;
+    const step = (speed, playing = true) => { year += speed / 30; now += 1000 / 30;
+      const pos = orbits.flatMap(a => { const angle = 2 * Math.PI * year / a ** 1.5; return [a * Math.cos(angle), a * Math.sin(angle)]; });
+      const seen = whirl.at({ id, pos, shown: year, playing, cfg: { seed: 1, starMass: 1 }, diag: { planets: [] } }, now).pos;
+      return id.map((_, i) => ({ angle: Math.atan2(seen[2 * i + 1], seen[2 * i]), off: Math.hypot(seen[2 * i] - pos[2 * i], seen[2 * i + 1] - pos[2 * i + 1]), r: Math.hypot(seen[2 * i], seen[2 * i + 1]) })); };
+    const turned = (a, b) => (b - a + 4 * Math.PI) % (2 * Math.PI);
+    step(0.25);
+    let before = step(0.25);
+    for (let k = 0; k < 90; k++) { const after = step(0.25), [a, b] = [0, 1].map(i => turned(before[i].angle, after[i].angle));
+      good &&= a > b - 1e-3 && b > 0.1 && a < 0.8 && after[2].off < 1e-6 && Math.abs(after[0].r - 0.05) < 1e-4; before = after; }
+    for (let k = 0; k < 90; k++) { const after = step(0.002); good &&= [0, 1].every(i => turned(before[i].angle, after[i].angle) < 0.8); before = after; }
+    good &&= before.every(body => body.off < 1e-6); // caught up
+    for (let k = 0; k < 9; k++) step(0.25);
+    return good && step(0.25, false).every(body => body.off < 1e-6); })`;
+  check(await main.js(forwards), 'bodies too fast for the eye go round forwards, and are in their real places when it is slow or paused');
   check(await main.js(near), 'at every zoom bodies near the star are shown clear of it, in the right order, and moons stay with their planet');
   // Ask the engine directly for a picture, to know where the bodies are.
   const peek = `new Promise(done => { import('/js/engine.js').then(({ Engine }) => { const none = () => {};
