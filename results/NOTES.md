@@ -71,6 +71,8 @@ In the engine since version 1.30 (`engine/src/inner.rs`): first what that gave, 
 - The error that the program shows is compared with the energy at the start. A light disk that grows two such giants ends with some 200 times that much, so there 1e-2 is still only about 1e-4 of what there is.
 - When many pieces of a broken planet fall into the star in one step, the books show an error of up to 1e-2 of the energy at the start. It is in the energy of the bodies that are gone, so it does not touch the rest.
 
+- Twelve random systems (seeds 34 to 45, 500 bodies): 3 with a giant, and 4 with version 1.29.1. In the one that made the difference the heaviest planet has 28 Earth masses, just under the 30 from which the survey counts. Twelve are too few to tell this from chance.
+
 ### The trial
 Most known planets sit closer to their star than the disk here begins (0.5 AU). The study that the random systems come from starts the gas where one round takes as long as the young star needs to turn once: 4.7 days in the middle,
 or 0.055 AU around a Sun, and two thirds of the disks lie within a factor of 2 of those 4.7 days (Venuti et al. 2017, in Emsenhuber et al. 2021, arXiv:2007.05562). A step of 0.01 years is nearly one round there. The trial is on top of version 1.29.1 and not in the engine:
