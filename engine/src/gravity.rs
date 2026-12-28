@@ -5,7 +5,7 @@
 //! - between two bodies that pass close to each other: in small steps, many per step (close_passes.rs)
 //! - of or on a heavy body: in every step
 //! - between two light bodies farther apart, by far the most pairs: every 4th step, and then it counts 4 times (setting `lightPullsEvery`).
-//!   In four steps of 0.01 years those hardly change. Energy is kept as well as before (the idea is from Saha & Tremaine 1994, AJ 108, 1962).
+//!   In four steps of 0.01 years those hardly change. That costs a little accuracy, far less than giants do (results/NOTES.md; the idea is from Saha & Tremaine 1994, AJ 108, 1962).
 use crate::settings::*;
 use crate::sim::Sim;
 use crate::vectors::*;
