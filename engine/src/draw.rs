@@ -9,8 +9,9 @@ use serde_json::{Map, Value};
 use std::f64::consts::{E, PI};
 
 /// The settings that are drawn, besides the seed. Those that follow from them (settings.rs) are worked out again.
+/// The edge of the star goes back to its usual value: in runs from before version 1.30 it was so wide that it would swallow the inner disk.
 const DRAWN: [&str; 8] = ["starMass", "gasDiskMass", "diskMass", "gasStart", "gasExtent", "rIn", "rOut", "gasTau"];
-const FOLLOW: [&str; 4] = ["iceLine", "dt", "diskSlope", "gasWind"];
+const FOLLOW: [&str; 5] = ["iceLine", "dt", "diskSlope", "gasWind", "accreteRadius"];
 
 /// Stars, in Suns. There are more light than heavy ones: their number falls as mass^-2.3 (Kroupa 2001, arXiv:astro-ph/0009005).
 /// ASSUMPTION: the limits. Lighter stars are the most common of all, but not tried here yet.
@@ -154,12 +155,14 @@ mod tests {
 
     #[test]
     fn the_same_seed_gives_the_same_system_and_what_is_not_drawn_stays() {
-        let given = serde_json::json!({ "n": 300, "radiusInflation": 10, "diskMass": 0.01, "iceLine": 9 });
+        let given = serde_json::json!({ "n": 300, "radiusInflation": 10, "diskMass": 0.01, "iceLine": 9, "accreteRadius": 0.1 });
         let (one, two) = (draw(given.as_object().unwrap(), 7.0).unwrap(), draw(given.as_object().unwrap(), 7.0).unwrap());
         assert_eq!(one, two);
         assert_ne!(one["starMass"], draw(given.as_object().unwrap(), 8.0).unwrap()["starMass"]);
         let s = Settings::new(&one).unwrap();
-        assert!(s.n == 300 && s.disk_mass != 0.01 && (s.ice_line - 2.7 * s.star_mass.powf(2.0 / 3.0)).abs() < 1e-9);
+        assert!(
+            s.n == 300 && s.disk_mass != 0.01 && s.accrete_radius == 0.01 && (s.ice_line - 2.7 * s.star_mass.powf(2.0 / 3.0)).abs() < 1e-9
+        );
         let usual = Settings::new(&draw(&Map::new(), 7.0).unwrap()).unwrap();
         assert!((s.gas_tau / usual.gas_tau / s.slowdown() - 1.0).abs() < 1e-9, "slower growth needs gas that lasts longer");
     }
