@@ -106,7 +106,7 @@ impl Sim {
             let covers = self.radial_reach(body, distance, years) - self.reach(body) + reach;
             Ring { from: distance - covers, to: distance + covers, reach, room, body }
         };
-        let mut rings: Vec<Ring> = bodies.iter().zip(self.room(bodies, years)).map(ring).collect();
+        let mut rings: Vec<Ring> = bodies.par_iter().zip(self.room(bodies, years)).with_min_len(BATCH).map(ring).collect();
         rings.sort_unstable_by(|a, b| a.from.total_cmp(&b.from).then(a.body.cmp(&b.body)));
         let of_one = |(k, a): (usize, &Ring)| -> Vec<(usize, usize)> {
             let next = rings[k + 1..].iter().take_while(|b| b.from <= a.to);

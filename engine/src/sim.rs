@@ -306,18 +306,21 @@ impl Sim {
 
     /// Takes the bodies marked in `gone` off every list.
     pub fn remove(&mut self, gone: &[bool]) {
-        keep_rest(&mut self.position, gone);
-        keep_rest(&mut self.velocity, gone);
-        keep_rest(&mut self.mass, gone);
-        keep_rest(&mut self.matter, gone);
-        keep_rest(&mut self.heat, gone);
-        keep_rest(&mut self.rain, gone);
-        keep_rest(&mut self.air, gone);
-        keep_rest(&mut self.climate, gone);
-        keep_rest(&mut self.id, gone);
-        keep_rest(&mut self.pull, gone);
-        keep_rest(&mut self.previous, gone);
-        keep_rest(&mut self.inner, gone);
+        // Each list is a job for the next free thread.
+        rayon::scope(|jobs| {
+            jobs.spawn(|_| keep_rest(&mut self.position, gone));
+            jobs.spawn(|_| keep_rest(&mut self.velocity, gone));
+            jobs.spawn(|_| keep_rest(&mut self.mass, gone));
+            jobs.spawn(|_| keep_rest(&mut self.matter, gone));
+            jobs.spawn(|_| keep_rest(&mut self.heat, gone));
+            jobs.spawn(|_| keep_rest(&mut self.rain, gone));
+            jobs.spawn(|_| keep_rest(&mut self.air, gone));
+            jobs.spawn(|_| keep_rest(&mut self.climate, gone));
+            jobs.spawn(|_| keep_rest(&mut self.id, gone));
+            jobs.spawn(|_| keep_rest(&mut self.pull, gone));
+            jobs.spawn(|_| keep_rest(&mut self.previous, gone));
+            jobs.spawn(|_| keep_rest(&mut self.inner, gone));
+        });
     }
 
     pub fn event(&mut self, text: String) {
@@ -329,7 +332,7 @@ impl Sim {
 }
 
 /// Moves whole stretches of the list at once, which is quicker than looking at every body.
-fn keep_rest<T: Copy>(list: &mut Vec<T>, gone: &[bool]) {
+fn keep_rest<T: Copy + Send>(list: &mut Vec<T>, gone: &[bool]) {
     let mut kept = 0;
     let mut from = 0;
     while from < list.len() {

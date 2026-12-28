@@ -54,7 +54,10 @@ impl Sim {
         let mut involved: Vec<usize> = hits.iter().flat_map(|&(i, j, _)| [i, j]).collect();
         involved.sort_unstable();
         involved.dedup();
-        let before = self.energy_and_spin_of(&involved);
+        let of_all = |sim: &Sim| -> Vec<(Vector, Vector, f64)> {
+            involved.iter().map(|&i| (sim.position[i], sim.velocity[i], sim.mass[i])).collect()
+        };
+        let old = of_all(self);
 
         let mut gone = vec![false; self.count()];
         for (i, j, (start, end)) in hits {
@@ -82,6 +85,21 @@ impl Sim {
                 }
             }
         }
+        // The books: put everything back for a moment, and see what there was before.
+        let new = of_all(self);
+        let mut moved: Vec<usize> =
+            (0..old.len()).filter(|&k| (old[k].0, old[k].2) != (new[k].0, new[k].2) || gone[involved[k]]).map(|k| involved[k]).collect();
+        let pieces = self.mass.split_off(gone.len());
+        let put = |sim: &mut Sim, all: &[(Vector, Vector, f64)]| {
+            for (&i, &(position, velocity, mass)) in involved.iter().zip(all) {
+                (sim.position[i], sim.velocity[i], sim.mass[i]) = (position, velocity, mass);
+            }
+        };
+        put(self, &old);
+        let before = self.energy_and_spin_in_hits(&involved, &moved);
+        put(self, &new);
+        self.mass.extend(pieces);
+        moved.extend(gone.len()..self.count());
         involved.extend(gone.len()..self.count()); // the pieces
         gone.resize(self.count(), false);
         self.remove(&gone);
@@ -89,8 +107,8 @@ impl Sim {
 
         // The lists are shorter now, so a body has moved up by the number of bodies gone before it.
         let gone_before = |i: usize| gone[..i].iter().filter(|&&g| g).count();
-        let left: Vec<usize> = involved.iter().filter(|&&i| !gone[i]).map(|&i| i - gone_before(i)).collect();
-        let after = self.energy_and_spin_of(&left);
+        let left = |list: &[usize]| -> Vec<usize> { list.iter().filter(|&&i| !gone[i]).map(|&i| i - gone_before(i)).collect() };
+        let after = self.energy_and_spin_in_hits(&left(&involved), &left(&moved));
         self.books.explain(before, after);
     }
 

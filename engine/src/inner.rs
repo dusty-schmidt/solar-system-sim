@@ -6,8 +6,9 @@
 //! forces are an old idea (Duncan, Levison & Lee 1998, AJ 116, 2067).
 use crate::close_passes::STRETCHED;
 use crate::settings::G;
-use crate::sim::Sim;
+use crate::sim::{BATCH, Sim};
 use crate::vectors::*;
+use rayon::prelude::*;
 use std::time::Instant;
 
 /// A body belongs to the inner group where one round on a circle takes fewer usual steps than this: within 0.36 AU of a Sun.
@@ -62,14 +63,14 @@ impl Sim {
     pub fn choose_inner(&mut self) {
         let (edge, years) = (self.inner_edge(), self.step_length());
         let distance: Vec<f64> = self.position.iter().map(|&p| length(p)).collect();
-        let reach = |i: usize| self.radial_reach(i, distance[i], years);
+        let reach: Vec<f64> = distance.par_iter().enumerate().with_min_len(BATCH).map(|(i, &d)| self.radial_reach(i, d, years)).collect();
         // Every change of the group costs a little energy. So it is harder to leave than to join. Otherwise a body right at the edge would go in and out on each round.
         let stays = |i: usize| if self.inner[i] { STAYS } else { 1.0 };
-        let farthest = (0..self.count()).filter(|&i| distance[i] < stays(i) * edge).map(|i| distance[i] + reach(i)).fold(edge, f64::max);
+        let farthest = (0..self.count()).filter(|&i| distance[i] < stays(i) * edge).map(|i| distance[i] + reach[i]).fold(edge, f64::max);
         let mut inner: Vec<bool> =
-            (0..self.count()).map(|i| distance[i] < stays(i) * farthest || distance[i] - reach(i) < farthest).collect();
+            (0..self.count()).map(|i| distance[i] < stays(i) * farthest || distance[i] - reach[i] < farthest).collect();
         // `nearby` takes paths to be straight, and so lists pairs near the star that cannot meet: their distances from the star stay too different.
-        let may_meet = |&&(i, j): &&(usize, usize)| (distance[i] - distance[j]).abs() < stays(i).max(stays(j)) * (reach(i) + reach(j));
+        let may_meet = |&&(i, j): &&(usize, usize)| (distance[i] - distance[j]).abs() < stays(i).max(stays(j)) * (reach[i] + reach[j]);
         let nearby: Vec<(usize, usize)> = self.nearby.iter().filter(may_meet).copied().collect();
         loop {
             let mut changed = false;
