@@ -80,6 +80,7 @@ Everything is in `engine/src/`. Start with `settings.rs` and `sim.rs`; the other
 | `surface.rs` | heat, air and climate put together: what a planet looks like |
 | `materials.rs`, `history.rs`, `biography.rs` | what bodies are made of, what happened to them, and both for one body as shown on the page |
 | `save.rs` | saving a run and loading it |
+| `gallery.rs` | the systems that were kept, each in a file of its own, and the list of them for the page |
 | `draw.rs` | draws the star and the disk of a new system from what astronomers measured |
 | `survey.rs` | grows many systems and counts their giants, to compare with real stars |
 | `show.rs` | keeps the run going at the chosen speed, and makes the pictures for the page |
@@ -133,6 +134,7 @@ And back: a button sends a short message such as `{ "type": "play", "value": tru
 | `star.js` | how large the star is drawn, and how the bodies near it are moved outwards on the screen to make room |
 | `labels.js` | what is drawn over the bodies: names, the ring around the chosen one, orbits of moons |
 | `planets.js` | the list of planets |
+| `gallery.js` | the list of kept systems in the menu, with a small picture of each |
 | `colors.js` | the colours of a body: where it formed, what it has become, and how hot it is |
 | `surfaces.js` | what a planet looks like from close by: craters, seas, cloud bands, lava |
 | `whirl.js` | shows bodies that go round the star too fast for the eye more slowly, or they would seem to run backwards |

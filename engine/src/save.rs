@@ -12,6 +12,9 @@ use crate::vectors::Vector;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
+use std::fs::File;
+use std::io::Write;
+use std::path::Path;
 
 const VERSION: u32 = 10;
 /// Until then there were light particles without gravity of their own, next to the bodies.
@@ -193,6 +196,16 @@ fn particles_to_bodies(save: &mut Value) -> Option<bool> {
         save["state"]["history"]["born"][id.to_string()] = json!([particles["born"][i], masses[i]]);
     }
     Some(!with_mass.is_empty())
+}
+
+/// Writes a new file first and then lets it take the place of the old one. If the power fails halfway, the old one is still there.
+/// The computer may keep what is written in its memory for a while, so wait until it really is on the disk before the old one goes.
+pub fn write_safely(file: &Path, text: &str) -> std::io::Result<()> {
+    let new = file.with_extension("new");
+    let mut writer = File::create(&new)?;
+    writer.write_all(text.as_bytes())?;
+    writer.sync_all()?;
+    std::fs::rename(&new, file)
 }
 
 impl Sim {

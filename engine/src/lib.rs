@@ -15,6 +15,7 @@ pub mod draw;
 pub mod early;
 pub mod energy;
 pub mod escapes;
+pub mod gallery;
 pub mod gas;
 pub mod gas_pull;
 pub mod gravity;

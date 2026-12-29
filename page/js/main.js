@@ -6,6 +6,7 @@ import { Camera } from './camera.js';
 import { legendColors } from './colors.js';
 import { DetailWindow } from './detail.js';
 import { Engine } from './engine.js';
+import { Gallery } from './gallery.js';
 import { Motion } from './motion.js';
 import { Phone } from './phone.js';
 import { Renderer } from './renderer.js';
@@ -42,6 +43,7 @@ const engine = new Engine({
   },
   lost() { disconnected = true; status('No connection to the engine. Trying again...'); },
   presets(next) { ownPresets = next.presets; listPresets(); }, // only on devices that may control the run
+  gallery({ systems }) { gallery.show(systems); }, // the same
   frame(next) { arrived = next; motion?.add(next); render(); },
   detail({ detail: d }) { if (d.id === view.selected) { if (d.gone) putAway(false); detail.show(d); } }, // what became of it is worth showing
   export({ t, run }) {
@@ -211,6 +213,16 @@ $('import').onchange = async e => {
   if (file) { status('Loading...'); edited = false; engine.send({ type: 'load', run: await file.text() }); }
   e.target.value = '';
 };
+
+// ---- the gallery ----
+const gallery = new Gallery($('kept'), {
+  onOpen(id) {
+    if (!confirm('Open this system? It replaces the one that is running now. To have that one back later, keep it first.')) return;
+    status(''); edited = false; engine.send({ type: 'openKept', id }); openMenu(false);
+  },
+  onDelete(id) { if (confirm('Delete this system from the gallery for good?')) engine.send({ type: 'deleteKept', id }); },
+});
+$('keep').onclick = () => engine.send({ type: 'keep' });
 
 // ---- looking around: these stay on this page ----
 function select(id) {

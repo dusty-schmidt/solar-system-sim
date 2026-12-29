@@ -38,7 +38,7 @@ const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if
 
 // Runs in the page before its own code. Remembers the newest picture (F) and details (D), and answers yes to every question.
 const SPY = `window.confirm = () => true; const parse = JSON.parse; JSON.parse = (...a) => {
-  const m = parse(...a); if (m?.type === 'frame') { window.F = m; window.pictures = (window.pictures ?? 0) + 1; } if (m?.type === 'detail') window.D = m.detail; if (m?.type === 'presets') window.P = m.presets; return m; };`;
+  const m = parse(...a); if (m?.type === 'frame') { window.F = m; window.pictures = (window.pictures ?? 0) + 1; } if (m?.type === 'detail') window.D = m.detail; if (m?.type === 'presets') window.P = m.presets; if (m?.type === 'gallery') window.G = m.systems; return m; };`;
 
 // One browser tab, controlled through Chrome's debugging connection.
 async function openTab(url, phone = false) {
@@ -122,7 +122,7 @@ try {
   const phone = await openTab(AWAY, true);
   check(await phone.until("document.body.classList.contains('watching') && F.cfg.n === 300 && F.t > 20"), "a friend's phone shows the same run");
   check(await phone.js("[...document.querySelectorAll('.control button, .control input, #viewOnly')].every(e => e.offsetParent === null)"), 'it has no controls, nor a switch for them');
-  check((await main.js('Object.keys(P).length')) === 1 && await phone.js('window.P === undefined'), "and it is not told the owner's presets");
+  check((await main.js('G && Object.keys(P).length')) === 1 && await phone.js('window.P === undefined && window.G === undefined'), "and it is not told the owner's presets, nor what is in the gallery");
   await phone.js('window.pictures = 0'); await wait(2000);
   const few = (await phone.js('window.pictures')) / 2;
   check(few >= 2 && few <= 6, `it gets about 5 pictures per second, to spare mobile internet (${few})`);
@@ -284,7 +284,7 @@ try {
   check(await main.js(near), 'at every zoom bodies near the star are shown clear of it, in the right order, and moons stay with their planet');
   // Ask the engine directly for a picture, to know where the bodies are.
   const peek = `new Promise(done => { import('/js/engine.js').then(({ Engine }) => { const none = () => {};
-    const link = new Engine({ hello: none, lost: none, presets: none, detail: none, error: none, frame: f => { window.E = { bodies: f, pos: f.pos }; link.on.frame = none; link.socket.onclose = none; link.socket.close(); done(); } }); }); })`;
+    const link = new Engine({ hello: none, lost: none, presets: none, gallery: none, detail: none, error: none, frame: f => { window.E = { bodies: f, pos: f.pos }; link.on.frame = none; link.socket.onclose = none; link.socket.close(); done(); } }); }); })`;
   // A browser does not redraw a page in the background. After a few redraws the bodies are where the newest picture has them, and can be clicked.
   const drawnAgain = 'new Promise(done => { let left = 5; const next = () => left-- ? requestAnimationFrame(next) : done(); next(); })';
   for (const [tab, name] of [[main, 'the computer'], [phone, 'a phone']]) {
@@ -348,6 +348,15 @@ try {
   await main.js(`saved.then(text => { const files = new DataTransfer(); files.items.add(new File([text], 'run.json'));
     const box = document.getElementById('import'); box.files = files.files; box.dispatchEvent(new Event('change')); })`);
   check((await main.until('F.cfg.pullsFrom > 0')) && (await main.js('JSON.stringify([F.t, F.n, F.diag.mergers])')) === before, 'and loaded again');
+
+  // The gallery: keep this system, start another one, and go back.
+  await main.press('keep');
+  check(await main.until("document.querySelectorAll('.kept').length === 1") && await main.js("document.querySelectorAll('.kept svg circle').length === 1 + F.diag.planets.filter(p => p.a !== null).length && document.querySelector('.kept .open').innerText.includes('kept by hand') && !/NaN|undefined/.test(document.querySelector('.kept').innerHTML)"), 'a system can be kept in the gallery, with a picture of its planets');
+  await main.choose('default'); await main.press('restart'); await main.until('F.cfg.pullsFrom === 0');
+  await main.js("document.querySelector('.kept .open').click()");
+  check(await main.until(`F.cfg.pullsFrom > 0 && F.playing && F.speed === 0.5 && F.t >= ${JSON.parse(before)[0]}`), 'opened again it goes on from there, slowly enough to watch');
+  await main.js("document.querySelector('.kept .delete').click()");
+  check(await main.until("document.getElementById('kept').innerText === 'Nothing yet.'"), 'and it can be deleted');
 
   await main.press('auto');
   check(await main.until("document.getElementById('speed').disabled && F.playing && F.pace === 1000 && F.actual > 1"), 'auto mode plays at its own pace');

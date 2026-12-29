@@ -6,7 +6,7 @@ const LOOKS = ['glow', 'temperature', 'air', 'sea', 'ice'];
 const looks = list => Object.fromEntries(LOOKS.map(name => [name, list()]));
 
 export class Engine {
-  // on: functions to call with what comes in: hello, presets, frame, detail, export, error, and lost when the connection breaks.
+  // on: functions to call with what comes in: hello, presets, gallery, frame, detail, export, error, and lost when the connection breaks.
   constructor(on) { this.on = on; this.connect(); }
   connect() {
     this.bodies = { id: new Uint32Array(), m: new Float32Array(), gas: new Float32Array(), origin: new Float32Array(), ...looks(() => new Uint8Array()) }; // the engine tells everything again

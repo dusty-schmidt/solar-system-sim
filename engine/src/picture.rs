@@ -17,7 +17,8 @@ pub struct Picture {
     pub number: usize,
     pub frame: Vec<u8>, // where everything is
     pub bodies: Arc<Vec<Body>>,
-    pub presets: String, // the owner's own, in JSON; only for those who may use them
+    pub presets: String,      // the owner's own, in JSON; only for those who may use them
+    pub gallery: Arc<String>, // the systems that were kept, for the same people
 }
 
 #[derive(Clone, Copy, PartialEq)]
