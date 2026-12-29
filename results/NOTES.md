@@ -366,6 +366,20 @@ one trial of each: steps of 0.01 years with every pull made 20 years per second,
 | 240 Earth masses, slope 1, 2,500 bodies, two giants of 111 and 150 Earths | 261,000 | 8 to 16 / 72 to 86 | 1,943 | 95 | 2.4e-4 |
 
 - So a million years take about three hours. Neither system had settled yet. The error with giants grows as they throw bodies close to the star; it was the same with steps of 0.01 to 0.02 up to year 154,000.
+- **When it begins** (1.32.1). In random systems of 2,500 bodies two out of three start with half of their solids in bodies above 0.05 Earths, so the late stage begins as soon as the gas is gone, once in year 100 with
+  2,248 bodies left. Does that spoil their growth? Pairs of runs, from the same start, with the late stage as soon as the gas is gone (year 100 or 200) or never. Eight random systems of 1,000 bodies, chosen because their gas is gone by then and bodies above 0.05 Earths
+  hold only 50 to 65%, year 1,000:
+
+| seed | 86 | 249 | 261 | 262 | 418 | 465 | 485 | 593 | together |
+|---|---|---|---|---|---|---|---|---|---|
+| mergers, never late | 84 | 71 | 162 | 94 | 124 | 98 | 132 | 76 | 841 |
+| mergers, late at once | 76 | 74 | 171 | 85 | 123 | 80 | 117 | 73 | 799 |
+| heaviest body, never late (Earths) | 0.56 | 0.39 | 0.98 | 0.47 | 0.81 | 0.68 | 0.27 | 0.63 | |
+| heaviest body, late at once | 0.54 | 0.54 | 0.87 | 0.50 | 0.54 | 0.50 | 0.23 | 0.67 | |
+
+- That is 5% fewer mergers, with a chance error of about 3%. One system followed longer, to year 6,000: 162 instead of 170. One of 2,500 bodies, year 3,000: 810 instead of 770. So no clear difference. A small one is possible, a large one is not.
+- Tried and not used: counting only bodies that have clearly grown (`planet_mass`). In two small rocky disks (5 Earths out to 3 AU, 500 bodies) they held half of the solids only in years 57,800 and 45,600, with 94 and 120
+  bodies left. In a random system of 500 bodies nothing had grown that much by year 31,000. Such systems would stay slow for good.
 - With 10,000 light bodies (`sizeRange` 10) the late stage comes later: planets held 38% of the solids in year 41,600. Not yet tested: a system followed until it settles.
 
 ## Gravity on the graphics card
