@@ -98,7 +98,7 @@ type a name and press **Save preset**. Your presets come right after those two. 
 - **Use many bodies.** Under Change settings, up to 50,000. More of them start smaller, which is closer to reality, but takes more work: see [How fast is it?](#how-fast-is-it)
 - **Grow planets more slowly.** Bodies are 50 times too wide, which makes planets grow about 1,000 times faster than in reality. The
   Slower growth preset makes them 10 times too wide instead, and the gas lasts 17 times longer to match. Give them an hour or more at full speed.
-- **Wait for the last big collisions.** After about 30,000 years or more the gas is gone and planets hold half of the material. The News says when that late stage begins. From then on
+- **Wait for the last big collisions.** Once the gas is gone and heavy bodies hold half of the material, the late stage begins, and the News says so. In the Light disk that takes about 30,000 years, in a random system anything from a few hundred years up. From then on
   the years go by several times faster, and in a million of them, some hours at full speed, planets disturb each other's orbits and the last ones collide.
 - **Change the star.** Try the Small star and Big star presets. Ice begins at 2.7 AU around a star like the Sun, at 1.7 around one of half that mass, and at 4.3 around one of twice the mass. A heavy star also pulls harder, so everything goes round faster.
 - **Fly to a planet.** Click it in the list at the left. The view goes close enough to look at it and its moons, and stays with it while it goes around the star.
@@ -106,7 +106,7 @@ type a name and press **Save preset**. Your presets come right after those two. 
 - **On a phone** the same things are behind the tabs at the bottom: Speed, Planets, News, Masses and Menu. Tap the sky to put a sheet away. Turn the phone and the sheet moves beside the sky.
 - **Click any body** to see what it is made of, how it grew, where its material came from and what hit it.
 - **Leave it on a screen.** Tap the speed at the top right and tick **auto**, then press the full screen button at the top right (it also leaves full screen). A system
-  grows up as fast as the computer can go. Once the gas is gone and planets hold most of the material, it races through the quiet years and slows down whenever two planets
+  grows up as fast as the computer can go. In the late stage it races through the quiet years and slows down whenever two planets
   are about to hit or just miss each other. When no planets have merged for a long time, the system has settled, and after ten quiet minutes a new one starts, with
   a star and disk drawn anew and the number of bodies you began with. The finished one is kept in the gallery. It goes on without a page open, and carries on where it was when you start the engine again. The speed slider
   goes even slower: 6 hours per second.

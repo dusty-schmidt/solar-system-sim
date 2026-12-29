@@ -101,13 +101,15 @@ As long as no planet has 10 Earth masses, the steps are coarser: 0.02 years inst
 ## The late stage
 Code: [late.rs](engine/src/late.rs)
 
-The last giant collisions take millions of years: the pulls between finished planets work at their real pace, however wide the bodies are. So once a system has grown up, two short cuts start by themselves:
+The last giant collisions take millions of years: the pulls between finished planets work at their real pace, however wide the bodies are. So once the gas is gone, two short cuts start by themselves:
 - Steps are up to 4 times longer, as long as the innermost planet still gets 5 of them for one round, at the speed it has where it is closest to the star. With fewer than 16 this method can go wrong
   (Wisdom 2015, AJ 150, 127), but the pulls between these planets are weak, and in tests it did not down to 5 (results/NOTES.md). The step is looked at again every 100 years. Planets within 0.36 AU
   do not count for this: they take short steps anyway (above), here at least 5 for one round.
 - Two bodies that are both lighter than 0.05 Earths no longer pull on each other. They still feel all planets, planets feel them, and they still hit each other. So the small bodies go on calming the orbits of
   the planets, but no longer stir each other.
-- It begins when less than 0.01% of the gas is left and bodies of at least 0.05 Earths, about the mass of Mercury, hold half of the solids. In simulations about then the small bodies can no longer keep the orbits of planets round, and planets start
+- It begins when less than 0.01% of the gas is left and bodies of at least 0.05 Earths, about the mass of Mercury, hold half of the solids. Those bodies then do most of the stirring, because that goes as mass times mass.
+  In a disk with few or heavy starting bodies that is so from the start, and only the gas is waited for: in random systems it can be gone after a few hundred years. Planets then still have to grow, and do so
+  about as fast as with short steps and every pull (results/NOTES.md). In simulations about when planets hold half, the small bodies can no longer keep the orbits of planets round, and planets start
   to throw each other onto crossing orbits (Kenyon & Bromley 2006, arXiv:astro-ph/0503568). ASSUMPTIONS: the 0.01% and the 0.05 Earths.
 - Bodies stay as wide as before, so collisions still come too easily, and planets fling each other less than real ones.
 - Measured speed and accuracy: results/NOTES.md.
