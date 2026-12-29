@@ -48,6 +48,7 @@ pub struct Settings {
     pub dt: f64,
     pub radius_inflation: f64,
     pub giant_width: f64,
+    pub real_size_from: f64,
     pub softening: f64,
     pub accrete_radius: f64,
     pub drag: bool,

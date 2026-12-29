@@ -18,6 +18,7 @@ export const BOXES = {
   sizeRange: { max: 10000 },
   radiusInflation: { max: 50 },
   giantWidth: { max: 50 },
+  realSizeFrom: { whole: true },
   dragStrength: { max: 100 },
   gasPull: { max: 10 },
   pieces: { whole: true },

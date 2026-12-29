@@ -30,6 +30,8 @@ const STRIDE: f64 = 0.02;
 const LEAST: f64 = 500_000.0;
 const MOST: f64 = 5_000_000.0;
 const NEVER_LATE: f64 = 300_000.0;
+/// Bodies of real size meet much more rarely. Rocky planets like ours took some 100 million years to finish (Raymond et al. 2009, arXiv:0905.3750), so then both limits are this many times later.
+const REAL_SIZE: f64 = 20.0;
 /// How long a settled system stays on screen.
 pub const HOLD_SECONDS: f64 = 600.0;
 
@@ -41,7 +43,7 @@ pub struct Auto {
 
 impl Auto {
     pub fn around(s: &Settings) -> Auto {
-        let base = json!({ "n": s.n, "sizeRange": s.size_range, "pullsFrom": s.pulls_from, "radiusInflation": s.radius_inflation,
+        let base = json!({ "n": s.n, "sizeRange": s.size_range, "pullsFrom": s.pulls_from, "realSizeFrom": s.real_size_from, "radiusInflation": s.radius_inflation,
             "giantWidth": s.giant_width, "dragStrength": s.drag_strength, "gasPull": s.gas_pull, "pieces": s.pieces });
         let Value::Object(base) = base else { unreachable!() };
         Auto { base, cycle: 1 }
@@ -157,7 +159,8 @@ pub fn settled(sim: &Sim) -> bool {
     let (years, least) = (sim.time - late.since, sim.planet_mass());
     let quiet_since = late.since + years / 2.0;
     let quiet = || !sim.history.merges.iter().rev().take_while(|m| m.year() > quiet_since).any(|m| m.mass_lost() >= least);
-    years >= MOST || (years >= LEAST && quiet())
+    let longer = if sim.real_size() { REAL_SIZE } else { 1.0 };
+    years >= longer * MOST || (years >= longer * LEAST && quiet())
 }
 
 #[cfg(test)]
@@ -178,7 +181,7 @@ mod tests {
         };
         add(inner, 0.0, 1.0, 1);
         add(outer, degrees.to_radians(), if backwards { -1.0 } else { 1.0 }, 2);
-        sim.late = Some(Late { since: 0.0, step: 0.04 });
+        sim.late = Some(Late { since: 0.0, step: 0.04, real_size_since: None });
         sim
     }
 

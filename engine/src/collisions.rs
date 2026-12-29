@@ -28,6 +28,8 @@ struct Broken {
 const JUPITER: f64 = 9.55e-4;
 /// From this mass on, planets are less and less too wide. ASSUMPTION: about where they begin to hold a lot of gas.
 const NARROWER: f64 = 10.0 * EARTH;
+/// How many times wider than a ball of rock a real giant is, because gas takes more room. This gives Jupiter its size.
+const REAL_GIANT: f64 = 1.3;
 
 impl Sim {
     /// Radius in AU, made wider than real (`width`). A planet heavier than Jupiter is not larger: its gas is only packed tighter
@@ -42,7 +44,8 @@ impl Sim {
     fn width(&self, mass: f64) -> f64 {
         let s = &self.settings;
         let grown = (mass / NARROWER).log10().clamp(0.0, 1.0);
-        s.radius_inflation * (s.giant_width.min(s.radius_inflation) / s.radius_inflation).powf(grown)
+        let (small, giant) = if self.real_size() { (1.0, REAL_GIANT) } else { (s.radius_inflation, s.giant_width.min(s.radius_inflation)) };
+        small * (giant / small).powf(grown)
     }
 
     /// Deals with all hits in this step. `nearby` lists the pairs that may have touched.

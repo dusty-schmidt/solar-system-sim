@@ -8,10 +8,9 @@ drag and gas from published formulas (1.26), random systems as measured (1.27), 
 1. Kuiper belt: small bodies beyond the outer planets, with sensible starting orbits and a view that suits them. More kinds of moons: from the debris of a big impact, like ours.
 2. An asteroid belt that a giant keeps from becoming a planet. It takes bodies nearer their real size and more years (results/NOTES.md), so either much more speed,
    or a run that starts with a giant and the belt as it was when the gas began to fade.
-3. Real endings: bodies at their real size once the gas is gone. Tried (results/NOTES.md, Real size once the gas is gone): it works, but small bodies are then hardly swept up any more, so a system takes tens of millions of years, which is days of computing.
-4. Oort cloud: thousands of AU and millions of years, with passing stars and galactic tides. A separate mode, not this one.
-5. 3D renderer.
-6. Larger steps for outer bodies only. A larger step for everything is ruled out: a planet
+3. Oort cloud: thousands of AU and millions of years, with passing stars and galactic tides. A separate mode, not this one.
+4. 3D renderer.
+5. Larger steps for outer bodies only. A larger step for everything is ruled out: a planet
    thrown close to the star by a giant needs the small one (results/NOTES.md, Step size). Tried in pull request 29: 2 times faster in a young disk, 1.15 times with giants. Until the first
    heavy planet, all steps are coarser since version 1.31 (engine/src/early.rs), so what is left to gain is in disks with giants.
 

@@ -111,8 +111,15 @@ The last giant collisions take millions of years: the pulls between finished pla
   In a disk with few or heavy starting bodies that is so from the start, and only the gas is waited for: in random systems it can be gone after a few hundred years. Planets then still have to grow, and do so
   about as fast as with short steps and every pull (results/NOTES.md). In simulations about when planets hold half, the small bodies can no longer keep the orbits of planets round, and planets start
   to throw each other onto crossing orbits (Kenyon & Bromley 2006, arXiv:astro-ph/0503568). ASSUMPTIONS: the 0.01% and the 0.05 Earths.
-- Bodies stay as wide as before, so collisions still come too easily, and planets fling each other less than real ones.
+- Bodies stay as wide as before, so collisions still come too easily, and planets fling each other less than real ones. The setting below changes that.
 - Measured speed and accuracy: results/NOTES.md.
+
+### Real size at the end
+The setting `realSizeFrom` (0 = never, the default) gives all bodies their real size from that year on, once the late stage has begun: rock 1 times, giants 1.3 times the width of a ball of rock.
+- Growth is not sped up any more then, so cooling and air are not either: from there on a year is a year. The age of the planets counts the years before it 1,000 times (in a usual run), and the ones after it once.
+- Small bodies are then hardly swept up any more, and planets throw each other onto more stretched orbits. Real rocky planets took some 100 million years to finish (Raymond et al. 2009, arXiv:0905.3750), which here is days of computing or more. A trial: results/NOTES.md.
+- ASSUMPTION: the year. Let planets grow first. Shrunk too early, bodies would need as long as real ones to grow, and there would be hardly anything to see. Morishima et al. 2008 (arXiv:0806.1689) did the same at about 100,000 years.
+- Auto mode waits 20 times longer before it calls such a system settled.
 
 ## The pull of the gas
 Code: [gas_pull.rs](engine/src/gas_pull.rs)

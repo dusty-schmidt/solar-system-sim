@@ -94,6 +94,26 @@ fn the_late_stage_begins_by_itself_and_loses_nothing() {
     assert!(run(young, 100 * 100).late.is_none(), "not while there is gas");
 }
 
+#[test]
+fn bodies_shrink_to_their_real_size_when_asked_to() {
+    let mut sim = grown_up_system();
+    sim.settings.real_size_from = 150.0;
+    let sim = run(sim, 100 * 100);
+    assert!(sim.late.is_some() && !sim.real_size(), "too early");
+    let (wide, jupiter) = (sim.radius(EARTH), 317.8 * EARTH);
+    let sim = run(sim, 100 * 25);
+    assert!(sim.real_size() && (wide / sim.radius(EARTH) - 50.0).abs() < 1e-9);
+    assert!((sim.radius(jupiter) / solar_engine::collisions::real_radius(jupiter) - 1.3).abs() < 1e-9);
+    assert!(sim.softening() < sim.radius(0.001 * EARTH), "small bodies must feel their full pull until they touch");
+    let sim = run(sim, 100 * 25);
+    assert!((sim.age() - (1000.0 * 200.0 + 100.0)).abs() < 1.0, "from then on a year is a year: {}", sim.age());
+    let (energy, spin) = sim.unexplained();
+    assert!(energy.abs() < 1e-5 && spin.abs() < 1e-6, "energy {energy}, spin {spin}");
+    let again = run(Sim::load(&sim.save(), None).unwrap(), 100);
+    assert!(again.real_size());
+    assert_eq!(again.position, run(sim, 100).position);
+}
+
 /// 4.7 days for one round, which is little more than one usual step.
 #[test]
 fn the_first_heavy_planet_ends_the_early_stage() {

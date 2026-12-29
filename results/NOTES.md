@@ -394,7 +394,9 @@ one trial of each: steps of 0.01 years with every pull made 20 years per second,
   bodies left. In a random system of 500 bodies nothing had grown that much by year 31,000. Such systems would stay slow for good.
 - With 10,000 light bodies (`sizeRange` 10) the late stage comes later: planets held 38% of the solids in year 41,600. Not yet tested: a system followed until it settles.
 
-### Real size once the gas is gone (a trial, not in the simulator)
+### Real size once the gas is gone
+The trial behind the setting `realSizeFrom` (since 1.33.0, off by default).
+
 Two rocky disks (5 Earths from 0.4 to 3 AU, 500 bodies at the start) grew as usual until years 57,800 and 45,600. From there each went on twice: with bodies 50 times too wide as before, and with all of them at their real size. After 400,000 more years:
 
 | | mergers | of those, between two planets | small bodies left (Earths) | orbits of the planets stretched by |
