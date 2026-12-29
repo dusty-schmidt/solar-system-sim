@@ -104,6 +104,16 @@ input[type=number] { flex: none; width: 76px }
 #numbers tr:first-child th { padding-top: 0 }
 #numbers td { padding: 1px 0; vertical-align: top }
 #numbers td:last-child { padding-left: 12px; text-align: right }
+.kept { display: flex; border-top: 1px solid var(--line) }
+.kept button { border: 0; border-radius: 0; background: none }
+.kept button:hover { background: #1a2033 }
+.kept .open { flex: 1; min-width: 0; padding: 8px 0; text-align: left }
+.kept .open span { display: block }
+.kept .open span ~ span { color: var(--quiet) }
+.kept .delete { flex: none; color: var(--quiet); font-size: 18px }
+.kept svg { display: block; width: 100%; margin-bottom: 4px }
+.kept circle { stroke: var(--panel) }
+.kept line { stroke: var(--line) }
 #colors { height: 8px; border-radius: 4px }
 .ends { display: flex; justify-content: space-between; color: var(--quiet) }
 

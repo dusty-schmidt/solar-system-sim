@@ -149,6 +149,7 @@ impl Server {
         let (mut seen, mut on_their_way, mut last, mut pause) = (0, 0, None::<Instant>, Duration::ZERO);
         let mut known = Arc::default(); // the bodies that the viewer knows about
         let mut presets = String::new(); // and the presets
+        let mut gallery = Arc::default(); // and what is in the gallery
         let (mut wish, mut last_wish) = (None, None::<Instant>); // of someone who only watches: only the newest one counts
         loop {
             if on_their_way == ON_THEIR_WAY && last.is_some_and(|sent| sent.elapsed() > GIVE_UP) {
@@ -165,6 +166,10 @@ impl Server {
                 if control && picture.presets != presets {
                     presets = picture.presets.clone();
                     socket.send(presets.clone().into()).map_err(ended)?;
+                }
+                if control && !Arc::ptr_eq(&picture.gallery, &gallery) {
+                    gallery = picture.gallery.clone();
+                    socket.send(gallery.to_string().into()).map_err(ended)?;
                 }
                 if !Arc::ptr_eq(&picture.bodies, &known) {
                     socket.send(differences(&known, &picture.bodies).into()).map_err(ended)?;
@@ -317,7 +322,7 @@ mod tests {
         (WebSocket::from_raw_socket(stream, Role::Client, None), inbox)
     }
 
-    const CONTROLS: [&str; 8] = [
+    const CONTROLS: [&str; 11] = [
         r#"{"type":"play","value":true}"#,
         r#"{"type":"speed","value":5}"#,
         r#"{"type":"auto","value":true}"#,
@@ -326,6 +331,9 @@ mod tests {
         r#"{"type":"savePreset","name":"mine","cfg":{}}"#,
         r#"{"type":"deletePreset","name":"mine"}"#,
         r#"{"type":"export"}"#,
+        r#"{"type":"keep"}"#,
+        r#"{"type":"openKept","id":1}"#,
+        r#"{"type":"deleteKept","id":1}"#,
     ];
 
     #[test]

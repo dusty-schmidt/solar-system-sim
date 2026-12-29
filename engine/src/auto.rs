@@ -15,7 +15,7 @@ pub const RACE: f64 = 1e3;
 /// While two planets meet: at the distance of the Earth, one round takes ten seconds.
 const WATCH: f64 = 0.1;
 /// For a system that has settled.
-const CALM: f64 = 0.5;
+pub const CALM: f64 = 0.5;
 /// The nearer a meeting is, the slower time goes: at this many seconds before it, if the pace stayed as it is.
 const EASE_SECONDS: f64 = 4.0;
 /// How many years to look ahead for meetings, and how often to look again.

@@ -108,8 +108,11 @@ type a name and press **Save preset**. Your presets come right after those two. 
 - **Leave it on a screen.** Tap the speed at the top right and tick **auto**, then press the full screen button at the top right (it also leaves full screen). A system
   grows up as fast as the computer can go. Once the gas is gone and planets hold most of the material, it races through the quiet years and slows down whenever two planets
   are about to hit or just miss each other. When no planets have merged for a long time, the system has settled, and after ten quiet minutes a new one starts, with
-  a star and disk drawn anew and the number of bodies you began with. It goes on without a page open, and carries on where it was when you start the engine again. The speed slider
+  a star and disk drawn anew and the number of bodies you began with. The finished one is kept in the gallery. It goes on without a page open, and carries on where it was when you start the engine again. The speed slider
   goes even slower: 6 hours per second.
+- **Look back at finished systems.** **Gallery** in the menu holds every system that has settled, whether auto mode was on or not, with a small picture of its planets from the star outwards.
+  Click one to open it: it goes on from where it was, at half a year per second. That replaces the system that is running and switches auto mode off, so press **Keep this system now** first if you want to come back to it.
+  That button works at any moment, also for a system that is still growing.
 - **Change the mix of sizes.** The biggest starting body has 100 times the mass of the smallest. Under Change settings, 1 makes them all equal, and
   a higher number gives a few big ones among rubble. Small bodies pull too, only more weakly.
 - **Grow every planet from scratch.** In the preset Everything starts small all 10,000 bodies start light. **Masses**, at the bottom right, shows how the mass moves
@@ -163,12 +166,13 @@ These were measured while another run used the same computer, so on a free one i
 
 - The run goes on when you close the page. It is saved every 5 minutes, and when you stop the engine. **Export** and **Import** (in the menu, under Files and this device) keep runs as files.
 - A body counts as a planet once it weighs about as much as Mercury (0.15 on the page, around a star like the Sun) and clearly more than any body did at the start. With few bodies in a heavy disk that takes a while.
-- There is one run at a time. Starting a new one replaces it.
+- There is one run at a time. Starting a new one replaces it, unless you keep it in the gallery first.
+- The gallery never deletes anything by itself. A system in it is a file in the folder `gallery`, next to the run. One that began with 300 bodies takes about 0.1 MB, and with more bodies it is larger.
 - Any graphics card with Vulkan will do, and so will the one in a Mac. Without one the processor does everything: fine up to a few thousand bodies. With few bodies the processor is faster
   anyway, so the engine times both and picks. **All numbers** in the menu shows which one is at work (`gravity by`).
 - Runs on the processor are the same to the last digit every time. Runs on the card keep energy as well, but are not repeatable.
 - To remove everything, delete the program (`~/.local/bin/solar-system-sim`, on Windows the folder `%LOCALAPPDATA%\Programs\solar-system-sim`) and the
-  folder `.local/share/solar-system-sim` in your home folder, where the run and your presets are kept.
+  folder `.local/share/solar-system-sim` in your home folder, where the run, the gallery and your presets are kept.
 - If another program uses port 8765, the simulator takes the next free one. The terminal shows the address.
 
 ## For developers

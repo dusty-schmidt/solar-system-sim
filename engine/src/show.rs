@@ -1,12 +1,14 @@
 //! Keeps the simulation running at the chosen pace, carries out what the page asks for, and makes the pictures that are sent to it.
 //! It has a thread of its own. The viewers (server.rs) have theirs, and pick up the newest picture when they are ready for it, so
 //! a slow phone cannot hold up the simulation.
-use crate::auto::{Auto, HOLD_SECONDS, Meetings, RACE, settled};
+use crate::auto::{Auto, CALM, HOLD_SECONDS, Meetings, RACE, settled};
 use crate::card::Card;
 use crate::check::Check;
 use crate::disk::Random;
 use crate::draw::{draw, new_seed};
+use crate::gallery::Gallery;
 use crate::picture::{Body, Look, Picture, Screen, pack};
+use crate::save::write_safely;
 use crate::settings::*;
 use crate::sim::Sim;
 use crate::vectors::length;
@@ -56,6 +58,13 @@ pub enum Request {
         name: String,
     },
     Export,
+    Keep, // this system in the gallery, as it is now
+    OpenKept {
+        id: u64,
+    },
+    DeleteKept {
+        id: u64,
+    },
     Select {
         id: Option<u32>,
     }, // a watcher may send this one,
@@ -76,6 +85,8 @@ struct Memory {
     playing: bool,
     speed: f64,
     auto: Option<Auto>,
+    #[serde(default)]
+    finished: bool, // whether this system had settled when it was last looked at. It goes into the gallery when that happens
     #[serde(default)]
     presets: Map<String, Value>,
 }
@@ -101,6 +112,7 @@ impl Progress {
 pub struct Show {
     sim: Sim,
     memory: Memory,
+    gallery: Gallery,
     folder: PathBuf,
     inbox: Receiver<Message>,
     screen: Arc<Screen>,
@@ -133,7 +145,7 @@ impl Show {
     pub fn new(folder: PathBuf, card: Option<Card>, inbox: Receiver<Message>, screen: Arc<Screen>) -> Show {
         let read = |name: &str| std::fs::read_to_string(folder.join(name)).ok();
         let memory = read("memory.json").and_then(|text| serde_json::from_str(&text).ok());
-        let memory = memory.unwrap_or(Memory { playing: false, speed: 1.0, auto: None, presets: Map::new() });
+        let memory = memory.unwrap_or(Memory { playing: false, speed: 1.0, auto: None, finished: false, presets: Map::new() });
         let mut error = None;
         let saved =
             read("run.json").and_then(|text| Sim::load(&text, None).map_err(|e| error = Some(format!("Saved run not loaded: {e}"))).ok());
@@ -146,6 +158,7 @@ impl Show {
         Show {
             sim,
             memory,
+            gallery: Gallery::open(folder.join("gallery")),
             folder,
             inbox,
             screen,
@@ -260,6 +273,14 @@ impl Show {
                 let _ = message.answer.send(format!(r#"{{"type":"export","t":{},"run":{}}}"#, self.sim.time, self.sim.save()));
                 Ok(())
             }
+            Request::Keep => self.gallery.keep(&self.sim, false),
+            Request::OpenKept { id } => self.gallery.run(id).and_then(|run| Sim::load(&run, None)).map(|sim| {
+                self.memory.auto = None;
+                self.memory.playing = true;
+                self.memory.speed = CALM; // to look at, as auto mode shows a settled system
+                self.replace(sim);
+            }),
+            Request::DeleteKept { id } => self.gallery.delete(id),
             Request::Select { id } => {
                 self.selected.remove(&message.viewer);
                 if let Some(id) = id {
@@ -295,6 +316,7 @@ impl Show {
         self.meetings = Meetings::default();
         self.compared_at = 0;
         self.error = None;
+        self.memory.finished = settled(&self.sim); // one from the gallery or a file does not go into the gallery again
         self.bodies_changes = usize::MAX;
         self.check.forget();
         self.diagnostics_next = Instant::now();
@@ -331,12 +353,26 @@ impl Show {
         self.forget_backlog();
         self.progress.update(self.sim.time);
 
-        if self.memory.auto.is_some() && settled(&self.sim) {
+        if !settled(&self.sim) {
+            return;
+        }
+        if !self.memory.finished {
+            self.finish();
+        }
+        if self.memory.auto.is_some() {
             let since = *self.settled_since.get_or_insert_with(Instant::now);
             if since.elapsed().as_secs_f64() >= HOLD_SECONDS {
                 self.next_system();
             }
         }
+    }
+
+    /// The system has just settled, in auto mode or not.
+    fn finish(&mut self) {
+        self.memory.finished = true;
+        self.sim.event("This system is finished, and is kept in the gallery".to_string());
+        self.error = self.gallery.keep(&self.sim, true).err();
+        self.save_memory();
     }
 
     /// Forgets about the years that cannot be caught up with, but always lets a whole step build up.
@@ -391,12 +427,18 @@ impl Show {
 
     fn save(&mut self) {
         self.save_next = Instant::now() + SAVE_EVERY;
-        write_safely(&self.folder.join("run.json"), &self.sim.save());
+        self.write("run.json", &self.sim.save());
         self.save_memory();
     }
 
     fn save_memory(&self) {
-        write_safely(&self.folder.join("memory.json"), &serde_json::to_string(&self.memory).unwrap());
+        self.write("memory.json", &serde_json::to_string(&self.memory).unwrap());
+    }
+
+    fn write(&self, name: &str, text: &str) {
+        if let Err(e) = write_safely(&self.folder.join(name), text) {
+            eprintln!("Could not save {name}: {e}");
+        }
     }
 
     fn detail(&self, id: u32) -> String {
@@ -457,6 +499,7 @@ impl Show {
             frame: pack(&header, places.into_iter().flat_map(|[x, y, _]| [x, y]).flat_map(|v| (v as f32).to_le_bytes())), // seen from above
             bodies: self.bodies.clone(),
             presets: json!({ "type": "presets", "presets": self.memory.presets }).to_string(),
+            gallery: self.gallery.message.clone(),
         };
         *self.screen.picture.lock().unwrap() = Arc::new(picture);
         self.screen.bell.notify_all();
@@ -474,14 +517,6 @@ impl Sim {
             "largest": self.mass.iter().copied().fold(0.0, f64::max), "planets": self.planet_list(), "dE": unexplained.map(|(energy, _)| energy), "dL": unexplained.map(|(_, spin)| spin),
             "gravity": self.card.as_ref().map_or(format!("{} processor threads", rayon::current_num_threads()), |c| c.name.clone()),
         })
-    }
-}
-
-/// Writes a new file first and then lets it take the place of the old one. If the power fails halfway, the old one is still there.
-fn write_safely(file: &std::path::Path, text: &str) {
-    let new = file.with_extension("new");
-    if let Err(e) = std::fs::write(&new, text).and_then(|_| std::fs::rename(&new, file)) {
-        eprintln!("Could not save {}: {e}", file.display());
     }
 }
 
@@ -514,6 +549,34 @@ mod tests {
         std::fs::remove_dir_all(&folder).unwrap();
         assert!(again.memory.playing && again.memory.auto.unwrap().cycle == 2);
         assert_eq!(again.sim.settings.seed, show.sim.settings.seed);
+    }
+
+    #[test]
+    fn a_settled_system_is_kept_once_and_can_be_opened_again() {
+        let folder = std::env::temp_dir().join(format!("solar-engine-kept-{}", std::process::id()));
+        let mut show = show_in(&folder);
+        let ask = |show: &mut Show, request| show.answer(Message { viewer: 0, request, answer: channel().0 });
+        let Value::Object(small) = json!({ "n": 30, "seed": 5 }) else { unreachable!() };
+        show.start(&small).unwrap();
+        show.sim.time = 300_000.0;
+        for _ in 0..3 {
+            show.play(0.0);
+        }
+        assert!(show.gallery.systems.len() == 1 && show.gallery.systems[0]["finished"] == true);
+
+        show.start(&Map::new()).unwrap();
+        show.memory.auto = Some(Auto::around(&show.sim.settings));
+        let mut again = show_in(&folder);
+        let id = again.gallery.systems[0]["id"].as_u64().unwrap();
+        ask(&mut again, Request::OpenKept { id });
+        again.play(0.0);
+        assert!(again.sim.time == 300_000.0 && again.sim.settings.seed == 5.0 && again.sim.count() == 30);
+        assert!(again.memory.auto.is_none() && again.memory.playing && again.memory.speed == CALM);
+        assert_eq!(again.gallery.systems.len(), 1, "it is there already");
+        ask(&mut again, Request::Keep);
+        ask(&mut again, Request::DeleteKept { id });
+        std::fs::remove_dir_all(&folder).unwrap();
+        assert!(again.gallery.systems.len() == 1 && again.gallery.systems[0]["finished"] == false, "only the one kept by hand is left");
     }
 
     #[test]

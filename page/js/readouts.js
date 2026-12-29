@@ -8,7 +8,7 @@ const DAYS = 365.25;
 export const STEPS = [0.25, 1, 3, 7, 14, DAYS / 12, DAYS / 4, DAYS / 2, ...[1, 2, 5, 10, 20, 50, 100].map(years => years * DAYS)].map(days => days / DAYS);
 export const FULL_SPEED = 1000; // no computer gets there, so it means: as fast as possible
 
-const count = (n, one, many = `${one}s`) => `${n.toLocaleString('en')} ${n === 1 ? one : many}`;
+export const count = (n, one, many = `${one}s`) => `${n.toLocaleString('en')} ${n === 1 ? one : many}`;
 const amount = (v, unit) => count(+v.toPrecision(2), unit);
 const span = years => { // 0.25 is '3 months'
   const days = years * DAYS;
