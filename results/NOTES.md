@@ -6,7 +6,7 @@ Runs are chaotic: single planets differ after the smallest change, so only avera
 drag and gas follow from physics (1.26), solids are fewer in random systems and the snow line moves less with the star (1.29), and disks begin at 0.055 instead of 0.5 AU (1.30).
 Where no version is given, a table is from the first one, in JavaScript, or from the engine before 1.13. The full tables of the first one are in the git history, before version 0.9.21.
 
-- **What comes out:** [what grows](#what-grows), [giants in random systems](#giants-in-random-systems), [how heavy giants get](#how-heavy-giants-get), [packed towards the star](#packed-towards-the-star), [planets close to the star](#planets-close-to-the-star), [the belt next to a giant](#does-a-giant-keep-the-belt-next-to-it-from-becoming-a-planet), [moons](#moons), [bodies that break](#bodies-that-break), [how planets turn](#how-planets-turn)
+- **What comes out:** [what grows](#what-grows), [giants in random systems](#giants-in-random-systems), [how heavy giants get](#how-heavy-giants-get), [packed towards the star](#packed-towards-the-star), [planets close to the star](#planets-close-to-the-star), [the belt next to a giant](#does-a-giant-keep-the-belt-next-to-it-from-becoming-a-planet), [moons](#moons), [bodies that break](#bodies-that-break), [how planets turn](#how-planets-turn), [moons from impacts](#moons-from-impacts)
 - **Rules that were tried or changed:** [pebbles](#pebbles-tried-and-left-out), [physics instead of chosen numbers](#physics-instead-of-chosen-numbers), [growth speed-up](#growth-speed-up), [giants near their real size](#giants-near-their-real-size)
 - **How exact it is:** [step size](#step-size), [close passes](#close-passes), [fewer small steps](#fewer-small-steps-in-a-close-pass), [seeing hits](#seeing-hits), [close to the star](#close-to-the-star), [many bodies near the star](#many-bodies-near-the-star), [light bodies](#light-bodies-pull-every-4th-step), [the late stage](#the-late-stage), [the graphics card](#gravity-on-the-graphics-card)
 
@@ -308,6 +308,19 @@ Version 1.34. 12 disks of 10 Earths from 0.5 to 2 AU, 300 bodies each, with bodi
 - **Days do not depend on the width.** So working out each hit for real sizes does its job.
 - **Tilts do.** Wide bodies in a thin disk touch side by side more often than one above the other, so their axes are too often upright or upside down. With narrower bodies this gets better.
 - 5 times too wide was tried as well, but would have taken too long.
+
+## Moons from impacts
+Version 1.35. 12 disks of 10 Earths from 0.5 to 2 AU without gas, bodies 50 times too wide. Our Moon has 0.0123 of the mass of the Earth.
+
+| bodies at the start | years | planets | with a moon | mass of the moon, as part of the planet | distance, in planet radii |
+|---|---|---|---|---|---|
+| 300 | 1,000 | 23 | 11 | 0.0002 to 0.029 | 9 to 19 |
+| 1,000 | 600 | 140 | 60 | 0.0001 to 0.030 | 7 to 17 |
+
+- So 4 to 5 in 10 have one while planets still grow. Elser et al. (2011, arXiv:1105.4616) used the same formula for the debris on published simulations of planets, and found that about 1 in 2 planets gets a moon heavy enough to steady its axis.
+- They found a system like that of the Earth and the Moon (a planet above half an Earth, a moon above half of ours) for 1 in 12 planets, and anything from 1 in 45 to 1 in 4 possible. In the runs with 300 bodies it was 7 of 23, so more than expected. Probably because planets of that size grow
+  from few and heavy bodies there, so nearly every hit is a big one.
+- Few were lost: with 1,000 bodies the News told of 8 torn away by later impacts and 2 pulled down by tides. All were still young: tides had 1 million years at most.
 
 ## Step size
 Steps of 0.01 years. Twice as long is fine for disks up to 60 Earth masses, but in two of six heavy runs of 30,000 years the energy error reached 0.2% and 0.7%.

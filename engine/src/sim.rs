@@ -14,6 +14,7 @@ use crate::close_passes::{Group, Touch};
 use crate::disk::make_disk;
 use crate::gas::{Gas, rain_of};
 use crate::history::History;
+use crate::impact_moons::ImpactMoon;
 use crate::late::Late;
 use crate::materials::Matter;
 use crate::settings::*;
@@ -38,6 +39,7 @@ pub struct Sim {
     pub air: Vec<Air>,                 // gases in it and around it
     pub climate: Vec<Option<Climate>>, // of planets, as last worked out
     pub spin: Vec<Option<Vector>>,     // how it turns around its axis, if that is known (spin.rs)
+    pub impact_moon: Vec<Option<ImpactMoon>>, // made by a hit, and part of its mass (impact_moons.rs)
     pub id: Vec<u32>,                  // stays the same when other bodies disappear and the lists get shorter
     pub pull: Vec<Vector>,             // of all other bodies together: change of velocity per year
     pub previous: Vec<Vector>,         // position at the start of this step
@@ -115,6 +117,7 @@ impl Sim {
             air: Vec::new(),
             climate: Vec::new(),
             spin: Vec::new(),
+            impact_moon: Vec::new(),
             id: Vec::new(),
             pull: Vec::new(),
             previous: Vec::new(),
@@ -306,6 +309,7 @@ impl Sim {
         self.air.push(Air::in_rock(&matter));
         self.climate.push(None);
         self.spin.push(Some([0.0; 3])); // it gets one from hits
+        self.impact_moon.push(None);
         self.id.push(id);
         self.pull.push([0.0; 3]);
         self.previous.push(position);
@@ -325,6 +329,7 @@ impl Sim {
             jobs.spawn(|_| keep_rest(&mut self.air, gone));
             jobs.spawn(|_| keep_rest(&mut self.climate, gone));
             jobs.spawn(|_| keep_rest(&mut self.spin, gone));
+            jobs.spawn(|_| keep_rest(&mut self.impact_moon, gone));
             jobs.spawn(|_| keep_rest(&mut self.id, gone));
             jobs.spawn(|_| keep_rest(&mut self.pull, gone));
             jobs.spawn(|_| keep_rest(&mut self.previous, gone));

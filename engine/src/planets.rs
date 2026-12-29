@@ -20,6 +20,9 @@ impl Sim {
                 moons.entry(moon.planet).or_default().push(self.moon_orbit(planet, i));
             }
         }
+        for (i, moon) in self.impact_moon.iter().enumerate().filter_map(|(i, moon)| Some((i, moon.as_ref()?))) {
+            moons.entry(self.id[i]).or_default().push(self.impact_moon_orbit(i, moon));
+        }
         let least = self.planet_mass();
         let is_moon = |i: usize| self.history.moons.get(&self.id[i]).is_some_and(|moon| moon.lasting(self.time));
         let mut planets: Vec<(f64, usize)> = (0..self.count())

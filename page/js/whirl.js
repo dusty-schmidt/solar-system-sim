@@ -23,6 +23,7 @@ export class Whirl {
   last = null; // the picture before
   now = 0; // and when it was drawn, in milliseconds
   shown = null;
+  made = new Map(); // the angles of moons that a hit has made, by the number of their planet
 
   // The picture `f` with the fast bodies turned back to where they are shown. `now` is the time in milliseconds.
   at(f, now) {
@@ -57,7 +58,18 @@ export class Whirl {
       pos[2 * i] = this.distance[i] * Math.cos(this.angle[i]); pos[2 * i + 1] = this.distance[i] * Math.sin(this.angle[i]);
     }
     for (const [moon, planet] of moons) for (const k of [0, 1]) pos[2 * moon + k] += pos[2 * planet + k] - f.pos[2 * planet + k]; // they stay with it
+    this.turnMade(f, years, seconds);
     this.last = f; this.now = now;
-    return this.shown = { ...f, pos };
+    return this.shown = { ...f, pos, made: this.made };
+  }
+
+  // Moons made by a hit are no bodies of their own, so a picture has no places for them, only their orbits.
+  turnMade(f, years, seconds) {
+    const angles = new Map();
+    for (const { id, moons } of f.diag.planets) for (const moon of moons.filter(m => m.id === null)) {
+      const step = Math.min(PER_PICTURE, shownSpeed(365.25 * years / moon.days / seconds) * seconds) * ROUND;
+      angles.set(id, (this.made.get(id) ?? moon.angle) + step);
+    }
+    this.made = angles;
   }
 }

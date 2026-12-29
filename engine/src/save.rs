@@ -4,6 +4,7 @@ use crate::card::Card;
 use crate::climate::Climate;
 use crate::gas::Gas;
 use crate::history::History;
+use crate::impact_moons::ImpactMoon;
 use crate::late::Late;
 use crate::materials::Matter;
 use crate::settings::Settings;
@@ -88,6 +89,8 @@ struct Lists {
     air: Vec<Air>,
     #[serde(default)]
     spin: Vec<Option<Vector>>,
+    #[serde(default, rename = "impactMoon")]
+    impact_moon: Vec<Option<ImpactMoon>>,
     #[serde(default)]
     climate: Vec<Option<Climate>>,
     #[serde(default)]
@@ -118,6 +121,7 @@ impl Lists {
             rain: Vec::new(),
             air: Vec::new(),
             spin: Vec::new(),
+            impact_moon: Vec::new(),
             climate: Vec::new(),
             inner: Vec::new(),
         }
@@ -235,6 +239,7 @@ impl Sim {
                 rain: self.rain.clone(),
                 air: self.air.clone(),
                 spin: self.spin.clone(),
+                impact_moon: self.impact_moon.clone(),
                 climate: self.climate.clone(),
                 inner: self.inner.clone(),
                 ..Lists::new(&self.position, &self.velocity, &self.mass, &self.matter, &self.heat)
@@ -292,6 +297,9 @@ impl Sim {
         }
         // Not followed before version 1.34, and nobody can tell now how those bodies turn.
         sim.spin = if save.bodies.spin.len() == n { save.bodies.spin } else { vec![None; n] };
+        if save.bodies.impact_moon.len() == n {
+            sim.impact_moon = save.bodies.impact_moon; // there were none before version 1.35
+        }
         if save.bodies.air.len() == n && save.bodies.climate.len() == n {
             sim.air = save.bodies.air;
             sim.climate = save.bodies.climate;

@@ -86,11 +86,12 @@ function summary(d) {
 function moons(d) {
   if (!d.moons.length) return '';
   const R = 150, scale = R / Math.max(...d.moons.map(m => m.a * (1 + m.e)));
-  const orbit = m => `<ellipse class="orbit" transform="rotate(${-m.nearest * 180 / Math.PI})" cx="${-m.a * m.e * scale}" rx="${m.a * scale}" ry="${m.a * Math.sqrt(1 - m.e * m.e) * scale}"/>`;
-  const dot = m => `<circle data-body="${m.id}" data-tip="#${m.id}" cx="${m.x * scale}" cy="${-m.y * scale}" r="5"/>`;
+  const orbit = m => m.id === null ? `<ellipse class="orbit" transform="rotate(${-m.along * 180 / Math.PI})" rx="${m.a * scale}" ry="${m.a * Math.abs(m.height) * scale}"/>` : `<ellipse class="orbit" transform="rotate(${-m.nearest * 180 / Math.PI})" cx="${-m.a * m.e * scale}" rx="${m.a * scale}" ry="${m.a * Math.sqrt(1 - m.e * m.e) * scale}"/>`;
+  const dot = m => `<circle ${m.id === null ? 'data-tip="Made by a hit"' : `data-body="${m.id}" data-tip="#${m.id}"`} cx="${m.x * scale}" cy="${-m.y * scale}" r="5"/>`;
   return `<h4>Moons</h4><svg viewBox="-181 -160 362 320" role="img" aria-label="Orbits of its ${d.moons.length} moons">${d.moons.map(orbit).join('')}<circle class="planet" r="7"/>${d.moons.map(dot).join('')}</svg>
     <table><tr><th>Moon</th><th>Its mass</th><th>Million km</th><th>Days</th></tr>
-    ${d.moons.map(m => `<tr><td>${link(m.id)}</td><td>${num(m.mass)}</td><td>${num(m.a * AU)}</td><td>${num(m.days)}${m.backwards ? ', backwards' : ''}</td></tr>`).join('')}</table>
+    ${d.moons.map(m => `<tr><td>${m.id === null ? 'Impact' : link(m.id)}</td><td>${num(m.mass)}</td><td>${num(m.a * AU)}</td><td>${num(m.days)}${m.backwards ? ', backwards' : ''}</td></tr>`).join('')}</table>
+    ${d.moons.filter(m => m.id === null).map(m => `<p>Debris of a big impact in year ${year(m.made)} became this moon. Its mass is part of that of the planet, and tides change its distance.</p>`).join('')}
     <p class="note">The planet and the moons are drawn far larger than they are.</p>`;
 }
 function air(d) {

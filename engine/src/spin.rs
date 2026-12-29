@@ -26,16 +26,16 @@ const SPRINGY: f64 = 100.0;
 const LOCKED: f64 = 0.01;
 
 /// The size of a body, and how hard it is to set turning.
-struct Ball {
-    mass: f64,
-    radius: f64,
+pub struct Ball {
+    pub mass: f64,
+    pub radius: f64,
     /// Spin divided by turning speed, in radians per year ("moment of inertia"). Mass far from the axis counts for more.
-    inertia: f64,
+    pub inertia: f64,
 }
 
 impl Ball {
     /// Made of layers, as in inside.rs.
-    fn new(mass: f64, matter: &Matter) -> Ball {
+    pub fn new(mass: f64, matter: &Matter) -> Ball {
         let (mut volume, mut inertia, mut inner) = (0.0, 0.0, 0.0f64);
         for (mass, (_, density)) in matter.layers(mass).into_iter().zip(LAYERS) {
             volume += mass.max(0.0) / (density * DENSITY);
@@ -52,7 +52,7 @@ impl Ball {
     }
 
     /// How much spin per year the tides of a body with the mass `other` take, at this distance (Gladman et al. 1996, Icarus 122, 166).
-    fn tides(&self, other: f64, distance: f64) -> f64 {
+    pub fn tides(&self, other: f64, distance: f64) -> f64 {
         let density = self.mass / (4.0 / 3.0 * PI * self.radius.powi(3));
         let bends = 1.5 / (1.0 + 19.0 / 2.0 * STIFFNESS * PASCAL * self.radius / (density * G * self.mass)); // "k2"
         3.0 * G * other * other * bends / SPRINGY * self.radius.powi(5) / distance.powi(6)
@@ -60,11 +60,12 @@ impl Ball {
 }
 
 /// The way of a body round the star, or of a moon round its planet.
-struct Round {
-    size: f64,
-    years: f64,
-    axis: Vector, // of length 1, at right angles to the orbit
-    around: f64,  // the mass in the middle
+pub struct Round {
+    pub size: f64,
+    pub stretch: f64,
+    pub years: f64,
+    axis: Vector,    // of length 1, at right angles to the orbit
+    pub around: f64, // the mass in the middle
 }
 
 /// What the page shows.
@@ -75,7 +76,7 @@ pub struct Turning {
 }
 
 impl Sim {
-    fn ball(&self, i: usize) -> Ball {
+    pub fn ball(&self, i: usize) -> Ball {
         Ball::new(self.mass[i], &self.matter[i])
     }
 
@@ -91,11 +92,13 @@ impl Sim {
 
     /// Body `i` has just taken in `more`, which brought this spin along.
     pub fn add_spin(&mut self, i: usize, more: Option<Vector>) {
+        self.spin[i] = self.spin[i].zip(more).map(|(own, more)| along(own, 1.0, more));
+    }
+
+    /// Nothing can turn faster than its pull can hold together. What is too much leaves with a little matter from the equator.
+    pub fn limit_spin(&mut self, i: usize) {
         let most = self.ball(i).most();
-        self.spin[i] = self.spin[i].zip(more).map(|(own, more)| {
-            let all = along(own, 1.0, more);
-            all.map(|x| x * (most / length(all)).min(1.0)) // what is too much leaves with a little matter from the equator
-        });
+        self.spin[i] = self.spin[i].map(|spin| spin.map(|x| x * (most / length(spin).max(most))));
     }
 
     /// Body `i` had this `mass` and `matter` until its outside broke off. The rest goes on turning as fast as before.
@@ -104,7 +107,7 @@ impl Sim {
         self.spin[i] = self.spin[i].map(|spin| spin.map(|x| share * x));
     }
 
-    /// Once a year: tides. They push the spin of a body straight towards that of one turn per round, upright on its orbit. Sped up as much as growth is.
+    /// Once a year: tides. Those of the star, or of the planet that a moon goes round, push the spin of a body straight towards that of one turn per round, upright on its orbit. Sped up as much as growth is.
     pub fn slow_spins(&mut self) {
         if self.steps % self.steps_per_year() != 0 {
             return;
@@ -115,6 +118,7 @@ impl Sim {
             if !self.has_ground(i) {
                 self.spin[i] = None; // most of it would now come from gas, and how much nobody can work out yet
             }
+            self.move_moon(i, years);
             let Some(spin) = self.spin[i].filter(|&spin| spin != [0.0; 3]) else { continue };
             let Some(round) = self.round(i, star_velocity) else { continue };
             let ball = self.ball(i);
@@ -127,7 +131,7 @@ impl Sim {
     }
 
     /// `None` for a body that is flying away.
-    fn round(&self, i: usize, star_velocity: Vector) -> Option<Round> {
+    pub fn round(&self, i: usize, star_velocity: Vector) -> Option<Round> {
         let (position, velocity, around) = match self.planet_of(i) {
             Some((planet, _)) => {
                 (subtract(self.position[i], self.position[planet]), subtract(self.velocity[i], self.velocity[planet]), self.mass[planet])
@@ -139,6 +143,7 @@ impl Sim {
         let long = length(axis);
         (orbit.size > 0.0 && long > 0.0).then(|| Round {
             size: orbit.size,
+            stretch: orbit.stretch,
             years: orbit.years(around + self.mass[i]),
             axis: axis.map(|x| x / long),
             around,
@@ -172,14 +177,14 @@ impl Sim {
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use super::*;
 
-    fn rock(mass: f64) -> Matter {
+    pub fn rock(mass: f64) -> Matter {
         Matter { metal: 0.325 * mass, ..Matter::default() }
     }
     /// Bodies of rock and metal around a Sun without gas. Mass in Earths, distance in AU.
-    fn system(bodies: &[(f64, f64)]) -> Sim {
+    pub fn system(bodies: &[(f64, f64)]) -> Sim {
         let given = serde_json::json!({ "drag": false, "gasPull": 0, "gasDiskMass": 0 });
         let mut sim = Sim::empty(Settings::new(given.as_object().unwrap()).unwrap(), None);
         for (k, &(earths, distance)) in bodies.iter().enumerate() {
@@ -189,7 +194,7 @@ mod tests {
         sim
     }
     /// The spin of a body like the Earth that turns once in this many days.
-    fn turns_in(sim: &Sim, i: usize, days: f64) -> f64 {
+    pub fn turns_in(sim: &Sim, i: usize, days: f64) -> f64 {
         sim.ball(i).inertia * 2.0 * PI * 365.25 / days
     }
 
@@ -217,6 +222,7 @@ mod tests {
         let mut sim = system(&[(1.0, 1.0)]);
         let most = sim.ball(0).most();
         sim.add_spin(0, Some([0.0, 3.0 * most, 0.0]));
+        sim.limit_spin(0);
         assert!((length(sim.spin[0].unwrap()) / most - 1.0).abs() < 1e-12);
         let (days, matter) = (sim.turning(0).ok().unwrap().days, sim.matter[0]);
         sim.mass[0] *= 0.7;

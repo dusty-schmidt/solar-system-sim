@@ -32,7 +32,8 @@ Things to change first, and what to look for:
 5. In `collisions.rs`, let every hit bounce. Do planets still form?
 6. In `heat.rs`, make `COOLING` ten times longer. How long do planets glow, and where do seas appear last?
 7. In `spin.rs`, make `SPRINGY` 10. How much farther from the star do planets always show it the same side?
-8. In `inner.rs`, make `FEW_LONG_STEPS` 5. Does the test of the late stage still pass? It fails when too much energy gets lost near the star.
+8. In `impact_moons.rs`, make `BORN_AT` 1.2. The Moon would start closer to the Earth. What does the test say about where it ends up?
+9. In `inner.rs`, make `FEW_LONG_STEPS` 5. Does the test of the late stage still pass? It fails when too much energy gets lost near the star.
 
 ## One step
 The star pulls thousands of times harder than anything else, and for one body and one star there is an exact answer: an ellipse. So a step of 0.01 years, 3.7 days, goes like this (`step` in `sim.rs`):
@@ -67,6 +68,7 @@ Everything is in `engine/src/`. Start with `settings.rs` and `sim.rs`; the other
 | `gas_pull.rs` | the gravity of the gas, which turns orbits, makes them rounder and moves planets |
 | `planets.rs` | the list of planets for the page, and how moons move between two steps |
 | `moons.rs` | the gas around giants, with which they catch moons; who is a moon of whom |
+| `impact_moons.rs` | moons made from the debris of big impacts, and the tides that move them |
 | `pairs.rs` | finding bodies near each other without looking at every pair |
 | `close_passes.rs` | bodies that pass so close to each other or the star that one step is too long |
 | `inner.rs` | bodies close to the star, which take several short steps in every usual one |
@@ -134,7 +136,7 @@ And back: a button sends a short message such as `{ "type": "play", "value": tru
 | `settings.js` | the settings with a box on the page, and the built-in presets |
 | `camera.js`, `renderer.js` | from AU to pixels and back; the drawing |
 | `star.js` | how large the star is drawn, and how the bodies near it are moved outwards on the screen to make room |
-| `labels.js` | what is drawn over the bodies: names, the ring around the chosen one, orbits of moons |
+| `labels.js` | what is drawn over the bodies: names, the ring around the chosen one, orbits of moons, and moons made by impacts |
 | `planets.js` | the list of planets |
 | `gallery.js` | the list of kept systems in the menu, with a small picture of each |
 | `colors.js` | the colours of a body: where it formed, what it has become, and how hot it is |

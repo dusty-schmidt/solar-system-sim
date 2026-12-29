@@ -1,6 +1,7 @@
 //! Everything the page shows about one body, worked out from its state and its history. Masses are in millionths of the star's mass.
 use crate::disk::outer_end;
 use crate::history::{Birth, Break, Change};
+use crate::impact_moons::ImpactMoon;
 use crate::materials::*;
 use crate::settings::*;
 use crate::sim::Sim;
@@ -147,6 +148,7 @@ impl Sim {
         let mut moons: Vec<Value> = (0..self.count())
             .filter(|&moon| self.planet_of(moon).is_some_and(|(planet, _)| planet == i))
             .map(|moon| self.moon_orbit(i, moon))
+            .chain(self.impact_moon[i].iter().map(|moon| self.impact_moon_orbit(i, moon)))
             .collect();
         moons.sort_by(|a, b| a["a"].as_f64().partial_cmp(&b["a"].as_f64()).unwrap());
 
@@ -194,6 +196,25 @@ impl Sim {
         })
     }
 
+    /// The same for a moon that a hit has made. It is not a body of its own, so it has no number, and `made` says when that was.
+    pub fn impact_moon_orbit(&self, planet: usize, moon: &ImpactMoon) -> Value {
+        let (years, [right, up, height]) = (moon.round(self.mass[planet]), moon.axis);
+        let angle = 2.0 * PI * (self.time / years).fract();
+        // Seen from above, its circle looks narrower the more it is tilted: across the axis by the factor `height`. `along` is the direction in which it is not.
+        let along = right.atan2(-up);
+        let (far, wide) = (moon.distance * angle.cos(), moon.distance * angle.sin() * height);
+        json!({
+            "id": null, "made": moon.since, "mass": self.millionths(moon.mass), "a": moon.distance, "e": 0, "nearest": 0,
+            "backwards": height < 0.0, "days": 365.25 * years, "height": height, "along": along, "angle": angle,
+            "x": far * along.cos() - wide * along.sin(), "y": far * along.sin() + wide * along.cos(),
+        })
+    }
+
+    pub fn is_icy(&self, i: usize) -> bool {
+        let m = &self.matter[i];
+        m.ice >= 0.25 * (self.mass[i] - m.gas)
+    }
+
     pub fn kind(&self, i: usize) -> &'static str {
         let (mass, m) = (self.mass[i], &self.matter[i]);
         if self.planet_of(i).is_some() {
@@ -204,7 +225,7 @@ impl Sim {
             "Gas giant"
         } else if m.gas >= 0.1 * mass {
             "Gas-rich planet"
-        } else if m.ice >= 0.25 * (mass - m.gas) {
+        } else if self.is_icy(i) {
             "Icy planet"
         } else {
             "Rocky planet"
