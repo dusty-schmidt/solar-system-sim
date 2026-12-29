@@ -394,6 +394,23 @@ one trial of each: steps of 0.01 years with every pull made 20 years per second,
   bodies left. In a random system of 500 bodies nothing had grown that much by year 31,000. Such systems would stay slow for good.
 - With 10,000 light bodies (`sizeRange` 10) the late stage comes later: planets held 38% of the solids in year 41,600. Not yet tested: a system followed until it settles.
 
+### Real size once the gas is gone (a trial, not in the simulator)
+Two rocky disks (5 Earths from 0.4 to 3 AU, 500 bodies at the start) grew as usual until years 57,800 and 45,600. From there each went on twice: with bodies 50 times too wide as before, and with all of them at their real size. After 400,000 more years:
+
+| | mergers | of those, between two planets | small bodies left (Earths) | orbits of the planets stretched by |
+|---|---|---|---|---|
+| disk 1, 50 times too wide | 86 | 6 | 0.08 of 0.42 | 0.013 |
+| disk 1, real size | 10 | 4 | 0.37 of 0.42 | 0.026 |
+| disk 2, 50 times too wide | 87 | 4 | 0.08 of 0.48 | 0.014 |
+| disk 2, real size | 4 | 3 | 0.48 of 0.48 | 0.045 |
+
+(Planets: 0.05 Earths or more. The run with too wide bodies in disk 1 had the steps from before 1.32.2, the others steps of 0.02 years.)
+- **What real size changes:** the small bodies stay, and planets throw each other onto more stretched orbits. The number of hits between planets hardly differs so far; two disks are too few to say more.
+- Planets alone, without small bodies, at real size: 26 and 24 became 20 and 18 in a million years, with orbits stretched by 0.055 and 0.062. 50 times too wide, the 26 became 17, at 0.013.
+- **The price:** a system does not get simpler, so it does not get faster. These small ones made 200 to 400 years per second on one core. Real planets like ours needed tens of millions of years to finish.
+- The energy error is larger, up to 2e-4 in a million years, because close passes go much deeper.
+- Also tried: real size only between planets, with small bodies as wide as before. After 200,000 years 0.22 Earths of small bodies were left in disk 2, against 0.11 to 0.13 with everything wide, and 0.48 with everything at real size.
+
 ## Gravity on the graphics card
 Six pairs of runs on the card and on the processor: 417 and 424 mergers on average with 1,000 bodies, and 7 and 8 giants in all. Energy is kept equally well. Spin
 drifts 5 to 50 times more, but stays below 1e-8. Not yet tested: a bias too small for six pairs to show, and runs of 30,000 years.
