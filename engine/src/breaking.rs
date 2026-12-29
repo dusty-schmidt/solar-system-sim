@@ -96,6 +96,7 @@ impl Sim {
         self.mass[i] = left;
         let lost = matter.outside(before, before - left);
         self.matter[i] = matter.without(&lost);
+        self.keep_turning(i, before, &matter);
         let air = self.air[i];
         self.air[i] = air.part(left / before);
         self.climate[i] = None;

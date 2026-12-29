@@ -472,7 +472,11 @@ impl Show {
                 let id = sim.id[i];
                 // A body from an old save without a record: where it is now is the best guess.
                 let origin = origins.get(&id).copied().unwrap_or(length(sim.position[i]));
-                let look = if sim.mass[i] < large { Look::small(sim.glow(i)) } else { Look::planet(sim.glow(i), sim.surface(i, star)) };
+                let look = if sim.mass[i] < large {
+                    Look::small(sim.glow(i))
+                } else {
+                    Look::planet(sim.glow(i), sim.surface(i, star), sim.axis(i))
+                };
                 Body { id, mass: sim.mass[i] as f32, gas: sim.matter[i].gas as f32, origin: origin as f32, look }
             };
             let bodies: Vec<Body> = (0..sim.count()).map(body).collect();

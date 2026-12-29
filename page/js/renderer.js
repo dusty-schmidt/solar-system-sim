@@ -35,16 +35,23 @@ const DULL = 0.65; // brightness of the small bodies
 const DIM = 0.3; // brightness of all others while some bodies are highlighted
 const planetLike = (mass, planet) => { const t = Math.min(1, Math.max(0, 1 - Math.log(mass / planet) / Math.log(GROWING))); return t * t * (3 - 2 * t); };
 const bodyRadius = mass => JUPITER * Math.min(1, (mass / JUPITER_MASS) ** FLATTER);
-const LOOKS = ['m', 'gas', 'origin', 'glow', 'temperature', 'air', 'sea', 'ice']; // a body with the same of all these looks the same
+const LOOKS = ['m', 'gas', 'origin', 'glow', 'temperature', 'air', 'sea', 'ice', 'axisRight', 'axisUp']; // a body with the same of all these looks the same
+// Which way the axis of a body leans, to the right and up, as parts of its length. The engine works it out from the hits it took. Where it cannot, as for planets with
+// much gas, any will do, always the same for the same planet: something has to be drawn.
+function axisOf(f, i) {
+  if (f.axisRight[i]) return [f.axisRight[i], f.axisUp[i]].map(byte => (byte - 128) / 120);
+  const lean = 2.4 * (chance(f.id[i], 6) - 0.5), tip = 0.5 * chance(f.id[i], 7);
+  return [-Math.sin(lean) * Math.cos(tip), Math.cos(lean) * Math.cos(tip)];
+}
 const SKY = [5, 7, 13].map(v => v / 255); // the background
 const SHARPEST = 2; // screen pixels per page pixel; phones often have 3, but the eye hardly sees that
 
 // Runs once for each body: where on the screen, and how large. The screen goes from -1 to 1 in both directions.
 const PLACE = `
   const float PLANET = ${PLANET.toFixed(2)}, DULL = ${DULL.toFixed(2)};
-  attribute vec2 place, body; attribute vec3 color, land, sort; attribute vec4 look; attribute float light;
+  attribute vec2 place; attribute vec4 body; attribute vec3 color, land, sort; attribute vec4 look; attribute float light;
   uniform vec2 center, zoom; uniform float full, smallest, largest; uniform highp float ring;
-  varying vec3 tint, ground; varying vec4 state; varying vec3 kind; varying float pixels, size, grown, lit; varying vec2 sunward;
+  varying vec3 tint, ground; varying vec4 state; varying vec3 kind; varying float pixels, size, grown, lit; varying vec2 sunward, axis;
   void main() {
     gl_Position = vec4((place - center) * zoom, 0.0, 1.0);
     float radius = body.x, planet = body.y;
@@ -53,6 +60,7 @@ const PLACE = `
     gl_PointSize = pixels;
     grown = planet; tint = light * mix(color * DULL, mix(color, vec3(1.0), 0.12), planet);
     ground = land; lit = light; kind = sort; state = vec4(look.x * 25500.0, look.yzw); // the heat was packed in steps of 100 degrees
+    axis = body.zw;
     sunward = vec2(-place.x, place.y) / max(length(place), 0.001); // on the screen y points down
   }`;
 // The star has its own two programs, which draw a square: a chip can only draw points up to a limited size, and leaves out one whose middle is
@@ -88,7 +96,7 @@ export class Renderer {
     const { gl } = this;
     this.bodies = this.program(PLACE, paintBody(SKY), { place: 0, body: 1, land: 2, color: 3, light: 5, look: 6, sort: 7 }, ['center', 'zoom', 'full', 'smallest', 'largest', 'ring']);
     this.star = this.program(PLACE_STAR, PAINT_STAR, { corner: 4 }, ['center', 'zoom', 'screen', 'star']);
-    this.lists = Object.fromEntries([['place', 2, gl.FLOAT], ['body', 2, gl.FLOAT], ['land', 3, gl.UNSIGNED_BYTE], ['color', 3, gl.UNSIGNED_BYTE], ['corner', 2, gl.FLOAT], ['light', 1, gl.FLOAT], ['look', 4, gl.UNSIGNED_BYTE], ['sort', 3, gl.UNSIGNED_BYTE]].map(([name, count, type], at) => {
+    this.lists = Object.fromEntries([['place', 2, gl.FLOAT], ['body', 4, gl.FLOAT], ['land', 3, gl.UNSIGNED_BYTE], ['color', 3, gl.UNSIGNED_BYTE], ['corner', 2, gl.FLOAT], ['light', 1, gl.FLOAT], ['look', 4, gl.UNSIGNED_BYTE], ['sort', 3, gl.UNSIGNED_BYTE]].map(([name, count, type], at) => {
       const buffer = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, buffer); gl.enableVertexAttribArray(at);
       gl.vertexAttribPointer(at, count, type, type === gl.UNSIGNED_BYTE, 0, 0); // colours from 0-255 to 0-1
@@ -178,7 +186,7 @@ export class Renderer {
   // the looks of the others are kept. On a phone, working them all out again would stop the picture for a moment each time.
   sendLooks(f) {
     const n = f.m.length, known = this.iceLine === f.cfg.iceLine && this.looks, places = known ? matching(known.of.id, f.id) : null;
-    const lists = { body: new Float32Array(2 * n), land: new Uint8Array(3 * n), color: new Uint8Array(3 * n), look: new Uint8Array(4 * n), sort: new Uint8Array(3 * n) };
+    const lists = { body: new Float32Array(4 * n), land: new Uint8Array(3 * n), color: new Uint8Array(3 * n), look: new Uint8Array(4 * n), sort: new Uint8Array(3 * n) };
     const small = [], large = [];
     for (let i = 0; i < n; i++) {
       const j = places ? places[i] : i;
@@ -186,14 +194,14 @@ export class Renderer {
         for (const name in lists) { const list = lists[name], wide = list.length / n; for (let k = 0; k < wide; k++) list[wide * i + k] = known.lists[name][wide * j + k]; }
       } else {
         const planet = planetLike(f.m[i], f.planet), { land, all } = bodyColors(f, i, planet);
-        lists.body.set([bodyRadius(f.m[i]), planet], 2 * i);
+        lists.body.set([bodyRadius(f.m[i]), planet, ...axisOf(f, i)], 4 * i);
         lists.land.set(land, 3 * i); lists.color.set(all, 3 * i);
         lists.look.set([f.glow[i], f.air[i], f.sea[i], f.ice[i]], 4 * i);
         lists.sort.set([gassy(f.gas[i] / f.m[i]), veiled(f.air[i] / 255, 10 * f.temperature[i]), chance(f.id[i], 5)].map(v => 255 * v), 3 * i); // the last makes its pattern its own
       }
       (f.m[i] > GROWING * f.planet ? large : small).push(i);
     }
-    this.masses = f.m; this.iceLine = f.cfg.iceLine; this.looks = { of: f, lists }; this.radius = lists.body.filter((_, k) => k % 2 === 0);
+    this.masses = f.m; this.iceLine = f.cfg.iceLine; this.looks = { of: f, lists }; this.radius = lists.body.filter((_, k) => k % 4 === 0);
     for (const name in lists) this.send(name, lists[name], this.gl.STATIC_DRAW);
     large.sort((a, b) => f.m[a] - f.m[b]); // the heaviest last, so no small body covers a planet
     this.gl.bufferData(this.gl.ELEMENT_ARRAY_BUFFER, Uint16Array.from(small.concat(large)), this.gl.STATIC_DRAW);

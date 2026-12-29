@@ -87,6 +87,8 @@ struct Lists {
     #[serde(default)]
     air: Vec<Air>,
     #[serde(default)]
+    spin: Vec<Option<Vector>>,
+    #[serde(default)]
     climate: Vec<Option<Climate>>,
     #[serde(default)]
     inner: Vec<bool>,
@@ -115,6 +117,7 @@ impl Lists {
             heat: heat.to_vec(),
             rain: Vec::new(),
             air: Vec::new(),
+            spin: Vec::new(),
             climate: Vec::new(),
             inner: Vec::new(),
         }
@@ -231,6 +234,7 @@ impl Sim {
             bodies: Lists {
                 rain: self.rain.clone(),
                 air: self.air.clone(),
+                spin: self.spin.clone(),
                 climate: self.climate.clone(),
                 inner: self.inner.clone(),
                 ..Lists::new(&self.position, &self.velocity, &self.mass, &self.matter, &self.heat)
@@ -286,6 +290,8 @@ impl Sim {
         if save.bodies.rain.len() == n {
             sim.rain = save.bodies.rain; // not followed before version 1.28
         }
+        // Not followed before version 1.34, and nobody can tell now how those bodies turn.
+        sim.spin = if save.bodies.spin.len() == n { save.bodies.spin } else { vec![None; n] };
         if save.bodies.air.len() == n && save.bodies.climate.len() == n {
             sim.air = save.bodies.air;
             sim.climate = save.bodies.climate;

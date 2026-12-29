@@ -632,3 +632,19 @@ fn giants_stop_growing_by_themselves() {
     let windy = grown(json!({ "gasWind": 2e-9 }));
     assert!(windy.mass[1] < 0.5 * outer, "more wind leaves a planet lighter");
 }
+
+#[test]
+fn hits_set_planets_turning_and_a_saved_run_remembers_it() {
+    let sim = run(Sim::new(crowd(0.0), None), 1000);
+    let days: Vec<f64> = (0..sim.count()).filter_map(|i| sim.turning(i).ok()).map(|turning| 24.0 * turning.days).collect();
+    // The published results have most planets between 2 and 20 hours, and none can turn faster than its pull holds it together.
+    let usual = days.iter().filter(|hours| (1.4..30.0).contains(*hours)).count();
+    assert!(days.len() > 30 && 10 * usual > 8 * days.len() && days.iter().all(|&hours| hours > 1.0), "{days:?}");
+    let saved = sim.save();
+    assert_eq!(Sim::load(&saved, None).unwrap().spin, sim.spin);
+    // A run from before version 1.34 has no record, and must not claim to know.
+    let mut old: serde_json::Value = serde_json::from_str(&saved).unwrap();
+    old.as_object_mut().unwrap().remove("spin");
+    let old = run(Sim::load(&old.to_string(), None).unwrap(), 100);
+    assert!((0..old.count()).all(|i| old.turning(i).is_err()));
+}

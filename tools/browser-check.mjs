@@ -301,6 +301,7 @@ try {
     check(await tab.js("document.getElementById('menuButton').click(); const away = document.getElementById('detail').offsetHeight === 0; document.getElementById('menuButton').click(); away && document.getElementById('detail').offsetHeight > 0"), 'the menu goes before them, and they come back');
     check(await tab.js('Math.abs(D.materials.reduce((a, m) => a + m.share, 0) - 1) < 1e-9 && D.mergers > 0'), 'materials add up and mergers are listed');
     check(await tab.js("document.getElementById('detail').scrollWidth <= innerWidth && document.querySelectorAll('#detail svg path').length === 1"), 'the growth chart is drawn and everything fits');
+    check(await tab.js("!!D.turning.unknown === !document.querySelector('[data-s=summary] .tiles').innerText.includes('One turn') && (D.turning.unknown || D.turning.days > 0.04)"), 'and how it turns, if that is known');
     // Catching a moon and breaking a body take long, so these are made up.
     check(await tab.js(`import('/js/detail.js').then(({ DetailWindow }) => {
       const box = document.createElement('div'), moon = { id: 7, mass: 0.02, a: 0.01, e: 0.2, nearest: 1, days: 9, x: 0.008, y: 0, backwards: true, since: 40 };

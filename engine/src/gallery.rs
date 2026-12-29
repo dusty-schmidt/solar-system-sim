@@ -89,7 +89,7 @@ impl Sim {
         let places: HashMap<u64, usize> = self.id.iter().enumerate().map(|(i, &id)| (id as u64, i)).collect();
         let places: Vec<usize> = planets.iter().map(|planet| places[&planet["id"].as_u64().unwrap()]).collect();
         let list = |of: &dyn Fn(usize) -> Value| places.iter().map(|&i| of(i)).collect::<Vec<Value>>();
-        let looks: Vec<Look> = places.iter().map(|&i| Look::planet(self.glow(i), self.surface(i, star))).collect();
+        let looks: Vec<Look> = places.iter().map(|&i| Look::planet(self.glow(i), self.surface(i, star), self.axis(i))).collect();
         let look = |of: fn(&Look) -> u8| looks.iter().map(of).collect::<Vec<u8>>();
         json!({
             "year": self.time, "starMass": self.star_mass, "iceLine": self.settings.ice_line, "planets": planets,
