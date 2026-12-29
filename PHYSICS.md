@@ -41,7 +41,7 @@ Disks begin where one round takes a few days, and a usual step is 3.7 days. So b
   with 600 bodies or more near the star, the graphics card works out every pull in every short step.
 - What the inner group and the rest do to each other changes slowly, so that comes in usual steps (Duncan, Levison & Lee 1998, AJ 116, 2067, have the same idea). The gas does its work in usual steps too.
 - Every change of the inner group costs a little energy. So a body leaves it only when it is 1.2 times farther out than where it would join.
-- In the early stage (below) the inner group reaches out to 0.57 AU, and there are 5 short steps in the shortest round, which is again 8 in a usual step.
+- In the late stage (below) the inner group reaches out to 0.61 AU. In the early stage (below) it reaches out to 0.57 AU, and there are 5 short steps in the shortest round, which is again 8 in a usual step.
 - ASSUMPTIONS: the 1.2, the 22, and the 10 short steps. With twice as many the results did not get better (results/NOTES.md).
 
 A heavy planet moves the star, and near the star a tiny shift means a lot: at 0.15 AU the star's pull is over 40 times stronger than at 1 AU. When giants throw a planet that far in, a step
@@ -102,9 +102,9 @@ As long as no planet has 10 Earth masses, the steps are coarser: 0.02 years inst
 Code: [late.rs](engine/src/late.rs)
 
 The last giant collisions take millions of years: the pulls between finished planets work at their real pace, however wide the bodies are. So once the gas is gone, two short cuts start by themselves:
-- Steps are up to 4 times longer, as long as the innermost planet still gets 5 of them for one round, at the speed it has where it is closest to the star. With fewer than 16 this method can go wrong
-  (Wisdom 2015, AJ 150, 127), but the pulls between these planets are weak, and in tests it did not down to 5 (results/NOTES.md). The step is looked at again every 100 years. Planets within 0.36 AU
-  do not count for this: they take short steps anyway (above), here at least 5 for one round.
+- Steps are 4 times longer. With fewer than 16 steps for one round this method can go wrong (Wisdom 2015, AJ 150, 127), and here 5 or 6 did: until version 1.32.2 that was what planets at 0.4 to 0.5 AU got, and
+  the energy drifted. So the inner group (above) now reaches out to where a round takes 12 of the long steps, 0.61 AU for a Sun, and everything in it takes short ones, at least 10 for a round. That
+  makes the energy error about 100 times smaller (results/NOTES.md). ASSUMPTION: the 12.
 - Two bodies that are both lighter than 0.05 Earths no longer pull on each other. They still feel all planets, planets feel them, and they still hit each other. So the small bodies go on calming the orbits of
   the planets, but no longer stir each other.
 - It begins when less than 0.01% of the gas is left and bodies of at least 0.05 Earths, about the mass of Mercury, hold half of the solids. Those bodies then do most of the stirring, because that goes as mass times mass.

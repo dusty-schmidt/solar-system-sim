@@ -74,6 +74,21 @@ fn the_late_stage_begins_by_itself_and_loses_nothing() {
     let again = run(Sim::load(&sim.save(), None).unwrap(), 100);
     assert_eq!(again.position, run(sim, 100).position);
 
+    // Mars-sized planets at 0.4 to 0.6 AU, where one long step is a sixth of a round. They must take short ones, or the energy drifts.
+    let mut near = Sim::empty(settings(json!({ "rOut": 3 })), None);
+    near.gas.left = 0.0;
+    for k in 0..5 {
+        let (distance, (sin, cos)) = (0.4 + 0.05 * k as f64, (2.0 * k as f64).sin_cos());
+        let speed = (G / distance).sqrt();
+        near.add_body([distance * cos, distance * sin, 0.0], [-speed * sin, speed * cos, 0.0], 0.1 * EARTH, Matter::default(), 900 + k);
+    }
+    near.start_inner();
+    near.find_pulls();
+    near.books.start = near.energy_and_spin();
+    let near = run(near, 60_000);
+    let (energy, _) = near.unexplained();
+    assert!(near.late.is_some() && energy.abs() < 3e-8, "energy {energy}");
+
     let mut young = grown_up_system();
     young.gas.left = young.settings.gas_disk_mass;
     assert!(run(young, 100 * 100).late.is_none(), "not while there is gas");
@@ -115,7 +130,7 @@ fn planets_close_to_the_star_take_short_steps() {
     late.find_pulls();
     late.books.start = late.energy_and_spin();
     let late = run(late, 60_000);
-    assert_eq!((late.late.unwrap().step, late.short_steps), (4.0 * late.settings.dt, 16));
+    assert_eq!((late.late.unwrap().step, late.short_steps), (4.0 * late.settings.dt, 32));
     let inner: Vec<f64> = (0..late.count()).filter(|&i| (900..904).contains(&late.id[i])).map(|i| late.orbit(i).size).collect();
     assert!(inner.len() == 4 && (inner[0] / 0.06 - 1.0).abs() < 1e-3, "{inner:?}");
     let (energy, spin) = late.unexplained();
