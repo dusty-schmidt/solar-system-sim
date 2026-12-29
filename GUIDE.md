@@ -31,7 +31,7 @@ Things to change first, and what to look for:
 4. In `moons.rs`, let the gas around a giant turn the other way (swap the signs of `[-y, x, 0.0]` in `gas_around`, `gas.rs`; that turns the gas around the star as well). Which moons are left, and where?
 5. In `collisions.rs`, let every hit bounce. Do planets still form?
 6. In `heat.rs`, make `COOLING` ten times longer. How long do planets glow, and where do seas appear last?
-7. In `late.rs`, make the first number of `LONGER` 40 and `STEPS_PER_ROUND` 1. How much energy gets lost in the test of the late stage now?
+7. In `inner.rs`, make `FEW_LONG_STEPS` 5. Does the test of the late stage still pass? It fails when too much energy gets lost near the star.
 
 ## One step
 The star pulls thousands of times harder than anything else, and for one body and one star there is an exact answer: an ellipse. So a step of 0.01 years, 3.7 days, goes like this (`step` in `sim.rs`):

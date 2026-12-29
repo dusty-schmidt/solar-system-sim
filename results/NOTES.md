@@ -357,6 +357,18 @@ one trial of each: steps of 0.01 years with every pull made 20 years per second,
 - The seeds differ more from each other than the ways of working it out.
 - How long a step may be with a planet close to the star: nine planets on calm orbits, no small bodies, 40,000 years, seven systems with the innermost at 0.3 to 0.7 AU. With at least 5 steps for its round
   (counted at its speed where it is closest to the star) it stayed on the same orbit to 4 digits, and the energy error was at most 1e-6. With 4 it was 1e-5, with 2 to 3 up to 4e-4.
+- **That was too few with small bodies around** (1.32.2). Two rocky disks (5 Earths from 0.4 to 3 AU, about 25 planets and 70 to 95 small bodies), followed on one core. Before, only bodies within 0.36 AU took short steps, at least 5 for one round.
+  Now those within 0.61 AU do, at least 10:
+
+| energy error | usual width, disk 1, 70,000 years | usual width, disk 2, 50,000 years | real size, disk 2, 40,000 years |
+|---|---|---|---|
+| before | 6e-5 | 1e-5 | 2e-5 |
+| now | 5e-7 | 1e-7 | 1e-7 |
+| steps of 0.02 years | - | below 1e-7 | - |
+| steps of 0.01 years | - | - | 4e-9 |
+
+  It costs about 15% of the speed there, and about 25% in a random system of 2,500 bodies with many near the star. How stretched the orbits get differs too much from run to run to tell whether the old error changed it.
+  The late stage used to take shorter steps when a planet came too close for them. With the larger group of bodies that take short ones, that is never needed any more, and is gone.
 - Following planets near the star in small steps out to 1.5 instead of 0.6 AU made things worse: the energy then drifts by 1e-5 in 20,000 years.
 - Whole systems from year 0 on the reference machine, 90 minutes each, with three runs at the same time. In both the late stage began in year 27,700, when the gas was gone:
 
