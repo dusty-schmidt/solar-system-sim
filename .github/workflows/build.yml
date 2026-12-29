@@ -87,7 +87,8 @@ jobs:
       - name: Install it with the command from the README, update it, and start it by name
         run: |
           $(command -v python || command -v python3) -m http.server 9000 --bind 127.0.0.1 &
-          sleep 3
+          # On a Mac it can take much longer than a few seconds to start, because it first looks up the name of the computer.
+          for i in $(seq 90); do curl -fs --max-time 2 -o /dev/null http://127.0.0.1:9000/install.sh && break; sleep 1; done
           export SOLAR_SIM_FROM=http://127.0.0.1:9000 # the download that was just packed, not the published one
           for time in first second; do
             case ${{ matrix.system }} in
