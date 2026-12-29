@@ -65,14 +65,22 @@ export class DetailWindow {
 const AU = 149.6; // million km
 const link = id => `<button class="link" data-body="${id}">#${id}</button>`;
 const fate = ({ gone: g }) => `<p>${g.into ? `Merged into ${link(g.into)} in year ${year(g.t)}, with a mass of ${num(g.mass)}.` : g.flung ? `Flung out of the system in year ${year(g.t)}, too fast to come back.` : g.t !== undefined ? `Fell into the star in year ${year(g.t)}.` : 'This body no longer exists.'}</p>`;
+const turn = days => days < 2 ? `${num(24 * days)} <small>hours</small>` : `${num(days)} <small>days</small>`;
+function turning({ turning: t }) {
+  if (t.unknown) return `${t.unknown}.`;
+  if (t.locked) return 'Tides have slowed it down: the same side always faces what it goes round.';
+  return `The hits that built it set it turning${t.tilt > Math.PI / 2 ? ', backwards' : ''}.`;
+}
 function summary(d) {
   const o = d.orbit, bound = o.a > 0 && o.e < 1, m = d.moonOf;
   const moon = m ? `<p>Moon of ${link(m.id)}, caught in year ${year(m.since)}. It is ${num(m.a * AU)} million km away from it and goes round it ${m.backwards ? 'backwards ' : ''}once in ${num(m.days)} days. Distance and year are those of the planet's way round the star.</p>` : '';
   const tiles = [['Mass', `${num(d.mass)} <small>millionths</small>`], ['Distance', `${num(bound ? o.a : o.r)} <small>AU</small>`],
-    ['One round', bound ? `${num(o.years)} <small>years</small>` : 'escaping'], ['Temperature', `${Math.round(d.temperature - 273.15).toLocaleString('en')} <small>&deg;C</small>`]];
+    ['One round', bound ? `${num(o.years)} <small>years</small>` : 'escaping'], ['Temperature', `${Math.round(d.temperature - 273.15).toLocaleString('en')} <small>&deg;C</small>`],
+    ...(d.turning.unknown ? [] : [['One turn', turn(d.turning.days)], ['Axis tilt', `${Math.round(d.turning.tilt * 180 / Math.PI)}&deg;`]])];
   return `<div class="tiles">${tiles.map(([k, v]) => `<div><span>${k}</span><strong>${v}</strong></div>`).join('')}</div>${moon}${d.pieceOf ? `<p>A piece of ${link(d.pieceOf.id)}, which broke in year ${year(d.pieceOf.t)}.</p>` : ''}
     <p>${d.surface}${d.heat >= 100 ? `, about ${Math.round(d.heat / 100) * 100} degrees hotter inside than around it` : ''}.</p>
-    <p class="note">${bound ? `Moves between ${num(o.a * (1 - o.e))} and ${num(o.a * (1 + o.e))} AU, tilted ${(o.inc * 180 / Math.PI).toFixed(1)}&deg;. ` : ''}Temperature is the average on the ground, or of the clouds on a planet without any.</p>`;
+    <p>${turning(d)}</p>
+    <p class="note">${bound ? `Moves between ${num(o.a * (1 - o.e))} and ${num(o.a * (1 + o.e))} AU, on an orbit tilted ${(o.inc * 180 / Math.PI).toFixed(1)}&deg;. ` : ''}Temperature is the average on the ground, or of the clouds on a planet without any.</p>`;
 }
 // The planet in the middle, and its moons on their orbits, seen from above.
 function moons(d) {

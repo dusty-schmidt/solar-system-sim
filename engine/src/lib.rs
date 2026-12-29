@@ -37,6 +37,7 @@ pub mod server;
 pub mod settings;
 pub mod show;
 pub mod sim;
+pub mod spin;
 pub mod surface;
 pub mod survey;
 pub mod vectors;

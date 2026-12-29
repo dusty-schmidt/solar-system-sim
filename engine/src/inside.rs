@@ -5,7 +5,7 @@
 use crate::materials::{Kind, Matter};
 
 /// From the middle outwards, with the density of each in kg per cubic metre deep inside a planet. The first two are those of the Earth.
-const LAYERS: [(Kind, f64); 4] = [(Kind::Metal, 11_000.0), (Kind::Rock, 4_450.0), (Kind::Ice, 1_500.0), (Kind::Gas, 1_300.0)];
+pub const LAYERS: [(Kind, f64); 4] = [(Kind::Metal, 11_000.0), (Kind::Rock, 4_450.0), (Kind::Ice, 1_500.0), (Kind::Gas, 1_300.0)];
 
 impl Matter {
     /// Mass of the metal, the rock with its carbon, the water and ice, and the gas.

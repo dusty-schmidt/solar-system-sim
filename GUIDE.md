@@ -31,7 +31,8 @@ Things to change first, and what to look for:
 4. In `moons.rs`, let the gas around a giant turn the other way (swap the signs of `[-y, x, 0.0]` in `gas_around`, `gas.rs`; that turns the gas around the star as well). Which moons are left, and where?
 5. In `collisions.rs`, let every hit bounce. Do planets still form?
 6. In `heat.rs`, make `COOLING` ten times longer. How long do planets glow, and where do seas appear last?
-7. In `inner.rs`, make `FEW_LONG_STEPS` 5. Does the test of the late stage still pass? It fails when too much energy gets lost near the star.
+7. In `spin.rs`, make `SPRINGY` 10. How much farther from the star do planets always show it the same side?
+8. In `inner.rs`, make `FEW_LONG_STEPS` 5. Does the test of the late stage still pass? It fails when too much energy gets lost near the star.
 
 ## One step
 The star pulls thousands of times harder than anything else, and for one body and one star there is an exact answer: an ellipse. So a step of 0.01 years, 3.7 days, goes like this (`step` in `sim.rs`):
@@ -43,7 +44,7 @@ The star pulls thousands of times harder than anything else, and for one body an
 5. New pulls are worked out, for the new places. This is most of the work.
 6. The other half of the push.
 7. The gas slows bodies down, and once a year heavy ones pull some in.
-8. The records are kept: heat, air and climate, growth, moons. None of these change the motion.
+8. The records are kept: heat, air and climate, growth, moons, how planets turn. None of these change the motion.
 
 With half a push before and half after, a step is the same forwards and backwards in time. Its errors then mostly cancel instead of adding up, so orbits do not slowly grow or shrink.
 
@@ -77,6 +78,7 @@ Everything is in `engine/src/`. Start with `settings.rs` and `sim.rs`; the other
 | `inside.rs` | the layers of a body, from the metal core to the gas on top |
 | `air.rs` | where the air of a planet comes from, what carries it off, and how much of the ground water covers |
 | `climate.rs`, `climate_fits.rs` | how warm the ground gets with that air, and whether water is sea, ice or steam |
+| `spin.rs` | how fast planets turn and how their axis is tilted, from the hits they took |
 | `surface.rs` | heat, air and climate put together: what a planet looks like |
 | `materials.rs`, `history.rs`, `biography.rs` | what bodies are made of, what happened to them, and both for one body as shown on the page |
 | `save.rs` | saving a run and loading it |

@@ -1,8 +1,8 @@
 // The connection to the engine, which does all the calculating. It sends pictures about 20 times a second, or up to 5 to other devices; engine/src/picture.rs packs them.
 const RETRY = 1000; // milliseconds
 
-// How hot a body is and what its surface is like, a byte for each, in the order in which they come (`Look` in engine/src/picture.rs).
-const LOOKS = ['glow', 'temperature', 'air', 'sea', 'ice'];
+// How hot a body is, what its surface is like and which way its axis leans, a byte for each, in the order in which they come (`Look` in engine/src/picture.rs).
+const LOOKS = ['glow', 'temperature', 'air', 'sea', 'ice', 'axisRight', 'axisUp'];
 const looks = list => Object.fromEntries(LOOKS.map(name => [name, list()]));
 
 export class Engine {

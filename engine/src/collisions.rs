@@ -15,7 +15,7 @@ use std::f64::consts::PI;
 enum Outcome {
     Nothing,
     // Both start with how many degrees warmer the hit makes the two.
-    Merge(f64, Option<Broken>),
+    Merge(f64, Vector, Option<Broken>),  // the spin that the hit brings (spin.rs)
     Bounce(f64, Vector, Option<Broken>), // the change of their speed relative to each other, and what is left of the smaller one
 }
 /// The mass that stays in one piece, and two directions in the plane of the hit.
@@ -69,9 +69,9 @@ impl Sim {
             }
             match self.outcome(i, j, start, end) {
                 Outcome::Nothing => {}
-                Outcome::Merge(warmth, broken) => {
+                Outcome::Merge(warmth, spin, broken) => {
                     let (big, small) = self.larger_first(i, j);
-                    self.merge(big, small);
+                    self.merge(big, small, spin);
                     self.warm(big, warmth);
                     gone[small] = true;
                     if let Some(Broken { left, ways }) = broken {
@@ -175,11 +175,13 @@ impl Sim {
         let ways = || [direction, across(direction, sideways)];
 
         let warmth = warmth_of_hit(self.mass[i], self.mass[j], hit.speed_squared);
+        let axis = cross(across(direction, sideways), direction);
+        let spin = || self.spin_of_hit(i, j, axis.map(|x| off_centre * x), from_afar);
         if grazing && !fast {
-            return Outcome::Merge(warmth, None);
+            return Outcome::Merge(warmth, spin(), None);
         }
         if !grazing || largest_left < hit.masses[0] {
-            return Outcome::Merge(warmth, (largest_left < mass).then(|| Broken { left: largest_left, ways: ways() }));
+            return Outcome::Merge(warmth, spin(), (largest_left < mass).then(|| Broken { left: largest_left, ways: ways() }));
         }
         let broken = can_break.then(|| Broken { left: hit.small_one_left(), ways: ways() });
         // They slide past each other. The speed straight towards each other is gone, and turns into heat. The speed sideways stays, and is at
@@ -196,7 +198,8 @@ impl Sim {
     }
 
     /// The merged body is at the average position and has the average velocity, where the heavier one counts for more.
-    fn merge(&mut self, big: usize, small: usize) {
+    /// `spin` is what the hit itself brings. The two may have been turning already.
+    fn merge(&mut self, big: usize, small: usize, spin: Vector) {
         self.blow_off_air(big, small);
         let mass = self.mass[big] + self.mass[small];
         if self.has_grown(small) {
@@ -213,6 +216,7 @@ impl Sim {
         self.mix_heat(big, share, self.heat[small]);
         let matter = self.matter[small];
         self.matter[big] += matter;
+        self.add_spin(big, self.spin[small].map(|own| along(own, 1.0, spin)));
         let more = self.air[small];
         self.air[big].inside += more.inside;
         self.air[big].out += more.out;

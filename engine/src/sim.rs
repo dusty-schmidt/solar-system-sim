@@ -37,6 +37,7 @@ pub struct Sim {
     pub rain: Vec<f64>,                // rock and ice falling onto it lately, in Earths per year at the real pace (gas.rs)
     pub air: Vec<Air>,                 // gases in it and around it
     pub climate: Vec<Option<Climate>>, // of planets, as last worked out
+    pub spin: Vec<Option<Vector>>,     // how it turns around its axis, if that is known (spin.rs)
     pub id: Vec<u32>,                  // stays the same when other bodies disappear and the lists get shorter
     pub pull: Vec<Vector>,             // of all other bodies together: change of velocity per year
     pub previous: Vec<Vector>,         // position at the start of this step
@@ -113,6 +114,7 @@ impl Sim {
             rain: Vec::new(),
             air: Vec::new(),
             climate: Vec::new(),
+            spin: Vec::new(),
             id: Vec::new(),
             pull: Vec::new(),
             previous: Vec::new(),
@@ -197,6 +199,7 @@ impl Sim {
         self.breathe();
         self.record_growth();
         self.record_moons();
+        self.slow_spins();
         self.look_for_end_of_early_stage();
         self.look_for_late_stage();
     }
@@ -302,6 +305,7 @@ impl Sim {
         self.rain.push(rain_of(mass, mass)); // it has only just come together
         self.air.push(Air::in_rock(&matter));
         self.climate.push(None);
+        self.spin.push(Some([0.0; 3])); // it gets one from hits
         self.id.push(id);
         self.pull.push([0.0; 3]);
         self.previous.push(position);
@@ -320,6 +324,7 @@ impl Sim {
             jobs.spawn(|_| keep_rest(&mut self.rain, gone));
             jobs.spawn(|_| keep_rest(&mut self.air, gone));
             jobs.spawn(|_| keep_rest(&mut self.climate, gone));
+            jobs.spawn(|_| keep_rest(&mut self.spin, gone));
             jobs.spawn(|_| keep_rest(&mut self.id, gone));
             jobs.spawn(|_| keep_rest(&mut self.pull, gone));
             jobs.spawn(|_| keep_rest(&mut self.previous, gone));

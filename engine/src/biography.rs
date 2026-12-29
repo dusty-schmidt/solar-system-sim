@@ -154,13 +154,17 @@ impl Sim {
         let bound = orbit.size > 0.0;
         let (temperature, surface) = self.surface_in_words(i);
         let (materials, elements) = shares(mass, &self.matter[i]);
+        let turning = match self.turning(i) {
+            Ok(turning) => json!({ "days": turning.days, "tilt": turning.tilt, "locked": turning.locked }),
+            Err(why) => json!({ "unknown": why }),
+        };
         json!({
             "id": id, "kind": self.kind(i), "mass": self.millionths(mass), "t": self.time, "since": first.0, "estimated": h.estimated,
             "orbit": {
                 "a": orbit.size, "e": orbit.stretch, "inc": orbit.tilt, "r": length(self.position[around_star]),
                 "years": bound.then(|| orbit.years(self.star_mass)),
             },
-            "moonOf": moon_of, "moons": moons,
+            "turning": turning, "moonOf": moon_of, "moons": moons,
             "layers": self.matter[i].layer_ends(mass).into_iter().map(|(kind, end)| json!({ "kind": kind, "end": end })).collect::<Vec<_>>(),
             "air": self.can_have_air(i).then(|| self.air_above(i)),
             "materials": materials, "elements": elements,

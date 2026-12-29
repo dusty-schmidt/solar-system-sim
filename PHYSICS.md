@@ -9,7 +9,7 @@ Each part can be read by itself. In this order they follow a system from its sta
 - **Motion:** [method](#method), [close to the star](#close-to-the-star), [flung out](#flung-out), [energy and spin](#energy-and-spin)
 - **The gas:** [gas drag](#gas-drag), [the pull of the gas](#the-pull-of-the-gas), [how giants grow](#how-giants-grow), [moons](#moons)
 - **Hits:** [approximations](#approximations), [bodies that break](#bodies-that-break)
-- **What planets become:** [heat](#heat), [inside](#inside), [air](#air), [climate](#climate), [surfaces](#surfaces)
+- **What planets become:** [heat](#heat), [inside](#inside), [air](#air), [climate](#climate), [surfaces](#surfaces), [turning](#turning)
 - **Longer steps at both ends:** [the early stage](#the-early-stage), [the late stage](#the-late-stage)
 
 Units: distances in AU (1 = Earth to Sun), masses in Suns or Earths, time in years. The page shows masses in millionths of the star instead; around a star like the Sun one Earth is 3 of those.
@@ -19,10 +19,10 @@ The rule (owner, 2026-12-27): what appears comes from real physics, and what can
 
 | | what | which |
 |---|---|---|
-| Physics | follows from a law or a published formula, with nothing to choose | gravity, orbits, when bodies merge, bounce or break, gas drag, the waves and the pull of the gas, how giants grow, the gas around giants and the moons it catches |
+| Physics | follows from a law or a published formula, with nothing to choose | gravity, orbits, when bodies merge, bounce or break, gas drag, the waves and the pull of the gas, how giants grow, the gas around giants and the moons it catches, how fast hits set planets turning |
 | Measured | a starting value taken from real disks, planets or meteorites | how much gas and solids there are and how they are spread, how warm the gas is, how long it lasts, how close to the star it begins, the wind, the sizes of the first bodies, the density of rock |
 | Shortcut | not real, there because no computer could do it otherwise | the growth speed-up (bodies 50 times too wide, and all the gas does except gravity 1,000 times faster), at most 12 pieces per hit, a few thousand bodies that start as heavy as moons, 0.01 AU as the edge of the star (the Sun is half as wide), the early and late stages |
-| Guess | no good source for the exact number | `blur`, how strongly the gas is stirred (0.001; disks have 0.0001 to 0.01), how gradually giants get narrower, the first small wobbles of the orbits, ice and rock equally dense |
+| Guess | no good source for the exact number | `blur`, how strongly the gas is stirred (0.001; disks have 0.0001 to 0.01), how gradually giants get narrower, the first small wobbles of the orbits, ice and rock equally dense, how much tides brake (`Q`) |
 
 Each guess is marked ASSUMPTION below. The largest departure from reality by far is the growth speed-up. Chosen by hand until version 1.26 and gone since: the strength of the drag and how it changes with distance, the headwind, the density of the gas
 around giants, the speed left after a bounce, and how much denser the solids are beyond the snow line. Heat, surfaces and materials have their own assumptions, listed there.
@@ -240,8 +240,27 @@ Puts heat, air and climate together into one record per planet: temperature, air
 - The light a planet gets follows from its distance and the mass of the star: 278.3 K at 1 AU for a black ball around the Sun. ASSUMPTION: a grown-up star shines as mass^4. (The snow line belongs to the young disk and follows another rule, below.)
 - Giants have clouds of ammonia, of water, or none, depending on the warmth (Sudarsky et al. 2000, arXiv:astro-ph/9910504). Those with less gas than rock and ice are blue, like Neptune. Their temperature is that of a black ball in
   the same light, and stands for the clouds.
-- For the eye only: how much sea, ice and air there is comes from the numbers above, but where the coasts, craters and bands lie, and the tilt of the axis, are random, always the same for the same planet. Clouds are drawn over
+- For the eye only: how much sea, ice and air there is comes from the numbers above, and the tilt of the axis from the hits (see Turning). But where the coasts, craters and bands lie, and the tilt of planets with much gas, are random, always the same for the same planet. Clouds are drawn over
   seas and over hot thick air.
+
+## Turning
+Code: [spin.rs](engine/src/spin.rs)
+
+How long a day is, and how the axis is tilted. A record only: it never changes the motion.
+- Two bodies that merge off centre keep their spin (angular momentum): what each had, plus reduced mass x speed x distance off centre for the hit itself. Kokubo & Genda (2010, arXiv:1003.4384) do the same, and like them this leaves
+  grazing hits that bounce out, because they change little. Bodies start without spin, also as in that paper. It hardly matters, because each merger brings far more.
+- Bodies are 50 times too wide here, and would be set turning far too fast. So the hit is worked out for two bodies of real size that meet at the same angle, with the speed they would have then. That is how it is decided
+  whether they break, too.
+- How hard a planet is to set turning follows from its layers (see Inside). For the Earth that gives its real size and 0.35 x mass x radius^2; measured is 0.33.
+- Nothing can turn faster than its own pull can hold together: about 1.4 hours for an Earth. ASSUMPTION: spin beyond that leaves with a little matter from the equator, which is not followed. After a hit that breaks a body, the rest turns as fast as before.
+- Most planets end up with days of 2 to 20 hours, as in that paper. That is right for young ones: the hit that made our Moon left the Earth with a day of about 5 hours, and the Moon has slowed it down since.
+- Tides of the star slow planets down, until one turn takes as long as one round and the same side always faces the star; those of a planet do the same to its moons (Gladman et al. 1996, Icarus 122, 166). The time grows
+  as distance^6, so this matters close in and nowhere else: some 100,000 years for an Earth at 0.1 AU, and 100 billion at 1 AU. Sped up as much as growth. ASSUMPTIONS: stiffness 3e10 pascals and Q = 100, about right for solid rock. If Q is
+  wrong by 10 times, the edge moves by only 1.5 times in distance. The spin goes straight from the old to the new one, and every orbit counts as round, so there is nothing like the three turns in two rounds of Mercury.
+- **Tilts are too often near 0 or 180 degrees.** In reality hits come from all sides, and any direction of the axis is equally likely (same paper). Wide bodies touch while they are still far apart sideways, but the disk is too thin for them to be as far apart in
+  height. So 32% of the axes lie within 30 degrees of the plane of the orbit, where 50% should. With bodies 15 times too wide it is 42% (results/NOTES.md). The length of the day does not suffer.
+- Left out: planets with more than 2% gas. The gas brings most of their spin, and by itself would make them turn about as fast as they can. Jupiter and Saturn turn at a third of that, probably because their magnetism braked them (Batygin 2018,
+  arXiv:1803.07106), and nobody can work out yet how much for a given planet. Also left out: how moons slow down their planet, how other planets make an axis sway, and what tilt and day do to the climate.
 
 ## Approximations
 - On the screen the star is drawn far larger than it is, and bodies near it are shown farther out, or it would cover them (`page/js/star.js`). The engine and all numbers use the real distances.
@@ -250,7 +269,7 @@ Puts heat, air and climate together into one record per planet: temperature, air
 - Close encounters: a pair that comes close is moved in many small steps (Chambers 1999, engine/src/close_passes.rs).
   Hits during such a pass are looked for in every one of those steps, because the pair bends its own path; for all others, along a straight line from
   where each body was to where it is. Bodies inside 0.01 AU are absorbed by the star.
-- Bodies do not turn around an axis of their own. After a grazing hit two bodies slide past each other: the speed straight towards each other is lost, the speed sideways stays, and is at least what they need to get away
+- After a grazing hit two bodies slide past each other: the speed straight towards each other is lost, the speed sideways stays, and is at least what they need to get away
   (a fit to simulations of such hits, Kokubo & Genda 2010, arXiv:1003.4384).
 
 ## Gas drag

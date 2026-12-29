@@ -14,7 +14,7 @@ export const paintBody = sky => `
   const vec3 SKY = vec3(${sky.map(number)});
   const float OWN = 40.0; // spreads the planets far apart in the noise
   uniform float ring;
-  varying vec3 tint, ground; varying vec4 state; varying vec3 kind; varying float pixels, size, grown, lit; varying vec2 sunward;
+  varying vec3 tint, ground; varying vec4 state; varying vec3 kind; varying float pixels, size, grown, lit; varying vec2 sunward, axis;
 
   // ---- noise: a random number for every corner of a grid, and smooth in between ----
   float random(vec3 p) { p = fract(p * vec3(0.3183, 0.3679, 0.4142) + vec3(0.1, 0.17, 0.23)); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -84,11 +84,10 @@ export const paintBody = sky => `
     if (close > 0.0 && inside > 0.0) {
       vec2 flat_ = from / size; float r2 = min(1.0, dot(flat_, flat_));
       vec3 ball = vec3(flat_.x, -flat_.y, sqrt(1.0 - r2)); // z points to the viewer
-      // Every planet has an axis of its own, for the eye: the simulation does not follow how they turn.
-      float own = kind.z, lean = (own - 0.5) * 2.4, tip = 0.5 * fract(own * 11.7);
-      vec3 p = vec3(cos(lean) * ball.x + sin(lean) * ball.y, cos(lean) * ball.y - sin(lean) * ball.x, ball.z);
-      p = vec3(p.x, cos(tip) * p.y + sin(tip) * p.z, cos(tip) * p.z - sin(tip) * p.y);
-      own *= OWN;
+      // The axis of the planet, and two directions at right angles to it (Duff et al. 2017, "Building an orthonormal basis, revisited").
+      vec3 up = vec3(axis, sqrt(max(0.0, 1.0 - dot(axis, axis)))); float part = 1.0 / (1.0 + up.z), both = -up.x * up.y * part;
+      vec3 p = vec3(dot(ball, vec3(1.0 - up.x * up.x * part, both, -up.x)), dot(ball, up), dot(ball, vec3(both, 1.0 - up.y * up.y * part, -up.y)));
+      float own = kind.z * OWN;
       vec3 surface = kind.x > 0.5 ? clouds_of_giant(p, own) : solid_ground(p, own, state.y, state.z, state.w, kind.y);
       float air = max(state.y, kind.x);
       surface = mix(surface, mix(vec3(0.45, 0.62, 0.9), ground, max(kind.x, kind.y)), 0.55 * air * pow(1.0 - ball.z, 3.0)); // the edge is seen through more air

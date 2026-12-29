@@ -2,6 +2,7 @@
 //! a viewer only gets what is different from the last time. With 10,000 bodies that saves a phone 160 KB per merger.
 //! Everything is packed as a short JSON text followed by lists of 32-bit numbers, and for the looks of bytes; page/js/engine.js unpacks it.
 use crate::surface::Surface;
+use crate::vectors::Vector;
 use serde_json::{Value, json};
 use std::sync::{Arc, Condvar, Mutex};
 
@@ -39,10 +40,14 @@ pub struct Look {
     pub air: u8,
     pub sea: u8,
     pub ice: u8,
+    pub axis: [u8; 2], // which way its axis leans on the screen, to the right and up. Both 0 if that is not known
 }
 
 const GLOW_STEP: f64 = 100.0;
 const TEMPERATURE_STEP: f64 = 10.0;
+/// Steps of the axis between upright and flat on the screen, and how far apart their bytes are. Upright is 128.
+const AXIS_STEPS: f64 = 20.0;
+const AXIS_BYTES: f64 = 6.0;
 /// Steps between nothing and everywhere.
 const STEPS: f64 = 15.0;
 
@@ -51,14 +56,17 @@ impl Look {
     pub fn small(glow: f64) -> Look {
         Look { glow: 3 * (glow / (3.0 * GLOW_STEP)).round() as u8, ..Look::default() }
     }
-    pub fn planet(glow: f64, surface: Surface) -> Look {
+    pub fn planet(glow: f64, surface: Surface, axis: Option<Vector>) -> Look {
         let share = |x: f64| ((x * STEPS).round() * 255.0 / STEPS) as u8;
+        // Seen from above, only one of its two ends is in view, so it makes no difference which one that is.
+        let lean = |[x, y, z]: Vector| [x, y].map(|v| (128.0 + AXIS_BYTES * (AXIS_STEPS * v * z.signum()).round()) as u8);
         Look {
             glow: (glow / GLOW_STEP).round() as u8,
             temperature: (surface.temperature / TEMPERATURE_STEP).round() as u8,
             air: share(surface.air),
             sea: share(surface.sea),
             ice: share(surface.ice),
+            axis: axis.map_or([0; 2], lean),
         }
     }
 }
@@ -88,6 +96,7 @@ pub fn differences(old: &[Body], new: &[Body]) -> Vec<u8> {
     let numbers = all(|b| b.mass.to_le_bytes()).chain(all(|b| b.gas.to_le_bytes())).chain(all(|b| b.origin.to_le_bytes()));
     let byte = |part: fn(&Look) -> u8| changed.iter().map(move |&place| part(&new[place].look));
     let looks = byte(|l| l.glow).chain(byte(|l| l.temperature)).chain(byte(|l| l.air)).chain(byte(|l| l.sea)).chain(byte(|l| l.ice));
+    let looks = looks.chain(byte(|l| l.axis[0])).chain(byte(|l| l.axis[1]));
     pack(&header, places.chain(ids).chain(numbers).flatten().chain(looks))
 }
 
@@ -115,7 +124,7 @@ mod tests {
         let header: Value = serde_json::from_slice(&packed[4..start]).unwrap();
         assert!(header["gone"] == 1 && header["changed"] == 2);
         let (numbers, looks) = packed[start..].split_at(4 * (1 + 2 + 2 * 4));
-        assert_eq!(looks, [0, 0, 0, 0, 0, 0, 0, 0, 3, 9], "glow, temperature, air, sea and ice of both");
+        assert_eq!(looks, [0, 0, 0, 0, 0, 0, 0, 0, 3, 9, 0, 0, 0, 0], "glow, temperature, air, sea, ice and axis of both");
         let numbers: Vec<[u8; 4]> = numbers.chunks(4).map(|n| n.try_into().unwrap()).collect();
         assert_eq!(numbers[..5], [1u32, 1, 3, 3, 9].map(u32::to_le_bytes), "2 was in place 1; now 3 is there, and 9 in place 3");
         assert_eq!(numbers[5..7], [2.0f32, 0.5].map(f32::to_le_bytes));
