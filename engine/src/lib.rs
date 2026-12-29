@@ -21,6 +21,7 @@ pub mod gas_pull;
 pub mod gravity;
 pub mod heat;
 pub mod history;
+pub mod impact_moons;
 pub mod inner;
 pub mod inside;
 pub mod late;

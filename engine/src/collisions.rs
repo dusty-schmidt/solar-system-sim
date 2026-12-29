@@ -15,8 +15,14 @@ use std::f64::consts::PI;
 enum Outcome {
     Nothing,
     // Both start with how many degrees warmer the hit makes the two.
-    Merge(f64, Vector, Option<Broken>),  // the spin that the hit brings (spin.rs)
+    Merge(f64, Brought, Option<Broken>),
     Bounce(f64, Vector, Option<Broken>), // the change of their speed relative to each other, and what is left of the smaller one
+}
+/// What a hit does to the merged body besides making it heavier and warmer.
+struct Brought {
+    spin: Vector, // (spin.rs)
+    debris: f64,  // the mass that goes into orbit around it (impact_moons.rs)
+    speed: f64,   // of the hit, for real sizes
 }
 /// The mass that stays in one piece, and two directions in the plane of the hit.
 struct Broken {
@@ -69,9 +75,9 @@ impl Sim {
             }
             match self.outcome(i, j, start, end) {
                 Outcome::Nothing => {}
-                Outcome::Merge(warmth, spin, broken) => {
+                Outcome::Merge(warmth, brought, broken) => {
                     let (big, small) = self.larger_first(i, j);
-                    self.merge(big, small, spin);
+                    self.merge(big, small, brought);
                     self.warm(big, warmth);
                     gone[small] = true;
                     if let Some(Broken { left, ways }) = broken {
@@ -176,12 +182,19 @@ impl Sim {
 
         let warmth = warmth_of_hit(self.mass[i], self.mass[j], hit.speed_squared);
         let axis = cross(across(direction, sideways), direction);
-        let spin = || self.spin_of_hit(i, j, axis.map(|x| off_centre * x), from_afar);
+        let brought = |debris| Brought {
+            spin: self.spin_of_hit(i, j, axis.map(|x| off_centre * x), from_afar),
+            debris,
+            speed: hit.speed_squared.sqrt(),
+        };
         if grazing && !fast {
-            return Outcome::Merge(warmth, spin(), None);
+            return Outcome::Merge(warmth, brought(hit.debris()), None);
         }
         if !grazing || largest_left < hit.masses[0] {
-            return Outcome::Merge(warmth, spin(), (largest_left < mass).then(|| Broken { left: largest_left, ways: ways() }));
+            if largest_left < mass {
+                return Outcome::Merge(warmth, brought(0.0), Some(Broken { left: largest_left, ways: ways() }));
+            }
+            return Outcome::Merge(warmth, brought(hit.debris()), None);
         }
         let broken = can_break.then(|| Broken { left: hit.small_one_left(), ways: ways() });
         // They slide past each other. The speed straight towards each other is gone, and turns into heat. The speed sideways stays, and is at
@@ -198,8 +211,8 @@ impl Sim {
     }
 
     /// The merged body is at the average position and has the average velocity, where the heavier one counts for more.
-    /// `spin` is what the hit itself brings. The two may have been turning already.
-    fn merge(&mut self, big: usize, small: usize, spin: Vector) {
+    /// The two may have been turning already.
+    fn merge(&mut self, big: usize, small: usize, brought: Brought) {
         self.blow_off_air(big, small);
         let mass = self.mass[big] + self.mass[small];
         if self.has_grown(small) {
@@ -209,14 +222,19 @@ impl Sim {
         self.history.merges.push(Merger(self.time, self.id[big], self.id[small], self.mass[big], self.mass[small]));
         let share = self.mass[small] / mass;
         let (apart, speed) = (subtract(self.position[small], self.position[big]), subtract(self.velocity[small], self.velocity[big]));
+        self.shake_moon(big, share * brought.speed);
+        let before = self.mass[big];
         self.position[big] = along(self.position[big], share, apart);
         self.velocity[big] = along(self.velocity[big], share, speed);
         self.mass[big] = mass;
+        self.moon_follows_mass(big, before);
         self.rain[big] += rain_of(self.mass[small] - self.matter[small].gas, mass);
         self.mix_heat(big, share, self.heat[small]);
         let matter = self.matter[small];
         self.matter[big] += matter;
-        self.add_spin(big, self.spin[small].map(|own| along(own, 1.0, spin)));
+        self.add_spin(big, self.spin[small].map(|own| along(own, 1.0, brought.spin)));
+        self.form_moon(big, brought.debris);
+        self.limit_spin(big);
         let more = self.air[small];
         self.air[big].inside += more.inside;
         self.air[big].out += more.out;
@@ -229,6 +247,9 @@ impl Sim {
         let mass = self.mass[i] + self.mass[j];
         self.velocity[i] = along(self.velocity[i], self.mass[j] / mass, change);
         self.velocity[j] = along(self.velocity[j], -self.mass[i] / mass, change);
+        let speed = length(change);
+        self.shake_moon(i, self.mass[j] / mass * speed);
+        self.shake_moon(j, self.mass[i] / mass * speed);
         self.bounces += 1;
         for k in [i, j] {
             *self.history.bounces.entry(self.id[k]).or_default() += 1;

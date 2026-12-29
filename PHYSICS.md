@@ -7,8 +7,8 @@ Each part can be read by itself. In this order they follow a system from its sta
 - **First:** [what is real, a shortcut or a guess](#real-shortcut-or-guess), and [the growth speed-up](#growth-speed-up), which explains many of the numbers further on
 - **The start:** [drawing a new system](#drawing-a-new-system), [where solids and gas begin](#where-solids-and-gas-begin), [sizes of the starting bodies](#sizes-of-the-starting-bodies), [materials](#materials)
 - **Motion:** [method](#method), [close to the star](#close-to-the-star), [flung out](#flung-out), [energy and spin](#energy-and-spin)
-- **The gas:** [gas drag](#gas-drag), [the pull of the gas](#the-pull-of-the-gas), [how giants grow](#how-giants-grow), [moons](#moons)
-- **Hits:** [approximations](#approximations), [bodies that break](#bodies-that-break)
+- **The gas:** [gas drag](#gas-drag), [the pull of the gas](#the-pull-of-the-gas), [how giants grow](#how-giants-grow), [moons that are caught](#moons)
+- **Hits:** [approximations](#approximations), [bodies that break](#bodies-that-break), [moons from impacts](#moons-from-impacts)
 - **What planets become:** [heat](#heat), [inside](#inside), [air](#air), [climate](#climate), [surfaces](#surfaces), [turning](#turning)
 - **Longer steps at both ends:** [the early stage](#the-early-stage), [the late stage](#the-late-stage)
 
@@ -19,10 +19,10 @@ The rule (owner, 2026-12-27): what appears comes from real physics, and what can
 
 | | what | which |
 |---|---|---|
-| Physics | follows from a law or a published formula, with nothing to choose | gravity, orbits, when bodies merge, bounce or break, gas drag, the waves and the pull of the gas, how giants grow, the gas around giants and the moons it catches, how fast hits set planets turning |
+| Physics | follows from a law or a published formula, with nothing to choose | gravity, orbits, when bodies merge, bounce or break, gas drag, the waves and the pull of the gas, how giants grow, the gas around giants and the moons it catches, how fast hits set planets turning, how heavy the debris of a big impact is and how tides move the moon it becomes |
 | Measured | a starting value taken from real disks, planets or meteorites | how much gas and solids there are and how they are spread, how warm the gas is, how long it lasts, how close to the star it begins, the wind, the sizes of the first bodies, the density of rock |
 | Shortcut | not real, there because no computer could do it otherwise | the growth speed-up (bodies 50 times too wide, and all the gas does except gravity 1,000 times faster), at most 12 pieces per hit, a few thousand bodies that start as heavy as moons, 0.01 AU as the edge of the star (the Sun is half as wide), the early and late stages |
-| Guess | no good source for the exact number | `blur`, how strongly the gas is stirred (0.001; disks have 0.0001 to 0.01), how gradually giants get narrower, the first small wobbles of the orbits, ice and rock equally dense, how much tides brake (`Q`) |
+| Guess | no good source for the exact number | `blur`, how strongly the gas is stirred (0.001; disks have 0.0001 to 0.01), how gradually giants get narrower, the first small wobbles of the orbits, ice and rock equally dense, how much tides brake (`Q`), which part of the debris of an impact becomes a moon |
 
 Each guess is marked ASSUMPTION below. The largest departure from reality by far is the growth speed-up. Chosen by hand until version 1.26 and gone since: the strength of the drag and how it changes with distance, the headwind, the density of the gas
 around giants, the speed left after a bounce, and how much denser the solids are beyond the snow line. Heat, surfaces and materials have their own assumptions, listed there.
@@ -155,12 +155,33 @@ A planet's pull alone cannot keep a visitor: what a body gains in speed on the w
 - When no more gas falls in, because the wind takes all of it, the disk is gone.
 - ASSUMPTIONS: it is as warm as the gas around the star at that distance (close to a planet it is warmer, so thinner), and is stirred as much (alpha 0.001). It has no pull of its own, so it makes no waves that carry heavy moons inwards.
 - The same gas makes moons sink. So early ones end in the planet, and the ones left when the gas is gone stay. Canup & Ward (2006, Nature 441, 834) explain Jupiter's moons this way. Tides,
-  which move moons later on, are left out.
+  which move moons later on, are left out for moons that were caught.
 - Visitors are rarer here than in reality, because the gas is gone sooner, and each is slowed down more strongly to make up for that. So single captures are quicker than real ones. And real ones were probably much smaller bodies.
 - What counts as a moon: a body on an orbit small enough that the star cannot pull it away (Domingos et al. 2006, MNRAS 373, 1227; backwards ones may be about twice as far out),
   for at least 10 years. This is only for the page and never changes the motion.
 - Moons are as much too wide as other small bodies (`radiusInflation`), so they hit each other and their planet too easily. And with a few thousand
   bodies even the lightest is a heavy one: 0.0014 Earths in the usual disk, a ninth of our Moon.
+
+## Moons from impacts
+Code: [impact_moons.rs](engine/src/impact_moons.rs)
+
+Our Moon probably began as debris of a body like Mars that hit the young Earth off centre. A record only: it never changes the motion.
+- **How much debris.** The part of the smaller body that misses the larger one flies on, and some of it ends up in orbit: 2.8 (0.1 / g)^1.25 x (what misses)^2, all as parts of the whole mass, where g is the smaller body
+  (Canup 2008, Icarus 196, 518, appendix B). It was fitted to simulations of single hits and is right to within 2 times for hits 0.4 to 0.7 off centre at up to 1.4 times the escape speed, and to 0.8 at up to 1.1 times.
+  Tests compare it with four of those simulations and with three by others (Nakajima et al. 2022, Nature Communications 13, 568). Outside of that range, and for bodies with less than a tenth of the mass, there is no good formula, so no moon.
+  Hits so hard that pieces fly off make none either.
+- **From debris to moon.** ASSUMPTION: half of it becomes one moon and the rest falls down. Simulations give 0.2 to 0.55 (Salmon & Canup 2012, arXiv:1210.0932), so moons may be up to 2 times too heavy. It forms 2.15 times as far
+  out as the distance at which the planet would tear it apart (same paper), some 6 planet radii, over the equator. It takes its spin from that of the planet. For its density: ASSUMPTION: rock and ice as in the planet, no metal.
+- **No moon** if all of the debris would be vapour, because its gas drags growing moonlets down: planets from 6 Earths on, and icy ones from 1 Earth on (Nakajima et al. 2022). Really that comes gradually.
+- **Near the star** its pull takes much of the debris away: what is left is exp(-18.8 days / one round), a fit to simulations of rocky planets ([arXiv:2608.04512](https://arxiv.org/abs/2608.04512)). At 10 days that is 15%.
+- **Tides** move the moon, with the same formula, stiffness and Q as for the star (see Turning), sped up as much as growth. A planet that turns faster than its moon goes round pushes it outwards and slows down; otherwise the moon comes down until it
+  is torn apart. If both come to turn alike, they stay so, like Pluto and Charon. An Earth with a day of 5 hours and our Moon gets it to 66 Earth radii in 4.5 billion years; in reality it is at 60. Orbits count as round.
+- **Later hits.** The planet gets a push and the moon does not. If the push is faster than the moon goes round, the moon is lost. In simulations of such hits a moon at 18 Earth radii mostly survived a tenth of an Earth at 1.4 times the escape speed, and
+  mostly did not at 2 times (Citron et al. 2018, arXiv:1806.00506), as with this rule. A second moon from a new impact merges with the first: ASSUMPTION: always. In that paper, one or both last in about 70% of cases.
+- A moon that gets half as far out as the star lets it (0.49 Hill radii, as above) is lost. Lost moons nearly always hit their planet in the end (Hansen 2022, arXiv:2210.02603), so their mass stays with it.
+- **Why it is not a body like the others:** planets are 50 times too wide here, so it would be inside its own planet. Its mass is counted in that of the planet, and other bodies do not feel or hit it.
+- Left out: moons lost when another planet passes close by, how fast the two turned before the hit (it matters if they turned fast), and heat from tides. A planet that starts to pull in much gas loses its moon, because the gas around it slows the moon down.
+- How many planets get one: results/NOTES.md.
 
 ## Bodies that break
 Code: [breaking.rs](engine/src/breaking.rs)
@@ -252,7 +273,7 @@ How long a day is, and how the axis is tilted. A record only: it never changes t
 - Bodies are 50 times too wide here, and would be set turning far too fast. So the hit is worked out for two bodies of real size that meet at the same angle, with the speed they would have then. That is how it is decided
   whether they break, too.
 - How hard a planet is to set turning follows from its layers (see Inside). For the Earth that gives its real size and 0.35 x mass x radius^2; measured is 0.33.
-- Nothing can turn faster than its own pull can hold together: about 1.4 hours for an Earth. ASSUMPTION: spin beyond that leaves with a little matter from the equator, which is not followed. After a hit that breaks a body, the rest turns as fast as before.
+- Nothing can turn faster than its own pull can hold together: about 1.4 hours for an Earth. ASSUMPTION: spin beyond that leaves with a little matter from the equator, which is not followed. If the hit made a moon, that takes its share of the spin first (see Moons from impacts). After a hit that breaks a body, the rest turns as fast as before.
 - Most planets end up with days of 2 to 20 hours, as in that paper. That is right for young ones: the hit that made our Moon left the Earth with a day of about 5 hours, and the Moon has slowed it down since.
 - Tides of the star slow planets down, until one turn takes as long as one round and the same side always faces the star; those of a planet do the same to its moons (Gladman et al. 1996, Icarus 122, 166). The time grows
   as distance^6, so this matters close in and nowhere else: some 100,000 years for an Earth at 0.1 AU, and 100 billion at 1 AU. Sped up as much as growth. ASSUMPTIONS: stiffness 3e10 pascals and Q = 100, about right for solid rock. If Q is
@@ -260,7 +281,7 @@ How long a day is, and how the axis is tilted. A record only: it never changes t
 - **Tilts are too often near 0 or 180 degrees.** In reality hits come from all sides, and any direction of the axis is equally likely (same paper). Wide bodies touch while they are still far apart sideways, but the disk is too thin for them to be as far apart in
   height. So 32% of the axes lie within 30 degrees of the plane of the orbit, where 50% should. With bodies 15 times too wide it is 42% (results/NOTES.md). The length of the day does not suffer.
 - Left out: planets with more than 2% gas. The gas brings most of their spin, and by itself would make them turn about as fast as they can. Jupiter and Saturn turn at a third of that, probably because their magnetism braked them (Batygin 2018,
-  arXiv:1803.07106), and nobody can work out yet how much for a given planet. Also left out: how moons slow down their planet, how other planets make an axis sway, and what tilt and day do to the climate.
+  arXiv:1803.07106), and nobody can work out yet how much for a given planet. Also left out: how moons that were caught slow down their planet, how other planets make an axis sway, and what tilt and day do to the climate.
 
 ## Approximations
 - On the screen the star is drawn far larger than it is, and bodies near it are shown farther out, or it would cover them (`page/js/star.js`). The engine and all numbers use the real distances.

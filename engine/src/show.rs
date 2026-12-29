@@ -513,7 +513,7 @@ impl Show {
 impl Sim {
     /// `unexplained` is what the last check found, if there was one.
     fn diagnostics(&self, unexplained: Option<(f64, f64)>) -> Value {
-        let moons = self.history.moons.values().filter(|moon| moon.lasting(self.time)).count();
+        let moons = self.history.moons.values().filter(|moon| moon.lasting(self.time)).count() + self.impact_moon.iter().flatten().count();
         json!({
             "mergers": self.mergers, "hitRuns": self.bounces, "broken": self.history.breaks.len(), "accreted": self.fallen, "flung": self.history.flung.len(), "starMass": self.star_mass,
             "diskMass": self.mass.iter().sum::<f64>(), "iceMass": self.matter.iter().map(|m| m.ice).sum::<f64>(),

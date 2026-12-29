@@ -24,6 +24,7 @@ export function drawLabels(g, f, { camera, selected, planets }, w, h, radius, li
     for (const moon of planet.moons) {
       const size = moon.a * camera.scale;
       if (size < radius(i) + GAP || !seen(middle, 2 * size)) continue;
+      if (moon.id === null) { drawMade(g, middle, radius(i), moon, { size, angle: f.made?.get(planet.id) ?? moon.angle, r: radius(i) * Math.cbrt(moon.mass / planet.mass), star: Math.atan2(f.pos[2 * i + 1], -f.pos[2 * i]) }); continue; }
       drawOrbit(g, middle, moon, camera.scale);
       const k = size < SMALLEST_NAMED ? -1 : f.id.indexOf(moon.id);
       if (k >= 0) named.push(k);
@@ -47,6 +48,24 @@ export function drawLabels(g, f, { camera, selected, planets }, w, h, radius, li
     g.fillText(text, ...spot);
   }
   g.globalAlpha = 1;
+}
+
+// A moon made by a hit, on its orbit. It is not among the bodies, so it is drawn here: grey rock, light on the side of the star. Its orbit is a circle, but tilted,
+// so from above it looks narrower, and half of it lies behind the planet. `size` is that of the orbit, `r` that of the moon, `star` the direction to the star.
+function drawMade(g, [x, y], planet, { height, along }, { size, angle, r, star }) {
+  const line = (from, to) => { g.beginPath(); g.ellipse(x, y, size, size * Math.abs(height), -along, from, to); g.stroke(); };
+  // Across, the moon goes the other way if it goes round backwards. It is in front of the planet in the first half of its way round.
+  const [far, wide] = [size * Math.cos(angle), size * Math.sin(angle) * height], behind = Math.sin(angle) < 0;
+  const u = x + far * Math.cos(along) - wide * Math.sin(along), v = y - far * Math.sin(along) - wide * Math.cos(along);
+  const moon = () => { for (const [color, half] of [['#4a4845', Math.PI], ['#c4c0b8', Math.PI / 2]]) { g.fillStyle = color; g.beginPath(); g.arc(u, v, Math.max(1.5, r), star - half, star + half); g.fill(); } };
+  const front = height < 0 ? [0, Math.PI] : [Math.PI, 2 * Math.PI]; // on the screen angles run the other way
+  g.save(); g.strokeStyle = '#9aa3bd80'; g.lineWidth = 1;
+  line(...front);
+  if (!behind) moon();
+  g.beginPath(); g.rect(0, 0, g.canvas.width, g.canvas.height); g.arc(x, y, planet, 0, 7); g.clip('evenodd'); // what lies behind ends at the edge of the planet
+  line(front[1], front[1] + Math.PI);
+  if (behind) moon();
+  g.restore();
 }
 
 // An ellipse with the planet in one of its two focal points. `nearest` is the direction of the moon's closest point; on the screen y points down.

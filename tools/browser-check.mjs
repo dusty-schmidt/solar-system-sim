@@ -255,6 +255,14 @@ try {
       drawLabels(g, f, { camera, selected: null, planets: false }, 200, 200, () => 5, null); return g.getImageData(100, 100 - 0.01 * scale - 1, 1, 3).data.some(v => v); };
     return drawn(5000) && !drawn(100); })`), 'the orbits of moons show up once the view is close enough');
 
+  // Nor does every run make a moon by an impact in time. Seen from above, this one's orbit is half as wide as it is long, and the moon passes behind the planet.
+  check(await main.js(`Promise.all([import('/js/labels.js'), import('/js/camera.js')]).then(([{ drawLabels }, { Camera }]) => {
+    const seen = (angle, x, y) => { const g = new OffscreenCanvas(200, 200).getContext('2d'), camera = new Camera({ clientWidth: 200, clientHeight: 200 }); camera.scale = 8000;
+      const moon = { id: null, made: 5, mass: 0.02, a: 0.01, e: 0, nearest: 0, height: 0.5, along: 0, angle };
+      const f = { id: [1], m: [3], pos: [0, 0], diag: { planets: [{ id: 1, mass: 3, moons: [moon] }] } };
+      drawLabels(g, f, { camera, selected: null, planets: false }, 200, 200, () => 45, null); return g.getImageData(x, y, 1, 1).data[3] === 255; };
+    return seen(0, 180, 100) && seen(Math.PI / 2, 100, 60) && !seen(-Math.PI / 2, 100, 140); })`), 'a moon made by an impact goes round its planet, and behind it');
+
   // The details of a body.
   await main.js("document.getElementById('settings').open = false");
   // The page shows bodies near the star farther out than they are, so it is asked where this one is shown.
@@ -304,9 +312,9 @@ try {
     check(await tab.js("!!D.turning.unknown === !document.querySelector('[data-s=summary] .tiles').innerText.includes('One turn') && (D.turning.unknown || D.turning.days > 0.04)"), 'and how it turns, if that is known');
     // Catching a moon and breaking a body take long, so these are made up.
     check(await tab.js(`import('/js/detail.js').then(({ DetailWindow }) => {
-      const box = document.createElement('div'), moon = { id: 7, mass: 0.02, a: 0.01, e: 0.2, nearest: 1, days: 9, x: 0.008, y: 0, backwards: true, since: 40 };
-      new DetailWindow(box, document.createElement('button'), { onClose() {}, onSelect() {} }).show({ ...D, moons: [moon], moonOf: moon, pieceOf: { id: 9, t: 12 }, breaks: 2 });
-      return box.querySelectorAll('[data-s=moons] ellipse').length === 1 && /9, backwards/.test(box.textContent) && /Moon of #7/.test(box.textContent) && /A piece of #9/.test(box.textContent) && /broke off 2 times/.test(box.textContent) && !/NaN|undefined/.test(box.innerHTML); })`), 'moons are drawn and listed, and a piece says where it came from');
+      const box = document.createElement('div'), moon = { id: 7, mass: 0.02, a: 0.01, e: 0.2, nearest: 1, days: 9, x: 0.008, y: 0, backwards: true, since: 40 }, made = { ...moon, id: null, made: 12, height: -0.5, along: 1, angle: 2 };
+      new DetailWindow(box, document.createElement('button'), { onClose() {}, onSelect() {} }).show({ ...D, moons: [moon, made], moonOf: moon, pieceOf: { id: 9, t: 12 }, breaks: 2 });
+      return box.querySelectorAll('[data-s=moons] ellipse').length === 2 && /impact in year 12 became this moon/.test(box.textContent) && /9, backwards/.test(box.textContent) && /Moon of #7/.test(box.textContent) && /A piece of #9/.test(box.textContent) && /broke off 2 times/.test(box.textContent) && !/NaN|undefined/.test(box.innerHTML); })`), 'moons are drawn and listed, and a piece says where it came from');
     await tab.js("document.querySelector('[data-s=impacts] [data-body]').click()");
     check(await tab.until(`document.querySelector('[data-s=summary]').innerText.startsWith('Merged into #${big.id}')`), 'a merged body links back to the survivor');
     await tab.js("document.querySelector('#detail .close').click()");

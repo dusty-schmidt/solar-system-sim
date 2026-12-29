@@ -88,6 +88,8 @@ type a name and press **Save preset**. Your presets come right after those two. 
   other. Giants near their real size swallow about half as much as wide ones, and stir up the rest. **All numbers** in the menu counts what is flung out for good.
 - **Catch moons.** Giants that pull in gas have a disk of it around them. It slows down bodies that fly through, so a giant can keep some as moons. Start Gas giants, quick, and watch
   for "is now a moon of" under **News** at the bottom left. Click the giant in the list to see them go around it, and press **Zoom in** for the inner ones. The faster a giant grows, the denser that gas is.
+- **Watch a moon being made.** When two rocky planets hit each other off centre and not too fast, some debris stays in orbit and becomes a moon, which is probably how ours formed. The News says "became a moon of", and in the list the planet shows one moon.
+  Click it to fly there. Tides push most such moons slowly outwards, and a later big impact can tear one away. Planets above 6 Earths (18 on the page) get none. The preset Light disk is a good start.
 - **Break things.** A hit that is fast enough breaks bodies, and the pieces go on as bodies of their own. It takes giants that stir up the others. **All numbers** in the menu counts the bodies that broke, and the details of a
   piece say where it came from. **Pieces per hit** (Gravity and size) set to 0 turns it off.
 - **Grow small planets.** The preset Light disk has solids of 90 millionths of the star's mass, about what the young solar system had out to 12 AU. It
