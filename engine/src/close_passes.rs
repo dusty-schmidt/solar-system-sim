@@ -229,7 +229,7 @@ impl Sim {
         };
         let start = group.bodies.iter().map(together).collect();
         let star = G * self.star_mass;
-        let softening = self.settings.softening;
+        let softening = self.softening();
         let masses: Vec<f64> = group.bodies.iter().map(|&i| self.mass[i]).collect();
         // How fast each number is changing: a position by the velocity, and a velocity by the pulls.
         let find_change = |now: &[Numbers], change: &mut [Numbers]| {

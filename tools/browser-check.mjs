@@ -108,6 +108,8 @@ try {
   check((await main.value('sizeRange')) === '10' && (await main.text('#summary')).includes('the biggest 10x as heavy as the smallest'), 'the mix of sizes is one number');
   await main.choose('slower');
   check((await main.value('radiusInflation')) === '10' && (await main.text('#summary')).includes('10x too wide'), 'growth can be slowed down');
+  await main.type('realSizeFrom', '50000');
+  check((await main.text('#summary')).includes('real size from year 50,000'), 'bodies can shrink to their real size at the end');
   await main.choose('quick-giants');
   await main.type('pullsFrom', '0.1');
   check((await main.value('preset')) === 'custom', 'changed settings count as custom');

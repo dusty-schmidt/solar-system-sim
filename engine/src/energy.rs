@@ -78,7 +78,7 @@ impl Sim {
         for (k, &i) in list.iter().enumerate() {
             place[i] = k;
         }
-        let softening = self.settings.softening;
+        let softening = self.softening();
         let pulls = |(k, &i): (usize, &usize)| -> f64 {
             let lightest = if self.mass[i] >= self.pulls_from() { 0.0 } else { self.pulls_from() };
             let me = self.position[i];

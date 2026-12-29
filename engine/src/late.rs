@@ -25,10 +25,15 @@ const LONGER: f64 = 4.0;
 /// How often to look, in years.
 const LOOK_EVERY: usize = 100;
 
+/// In AU: what `softening` in settings.rs is for bodies that have their real size from the start.
+const SOFTENING_AT_REAL_SIZE: f64 = 2e-6;
+
 #[derive(Clone, Copy, Serialize, Deserialize)]
 pub struct Late {
     pub since: f64, // year
     pub step: f64,  // in years
+    #[serde(default)]
+    pub real_size_since: Option<f64>, // year
 }
 
 impl Sim {
@@ -50,11 +55,12 @@ impl Sim {
         if self.late.is_none() && self.is_late() {
             let before = self.energy_and_spin();
             self.early = false;
-            self.late = Some(Late { since: self.time, step: self.settings.dt });
+            self.late = Some(Late { since: self.time, step: self.settings.dt, real_size_since: None });
             // Without the pulls between small bodies there is a little less energy. The books must know.
             self.books.explain(before, self.energy_and_spin());
             self.event("The gas is gone and heavy bodies hold half of the solids: the late stage begins".to_string());
         }
+        self.shrink_if_due();
         if let Some(late) = self.late {
             let step = LONGER * self.settings.dt;
             if step != late.step {
@@ -63,6 +69,39 @@ impl Sim {
             }
         }
         self.short_steps = self.short_steps_needed();
+    }
+
+    /// With the setting `realSizeFrom`, bodies get their real size from that year on. Growth is no longer sped up then, so nothing else is either.
+    fn shrink_if_due(&mut self) {
+        let from = self.settings.real_size_from;
+        let Some(late) = self.late.filter(|late| late.real_size_since.is_none() && from > 0.0 && self.time >= from) else { return };
+        let before = self.energy_and_spin();
+        self.late = Some(Late { real_size_since: Some(self.time), ..late });
+        self.find_pulls();
+        // Pulls at very short distances are a little stronger now (`softening`). The books must know.
+        self.books.explain(before, self.energy_and_spin());
+        self.event("All bodies shrink to their real size, and nothing is sped up any more: from now on a year is a year".to_string());
+    }
+
+    pub fn real_size(&self) -> bool {
+        self.late.is_some_and(|late| late.real_size_since.is_some())
+    }
+
+    /// How many times faster than in reality planets cool and lose air now: as much as growth is sped up.
+    pub fn pace(&self) -> f64 {
+        if self.real_size() { 1.0 } else { self.settings.gas_pace() }
+    }
+
+    /// How old the system would be in reality, in years.
+    pub fn age(&self) -> f64 {
+        let shrunk = self.late.and_then(|late| late.real_size_since).unwrap_or(self.time);
+        self.settings.gas_pace() * shrunk + (self.time - shrunk)
+    }
+
+    /// The pull is weakened at distances below this. It must be less than the size of the bodies.
+    pub fn softening(&self) -> f64 {
+        let usual = self.settings.softening;
+        if self.real_size() { usual.min(SOFTENING_AT_REAL_SIZE) } else { usual }
     }
 
     fn is_late(&self) -> bool {

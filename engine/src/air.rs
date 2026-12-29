@@ -121,9 +121,8 @@ impl Sim {
         if self.steps % self.steps_per_year() != 0 {
             return;
         }
-        let pace = self.settings.gas_pace();
-        let years = pace * self.steps_per_year() as f64 * self.step_length();
-        let lifts = LIFTS * years * (pace * self.time / BRIGHT_YEARS).max(1.0).powf(FADES);
+        let years = self.pace() * self.steps_per_year() as f64 * self.step_length();
+        let lifts = LIFTS * years * (self.age() / BRIGHT_YEARS).max(1.0).powf(FADES);
         let star_velocity = self.star_velocity();
         for i in 0..self.count() {
             if !self.can_have_air(i) {

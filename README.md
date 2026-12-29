@@ -100,6 +100,8 @@ type a name and press **Save preset**. Your presets come right after those two. 
   Slower growth preset makes them 10 times too wide instead, and the gas lasts 17 times longer to match. Give them an hour or more at full speed.
 - **Wait for the last big collisions.** Once the gas is gone and heavy bodies hold half of the material, the late stage begins, and the News says so. In the Light disk that takes about 30,000 years, in a random system anything from a few hundred years up. From then on
   the years go by several times faster, and in a million of them, some hours at full speed, planets disturb each other's orbits and the last ones collide.
+- **Let a system end at a realistic pace.** Under Change settings, Gravity and size, set **real size from year** to 50,000 or so. Once the gas is gone, all bodies then shrink to their real size, and a year is a year. Big collisions
+  become rare, and it takes millions of simulated years, so this is for a computer that may run for days.
 - **Change the star.** Try the Small star and Big star presets. Ice begins at 2.7 AU around a star like the Sun, at 1.7 around one of half that mass, and at 4.3 around one of twice the mass. A heavy star also pulls harder, so everything goes round faster.
 - **Fly to a planet.** Click it in the list at the left. The view goes close enough to look at it and its moons, and stays with it while it goes around the star.
   Close its details, or click the empty sky, to see more of it; the button with its name brings them back. Dragging the view lets go of it. **Whole system** or the round button at the top right brings you back. To follow a body from farther away, click it in the sky and press **Follow**.

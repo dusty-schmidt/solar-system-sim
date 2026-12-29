@@ -23,7 +23,7 @@ impl Sim {
         let ranks = Ranks::new(&self.mass, &self.inner, self.heavy_from(), self.pulls_from(), self.light_weight());
         let outer: Vec<usize> = (0..self.count()).filter(|&i| !self.inner[i] || length(self.position[i]) >= self.inner_edge()).collect();
         let years = self.step_length();
-        let softening = self.settings.softening;
+        let softening = self.softening();
         if let Some(card) = &mut self.card {
             card.start(&self.position, &self.mass, self.star_mass, softening, &ranks);
             self.nearby = self.find_nearby(&outer, years); // while the card is busy
@@ -59,7 +59,7 @@ impl Sim {
     /// The strong pull between two bodies close together would be too rough as one push per step. close_passes.rs
     /// applies it in small steps instead, so its share is taken out here.
     fn take_out_close_pulls(&mut self) {
-        let softening = self.settings.softening;
+        let softening = self.softening();
         let (heavy_from, light_weight) = (self.heavy_from(), self.light_weight());
         let close_pull = |&(i, j): &(usize, usize)| {
             let every_step = self.mass[i].max(self.mass[j]) >= heavy_from || self.inner[i] || self.inner[j];
@@ -90,7 +90,7 @@ impl Sim {
 
     /// The part of the pull between two bodies that is not close, for each unit of mass of the other one and of distance.
     pub fn far_pull(&self, i: usize, j: usize) -> f64 {
-        let (distance, softening) = (length(subtract(self.position[j], self.position[i])), self.settings.softening);
+        let (distance, softening) = (length(subtract(self.position[j], self.position[i])), self.softening());
         (1.0 - close_share(distance, self.close_distance(i, j))) * G / (distance * distance + softening * softening).powf(1.5)
     }
 
@@ -104,8 +104,9 @@ impl Sim {
         }
         // For so few bodies the card has time for every pull in every short step. So here all of them count as heavy.
         let ranks = Ranks { order: bodies.to_vec(), inner: 0, heavy: count, pulling: count, light_weight: 1.0 };
+        let softening = self.softening();
         let card = self.card.as_mut().unwrap();
-        card.start(&self.position, &self.mass, self.star_mass, self.settings.softening, &ranks);
+        card.start(&self.position, &self.mass, self.star_mass, softening, &ranks);
         let nearby = self.find_nearby_star(bodies, years); // while the card is busy
         (nearby, self.card.as_mut().unwrap().finish(count))
     }
@@ -116,7 +117,7 @@ impl Sim {
         let position: Vec<Vector> = bodies.iter().map(|&i| self.position[i]).collect();
         let mass: Vec<f64> = bodies.iter().map(|&i| self.mass[i]).collect();
         let mut pull = vec![[0.0; 3]; bodies.len()];
-        let softening = self.settings.softening;
+        let softening = self.softening();
         let heavy_from = self.heavy_from();
         let ranks = Ranks::new(&mass, &vec![false; mass.len()], heavy_from, self.pulls_from(), light_weight);
         all_pulls(&position, &mass, softening, &ranks, &mut pull);
