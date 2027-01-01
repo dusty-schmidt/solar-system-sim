@@ -334,7 +334,7 @@ impl Show {
             let years = self.sim.step_length();
             let step = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.sim.step()));
             if step.is_err() {
-                self.error = Some(format!("The run stopped in year {:.0}: a step could not be worked out", self.sim.time));
+                self.error = Some("The run stopped: a step could not be worked out".to_string());
                 self.memory.playing = false;
                 if self.memory.auto.is_some() {
                     self.next_system();

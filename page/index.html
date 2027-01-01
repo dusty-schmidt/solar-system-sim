@@ -11,7 +11,7 @@
 
 <div id="left" class="column">
   <div id="now">
-    <div id="year"></div>
+    <div id="clock" title="How often a body at 1 AU from the star has gone round it since the start"></div>
     <div id="counts"></div>
     <div id="status" role="status"></div>
   </div>
@@ -38,8 +38,9 @@
     <details id="speedBox" class="fold"><summary title="Change the speed"><span id="speedv"></span> / s<span id="autoOn"> &middot; auto</span></summary>
       <div class="popup">
         <input id="speed" type="range" min="0" step="1" aria-label="Speed">
-        <label title="Leave it running: it races through the quiet years, slows down when two planets are about to meet, and starts a new system once this one has settled."><input id="auto" type="checkbox">auto</label>
-        <div id="yearTakes"></div>
+        <label title="Leave it running: it races through the quiet times, slows down when two planets are about to meet, and starts a new system once this one has settled."><input id="auto" type="checkbox">auto</label>
+        <div id="orbitTakes"></div>
+        <p class="note">One orbit is once round the star at 1 AU.</p>
       </div>
     </details>
   </div>
@@ -65,7 +66,7 @@
         <details><summary>Gravity and size</summary>
           <label title="How many times too wide the bodies are, from 50 (usual, fast) to 1 (real). The gas lasts longer to match.">growth speed-up (1 = real) <input id="radiusInflation" type="number" min="1" max="50" step="any"></label>
           <label title="How many times too wide gas giants are. Wide ones swallow what comes near, narrow ones fling it away. 1.3 is real, because gas takes more room than rock.">giants too wide by (1.3 = real) <input id="giantWidth" type="number" min="1" max="50" step="any"></label>
-          <label title="From this year on, once the late stage has begun, all bodies have their real size, and a year is a year. Planets then meet as rarely as real ones, so a system needs millions of years to finish: days of computing. Let planets grow first; 50,000 is a good start. 0 means never.">real size from year (0 = never) <input id="realSizeFrom" type="number" min="0"></label>
+          <label title="From this orbit on, once the late stage has begun, all bodies have their real size, and nothing is sped up any more. Planets then meet as rarely as real ones, so a system needs millions of orbits to finish: days of computing. Let planets grow first; 50,000 is a good start. 0 means never.">real size from orbit (0 = never) <input id="realSizeFrom" type="number" min="0"></label>
           <label title="How strongly the gas calms orbits. With less, what a giant has stirred up stays stirred up.">gas drag (1 = real, 0 = none) <input id="dragStrength" type="number" min="0" max="100" step="any"></label>
           <label title="The gas has gravity too. It turns orbits slowly, makes those of planets rounder, and carries heavy planets towards the star. While it fades, giants stir the bodies next to them more.">pull of the gas (1 = real, 0 = none) <input id="gasPull" type="number" min="0" max="10" step="any"></label>
           <label title="Fast hits break bodies. This is how many pieces can fly off at most in one hit. More pieces look better and take more work.">pieces per hit, at most (0 = never break) <input id="pieces" type="number" min="0" max="100"></label>
@@ -88,9 +89,10 @@
       <p>Planets look like what they have become. A small one close to the star is bare rock with craters. A heavier one holds air, and seas if it is neither too hot nor too cold for them. Far out they are frozen, and giants show their clouds. Zoom in to see it.</p>
       <p>Click a planet in the list to fly to it and its moons, and go around the star with it. Close its details to see more of the sky; the button with its name brings them back. Click any body in the sky for its details. <b>Whole system</b> brings you back.</p>
       <p>Scroll or pinch to zoom, drag to move.</p>
+      <p>Time is counted in orbits. One orbit is the time in which a body at 1 AU from the star goes round it once. It is not a count of years, because two things run at a different pace here: bodies go round the star as often as real ones, but planets grow usually about 1,000 times faster than real ones. So a planet that is there at orbit 1,000 would really have taken about a million. Where the page gives days or years, as for one round of a planet, they are ordinary ones.</p>
       <p>Masses are in millionths of the mass of the star, so they mean the same in every system. A gas giant of 1,000 has a thousandth of its star. Distances are in AU: at 1 AU from a star of mass 1, one round takes a year.</p>
       <p>The star is drawn far larger than it is, and the bodies near it a little farther out than they are, so that you can see them. The distances in the numbers are the real ones. Bodies that go round the star more than about once a second are shown going round more slowly, or they would seem to run backwards. In a pause everything is where it really is.</p>
-      <p class="note">Planetesimals, not dust. Bodies are wider than real ones, so that planets grow in thousands of years instead of millions. What is real, a shortcut or a guess: see <a href="https://github.com/dusty-schmidt/solar-system-sim/blob/main/PHYSICS.md" target="_blank" rel="noopener">PHYSICS.md</a>.</p>
+      <p class="note">Planetesimals, not dust. Bodies are wider than real ones, so that planets grow in thousands of orbits instead of millions. What is real, a shortcut or a guess: see <a href="https://github.com/dusty-schmidt/solar-system-sim/blob/main/PHYSICS.md" target="_blank" rel="noopener">PHYSICS.md</a>.</p>
     </details>
     <details name="menu" id="deviceSection"><summary>Files and this device</summary>
       <p class="control"><button id="export">Export this run</button> <label class="button">Import a run<input id="import" type="file" accept=".json"></label></p>
