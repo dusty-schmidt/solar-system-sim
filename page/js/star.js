@@ -25,7 +25,7 @@ function stretch(x, y, clear) {
   const square = x * x + y * y; // of its distance. Math.hypot would take much longer, and with 50,000 bodies a phone feels that
   return square > 0 ? Math.sqrt(1 + clear * clear / square) : 1;
 }
-const clearSpace = (f, scale, side) => CLEAR * starRadius(f.cfg.rIn, scale, side) / scale; // in AU
+export const clearSpace = (f, scale, side) => CLEAR * starRadius(f.cfg.rIn, scale, side) / scale; // in AU
 
 // Moons move along with their planet, or they would end up beside the orbits that are drawn around it. For each moon its place in the lists, and its planet's.
 let last = {};

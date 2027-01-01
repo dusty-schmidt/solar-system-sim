@@ -1,6 +1,7 @@
 import { MAX_ZOOM } from './camera.js';
 import { bodyColors, chance, gassy, veiled } from './colors.js';
 import { matching } from './engine.js';
+import { Gas, PAINT_GAS, PLACE_GAS } from './gas.js';
 import { drawLabels, highlighted } from './labels.js';
 import { EARTH } from './settings.js';
 import { sizeOfAll, starRadius } from './star.js';
@@ -96,6 +97,7 @@ export class Renderer {
     const { gl } = this;
     this.bodies = this.program(PLACE, paintBody(SKY), { place: 0, body: 1, land: 2, color: 3, light: 5, look: 6, sort: 7 }, ['center', 'zoom', 'full', 'smallest', 'largest', 'ring']);
     this.star = this.program(PLACE_STAR, PAINT_STAR, { corner: 4 }, ['center', 'zoom', 'screen', 'star']);
+    this.gas = new Gas(gl, this.program(PLACE_GAS, PAINT_GAS, { corner: 4 }, ['middle', 'zoom', 'edge', 'clear', 'from', 'to', 'bright', 'colors']));
     this.lists = Object.fromEntries([['place', 2, gl.FLOAT], ['body', 4, gl.FLOAT], ['land', 3, gl.UNSIGNED_BYTE], ['color', 3, gl.UNSIGNED_BYTE], ['corner', 2, gl.FLOAT], ['light', 1, gl.FLOAT], ['look', 4, gl.UNSIGNED_BYTE], ['sort', 3, gl.UNSIGNED_BYTE]].map(([name, count, type], at) => {
       const buffer = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, buffer); gl.enableVertexAttribArray(at);
@@ -137,6 +139,7 @@ export class Renderer {
     const zoom = [2 * camera.scale / width, 2 * camera.scale / height];
     this.send('place', f.pos, gl.STREAM_DRAW);
     gl.clear(gl.COLOR_BUFFER_BIT);
+    this.gas.draw(f, camera, zoom, w); // behind everything else
     gl.useProgram(bodies.program);
     gl.uniform2f(bodies.center, camera.cx, camera.cy); gl.uniform2f(bodies.zoom, ...zoom);
     gl.uniform1f(bodies.full, full * sharpness); gl.uniform1f(bodies.smallest, smallest * sharpness);

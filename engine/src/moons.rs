@@ -26,8 +26,8 @@ const PRESSURE_FALLS: f64 = 3.0;
 
 /// The gas around one planet.
 pub struct MoonDisk {
-    planet: usize,
-    edge: f64,
+    pub planet: usize,
+    pub edge: f64,
     falls_in: f64, // out to here
     inflow: f64,   // Suns per year, at the real pace
     sound: f64,    // speed of sound
@@ -54,21 +54,29 @@ impl MoonDisk {
         i != self.planet && length(subtract(sim.position[i], sim.position[self.planet])) < self.edge
     }
 
-    /// The gas at the place of body `i`. New gas falls in all the time, and the disk spreads: most goes on into the planet and the rest flows out over the edge.
+    /// How thick the gas is at this distance from the planet, compared with that distance.
+    fn thickness(&self, sim: &Sim, distance: f64) -> f64 {
+        self.sound / (G * sim.mass[self.planet] / distance).sqrt()
+    }
+
+    /// Suns per AU^2. New gas falls in all the time, and the disk spreads: most goes on into the planet and the rest flows out over the edge.
     /// The faster it falls in, and the more slowly it spreads, the more there is at any time (Canup & Ward 2002, AJ 124, 3404).
+    pub fn per_area(&self, sim: &Sim, distance: f64) -> f64 {
+        let spreads = STIRRING * self.sound * self.thickness(sim, distance) * distance;
+        let (far, edge) = (distance / self.falls_in, (self.falls_in / self.edge).sqrt());
+        let profile = if far < 1.0 { 1.25 - edge - 0.25 * far * far } else { far.sqrt().recip() - edge };
+        4.0 * self.inflow / (15.0 * PI * spreads) * profile.max(0.0)
+    }
+
+    /// The gas at the place of body `i`.
     pub fn wind(&self, sim: &Sim, i: usize) -> Wind {
         let (from_planet, mass) = (subtract(sim.position[i], sim.position[self.planet]), sim.mass[self.planet]);
         let distance = length(from_planet);
-        let round = (G * mass / distance).sqrt();
-        let thickness = self.sound / round;
+        let thickness = self.thickness(sim, distance);
         let height = thickness * distance;
-        let spreads = STIRRING * self.sound * height;
-        let (far, edge) = (distance / self.falls_in, (self.falls_in / self.edge).sqrt());
-        let profile = if far < 1.0 { 1.25 - edge - 0.25 * far * far } else { far.sqrt().recip() - edge };
-        let per_area = 4.0 * self.inflow / (15.0 * PI * spreads) * profile.max(0.0);
         let layer = (-0.5 * (from_planet[2] / height).powi(2)).exp() / ((2.0 * PI).sqrt() * height);
         let around = gas_around(from_planet, mass, headwind(thickness, PRESSURE_FALLS));
-        Wind { density: per_area * layer, velocity: along(sim.velocity[self.planet], 1.0, around), sound: self.sound }
+        Wind { density: self.per_area(sim, distance) * layer, velocity: along(sim.velocity[self.planet], 1.0, around), sound: self.sound }
     }
 }
 

@@ -18,6 +18,7 @@ pub mod escapes;
 pub mod gallery;
 pub mod gas;
 pub mod gas_pull;
+pub mod gas_view;
 pub mod gravity;
 pub mod heat;
 pub mod history;

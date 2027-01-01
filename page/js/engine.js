@@ -29,7 +29,8 @@ export class Engine {
       const { n, gone, changed } = header, left = take(gone, Uint32Array), places = take(changed, Uint32Array);
       this.bodies = update(this.bodies, n, left, places, { id: take(changed, Uint32Array), m: take(changed), gas: take(changed), origin: take(changed), ...looks(() => take(changed, Uint8Array)) });
     } else {
-      this.on.frame({ ...header, ...this.bodies, pos: take(2 * header.n) });
+      const pos = take(2 * header.n), withAmounts = disk => ({ ...disk, amounts: take(disk.rings) }), { planets, ...star } = header.gasAt;
+      this.on.frame({ ...header, ...this.bodies, pos, gasAt: { star: withAmounts(star), planets: planets.map(withAmounts) } });
       this.send({ type: 'arrived' }); // the engine waits for this, so that on a slow connection no old pictures pile up
     }
   }
