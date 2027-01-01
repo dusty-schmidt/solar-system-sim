@@ -84,6 +84,7 @@ type a name and press **Save preset**. Your presets come right after those two. 
 
 - **Make gas giants.** Random systems have them now and then, mostly in heavy disks. To be sure, pick the preset Gas giants, quick (300 bodies), tap the speed at the top right, and turn it all the way up. The first
   giants usually appear after 100 to 300 simulated years. The preset Gas giants (2,500 bodies in a lighter disk) makes fewer, and takes longer.
+- **Watch the gas go.** The haze is the gas of the disk. Start Gas giants, quick, and a dark ring opens around each giant, the gas inside it thins out, and some gathers around the giant itself. What is left fades away.
 - **Play with gravity.** Under Change settings, **Gravity and size** holds how wide bodies and giants are, how strongly the gas calms orbits, and which bodies pull on each
   other. Giants near their real size swallow about half as much as wide ones, and stir up the rest. **All numbers** in the menu counts what is flung out for good.
 - **Catch moons.** Giants that pull in gas have a disk of it around them. It slows down bodies that fly through, so a giant can keep some as moons. Start Gas giants, quick, and watch

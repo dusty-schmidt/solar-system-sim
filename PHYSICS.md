@@ -7,7 +7,7 @@ Each part can be read by itself. In this order they follow a system from its sta
 - **First:** [what is real, a shortcut or a guess](#real-shortcut-or-guess), and [the growth speed-up](#growth-speed-up), which explains many of the numbers further on
 - **The start:** [drawing a new system](#drawing-a-new-system), [where solids and gas begin](#where-solids-and-gas-begin), [sizes of the starting bodies](#sizes-of-the-starting-bodies), [materials](#materials)
 - **Motion:** [method](#method), [close to the star](#close-to-the-star), [flung out](#flung-out), [energy and spin](#energy-and-spin)
-- **The gas:** [gas drag](#gas-drag), [the pull of the gas](#the-pull-of-the-gas), [how giants grow](#how-giants-grow), [moons that are caught](#moons)
+- **The gas:** [gas drag](#gas-drag), [the pull of the gas](#the-pull-of-the-gas), [how giants grow](#how-giants-grow), [what the gas looks like](#what-the-gas-looks-like), [moons that are caught](#moons)
 - **Hits:** [approximations](#approximations), [bodies that break](#bodies-that-break), [moons from impacts](#moons-from-impacts)
 - **What planets become:** [heat](#heat), [inside](#inside), [air](#air), [climate](#climate), [surfaces](#surfaces), [turning](#turning)
 - **Longer steps at both ends:** [the early stage](#the-early-stage), [the late stage](#the-late-stage)
@@ -375,6 +375,19 @@ Code: [gas.rs](engine/src/gas.rs)
   - ASSUMPTIONS: everything here is sped up as much as the fading of the gas. alpha is 0.001, as for the waves; for heavy planets it hardly matters, because less stirring means a deeper gap, but also a slower flow to compete with. The gas flows in at the same rate everywhere, which holds for gas that thins out as
     1 / distance. Between `gasStart` and `gasExtent`, giants can form; the gas lost to the star does not make it heavier. The gas right around a core at the start is not counted.
   - Until version 1.13 a fixed limit of 318 Earth masses did this, or the gas within reach if that was less. Older saved runs go on with the new rule.
+
+## What the gas looks like
+Code: [gas_view.rs](engine/src/gas_view.rs), [gas.js](page/js/gas.js)
+
+For looking at only: it never changes the motion. How much gas there is at each distance comes from the rules above and two published results:
+- It thins out as 1 / distance and fades with `gasTau`, everywhere at once. Its edges are as soft as those of the solids (`blur`).
+- A heavy planet clears a ring around its orbit. How deep and how wide follows from its mass, how thick the gas is and how strongly it is stirred, by a fit to simulations (Kanagawa et al. 2017, arXiv:1609.02706; its corners are
+  rounded here). For Jupiter at 5 AU less than 1% is left, and the ring reaches from 2.3 to 7.7 AU with its slopes. The fit was made for planets from 17 Earths to two Jupiters; outside of that it is a guess. Where gaps overlap, they are multiplied.
+- The gas a planet catches does not flow on towards the star, so the disk inside its orbit gets thinner by that part: in a steady flow the amount of gas goes as the flow (Tanaka et al. 2020). This is how giants can empty the
+  inner disk (Tanigawa & Tanaka 2016, arXiv:1510.06848). ASSUMPTIONS: the inner disk follows at once, and it does not fill up again when the wind takes what planets could still catch.
+- The gas around a planet that is pulling it in is the disk described under [Moons](#moons), out to 0.4 Hill radii.
+- Left out: the spiral waves that planets make in the gas, and streams from the disk to the planet. And the bodies do not feel the gaps and the thinner inner disk: drag and pull work with the smooth disk.
+- For the eye only: real gas like this is all but invisible. Its colours show warm and cold, and its brightness goes as the amount to the power 0.3, or only the surroundings of the star could be seen. Gas around a planet has a scale of its own, and close views show less of the rest.
 
 ## Materials
 Code: [materials.rs](engine/src/materials.rs)

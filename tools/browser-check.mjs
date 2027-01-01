@@ -263,6 +263,18 @@ try {
       drawLabels(g, f, { camera, selected: null, planets: false }, 200, 200, () => 45, null); return g.getImageData(x, y, 1, 1).data[3] === 255; };
     return seen(0, 180, 100) && seen(Math.PI / 2, 100, 60) && !seen(-Math.PI / 2, 100, 140); })`), 'a moon made by an impact goes round its planet, and behind it');
 
+  // The gas: bright near the star, dark in a gap, gone when there is none, and gathered around a planet.
+  check(await main.js(`Promise.all([import('/js/renderer.js'), import('/js/camera.js')]).then(([{ Renderer }, { Camera }]) => {
+    const canvas = document.createElement('canvas'), size = { clientWidth: 200, clientHeight: 200 }; canvas.width = canvas.height = 200;
+    const { gas, gl } = new Renderer(canvas, document.createElement('canvas'), () => {}), camera = new Camera(size); camera.scale = 5;
+    const bright = (left, x) => { // at x AU from the star, with this part of the gas left, a gap from 8 to 12 AU and a planet at 10
+      const amounts = Float32Array.from({ length: 64 }, (_, k) => { const r = 0.05 * 400 ** (k / 63); return r > 8 && r < 12 ? 0 : left * 400 / r; });
+      const f = { id: [1], pos: [0, 10], cfg: { iceLine: 2.7, rIn: 0.05 }, gasAt: { star: { from: 0.05, to: 20, rings: 64, amounts }, planets: [{ id: 1, from: 0.01, to: 1, rings: 4, amounts: Float32Array.of(1e6, 1e5, 1e4, 0) }] } };
+      gl.clear(gl.COLOR_BUFFER_BIT); gas.draw(f, camera, [0.05, 0.05], 200);
+      const pixel = new Uint8Array(4); gl.readPixels(100 + (x === 'planet' ? 0 : 5 * x), x === 'planet' ? 150 : 100, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); return pixel[0] + pixel[1] + pixel[2]; };
+    const sky = bright(0, 5), good = bright(1, 5) > bright(1, 15) && bright(1, 15) > sky + 20 && bright(0.01, 5) < bright(1, 5) && Math.abs(bright(1, 10) - sky) < 4 && bright(1, 'planet') > sky + 20;
+    gl.getExtension('WEBGL_lose_context').loseContext(); return good; })`), 'gas is bright near the star, fades, leaves gaps, and gathers around a planet');
+
   // The details of a body.
   await main.js("document.getElementById('settings').open = false");
   // The page shows bodies near the star farther out than they are, so it is asked where this one is shown.

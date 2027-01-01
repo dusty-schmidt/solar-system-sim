@@ -490,8 +490,9 @@ impl Show {
         let mut places = sim.places_ahead(ahead);
         sim.turn_moons(&mut places, ahead);
         let events: Vec<Value> = sim.events.iter().rev().take(12).rev().map(|(t, text)| json!({ "t": t, "text": text })).collect();
+        let (gas, amounts) = sim.gas_picture();
         let header = json!({
-            "type": "frame", "t": sim.time, "shown": sim.time + ahead, "n": sim.count(), "cfg": sim.settings,
+            "type": "frame", "gasAt": gas, "t": sim.time, "shown": sim.time + ahead, "n": sim.count(), "cfg": sim.settings,
             "planet": sim.planet_mass(), "diag": self.diagnostics, "events": events, "error": self.error,
             "playing": self.memory.playing, "speed": self.memory.speed, "pace": self.memory.auto.as_ref().map(|_| self.pace()),
             "fastest": 1.0 / self.year_takes, "actual": self.progress.speed.unwrap_or(f64::INFINITY).min(self.pace()).min(1.0 / self.year_takes),
@@ -500,7 +501,8 @@ impl Show {
         self.pictures += 1;
         let picture = Picture {
             number: self.pictures,
-            frame: pack(&header, places.into_iter().flat_map(|[x, y, _]| [x, y]).flat_map(|v| (v as f32).to_le_bytes())), // seen from above
+            // Where the bodies are, seen from above, and how much gas there is.
+            frame: pack(&header, places.into_iter().flat_map(|[x, y, _]| [x as f32, y as f32]).chain(amounts).flat_map(f32::to_le_bytes)),
             bodies: self.bodies.clone(),
             presets: json!({ "type": "presets", "presets": self.memory.presets }).to_string(),
             gallery: self.gallery.message.clone(),
