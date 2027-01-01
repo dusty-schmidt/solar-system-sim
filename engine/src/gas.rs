@@ -96,11 +96,16 @@ impl Sim {
         self.find_pulls();
     }
 
-    /// The gas that has gone from the disk in the last years, without what the wind took: that was on its way to the star.
+    /// The gas that goes from the disk in this many years.
+    fn gas_lost(&self, years: f64) -> f64 {
+        self.gas.left * (years / self.settings.gas_tau).exp_m1()
+    }
+
+    /// The same without what the wind takes: that was on its way to the star.
     /// Growth is sped up, so the gas has a shorter life here, and the wind must be stronger in the same proportion.
     fn gas_flow(&self, years: f64) -> f64 {
         let s = &self.settings;
-        self.gas.left * (years / s.gas_tau).exp_m1() - s.gas_wind * self.star_mass * s.gas_pace() * years
+        self.gas_lost(years) - s.gas_wind * self.star_mass * s.gas_pace() * years
     }
 
     /// Whether planets can still pull in gas. The wind takes all of it in the end.
@@ -122,15 +127,27 @@ impl Sim {
         // The gas comes from far out. So the outermost planet is the first that can catch some.
         growing.sort_by(|&i, &j| length(self.position[j]).total_cmp(&length(self.position[i])));
         let caught = |i: usize| {
-            let mass = self.mass[i];
-            // At first the gas around the planet must cool before there is room for more. The heavier the planet, the faster that goes.
-            let growth_time = cooling_time(mass) / s.gas_pace();
-            let room = mass * (years / growth_time).min(1.0).exp_m1();
-            let more = room.min(flow * self.share_caught(mass, length(self.position[i])));
+            let more = self.room_for_gas(i, years).min(flow * self.share_caught(self.mass[i], length(self.position[i])));
             flow -= more;
             (i, more)
         };
         growing.into_iter().map(caught).collect()
+    }
+
+    /// How much gas a planet has room for in this many years. The gas around it must cool first. The heavier the planet, the faster that goes.
+    fn room_for_gas(&self, i: usize, years: f64) -> f64 {
+        let growth_time = cooling_time(self.mass[i]) / self.settings.gas_pace();
+        self.mass[i] * (years / growth_time).min(1.0).exp_m1()
+    }
+
+    /// The part of the gas on its way to the star that this planet takes out. The wind is not counted. In the end it takes all that planets could still catch,
+    /// but it does not fill the disk inside their orbits up again.
+    pub fn share_taken(&self, i: usize) -> f64 {
+        let lost = self.gas_lost(1.0);
+        if !self.settings.gas_accretion || lost <= 0.0 || !self.cools(i) {
+            return 0.0;
+        }
+        self.share_caught(self.mass[i], length(self.position[i])).min(self.room_for_gas(i, 1.0) / lost)
     }
 
     /// Whether the rain on this planet is too weak to hold up its gas.

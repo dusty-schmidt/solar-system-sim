@@ -66,6 +66,7 @@ Everything is in `engine/src/`. Start with `settings.rs` and `sim.rs`; the other
 | `escapes.rs` | bodies flung out of the system |
 | `drag.rs`, `gas.rs` | how the gas slows bodies down; heavy bodies pulling gas in |
 | `gas_pull.rs` | the gravity of the gas, which turns orbits, makes them rounder and moves planets |
+| `gas_view.rs` | what the gas looks like for the page: how it thins out, the gaps of heavy planets, the gas that gathers around giants |
 | `planets.rs` | the list of planets for the page, and how moons move between two steps |
 | `moons.rs` | the gas around giants, with which they catch moons; who is a moon of whom |
 | `impact_moons.rs` | moons made from the debris of big impacts, and the tides that move them |
@@ -120,7 +121,7 @@ The engine sends a picture 20 times a second to a browser on the same computer, 
 How a picture gets to the screen:
 
     show.rs    one thread runs the simulation and makes a picture 20 times a second
-    picture.rs   packs it: places always, masses and looks only when they changed
+    picture.rs   packs it: places and gas always, masses and looks only when they changed
     server.rs    a thread for each viewer sends the newest one, when the last ones have arrived
     engine.js    unpacks it in the browser
     motion.js    on other devices: fills in the motion between two pictures
@@ -139,6 +140,7 @@ And back: a button sends a short message such as `{ "type": "play", "value": tru
 | `clock.js` | counts time in orbits instead of years, and why |
 | `settings.js` | the settings with a box on the page, and the built-in presets |
 | `camera.js`, `renderer.js` | from AU to pixels and back; the drawing |
+| `gas.js` | draws the gas, as light whose brightness and colours are chosen for the eye |
 | `star.js` | how large the star is drawn, and how the bodies near it are moved outwards on the screen to make room |
 | `labels.js` | what is drawn over the bodies: names, the ring around the chosen one, orbits of moons, and moons made by impacts |
 | `planets.js` | the list of planets |
@@ -150,7 +152,7 @@ And back: a button sends a short message such as `{ "type": "play", "value": tru
 | `detail.js` | the window about one body |
 | `version.js` | the version number (in `page/` itself) |
 
-For a 3D view, replace `camera.js`, `star.js`, `renderer.js` and `labels.js`; nothing else knows how a body gets drawn, apart from its colour.
+For a 3D view, replace `camera.js`, `star.js`, `gas.js`, `renderer.js` and `labels.js`; nothing else knows how a body gets drawn, apart from its colour.
 The engine leaves out the height of the bodies above the disk, because the page does not show it; put it back in `make_picture` (`show.rs`).
 
 Everyone can watch. Changing something takes a browser on the computer itself, or a device that comes in through Tailscale. The engine checks this (`server.rs`). A second port, meant for the public internet, never lets anyone change anything. "View only" just hides the buttons on one device.

@@ -43,6 +43,17 @@ Since 1.28 the mass that takes follows from how much still falls onto it.
 - With a fixed 3 Earths instead of 10, 7 of 10 of these systems made giants with 500 bodies, and 4 of 8 with 1,500. But 3 would be chosen by hand, and cores that light cool too slowly to get there while rock still falls.
 - With fewer bodies each one starts heavier, and that is a head start. So compare systems only at the same number of bodies.
 - 5,000 bodies: three tries, none finished within 20 minutes.
+- Version 1.38 lets every system have its own makeup, and there is less ice: about a fifth fewer solids on average. The five systems from above once more, 500 bodies, giants in Jupiters @ AU. The gas is the same in both:
+
+| seed | solids before (Earths) | giants before | solids now | ice far out | giants now |
+|---|---|---|---|---|---|
+| 34 | 346 | 0.9 @ 1.1, 10.9 @ 2.5, 18.7 @ 4.9, 2.1 @ 22.7, 1.6 @ 26.0, 0.2 @ 37.8 | 246 | 32% | 1.7 @ 1.1, 8.5 @ 2.7, 5.2 @ 5.3 |
+| 37 | 147 | none | 116 | 32% | none |
+| 38 | 591 | 1.1 @ 0.9, 7.8 @ 3.0, 0.1 @ 9.2, 1.8 @ 49.9 | 436 | 43% | none |
+| 40 | 239 | none | 218 | 43% | none |
+| 53 | 629 | six, 0.2 to 3.5 | 483 | 31% | 2.0 @ 31.3, 1.0 @ 31.9, 0.1 @ 36.8 |
+
+  So giants still form, but probably more rarely than before, and they were too rare already. One run for each seed cannot say how much.
 
 ## Pebbles, tried and left out
 Real cores also catch pebbles that drift inwards through the gas. A trial on the disks of version 1.29 took part of the solids as pebbles, out of the same total, and let cores catch them by published formulas: the supply from Lambrechts & Johansen 2014

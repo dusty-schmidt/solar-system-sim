@@ -51,7 +51,7 @@ impl Sim {
     }
 
     /// Mass per AU of distance, in Suns. The gas thins out as 1 / distance, so every ring of the same width has the same mass.
-    fn gas_in_ring(&self) -> f64 {
+    pub fn gas_in_ring(&self) -> f64 {
         let width = self.settings.gas_extent - self.settings.gas_start;
         if width <= 0.0 { 0.0 } else { self.gas.left / width }
     }
