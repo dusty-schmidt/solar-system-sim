@@ -26,7 +26,7 @@ summary { cursor: pointer }
 #right { right: 12px }
 
 #now { line-height: 1.5 }
-#year { color: #dde; font-size: 20px }
+#clock { color: #dde; font-size: 20px }
 #status { color: #dde }
 #planets { position: relative; min-height: 60px }
 #planets[open] { display: flex; flex-direction: column }
@@ -61,7 +61,8 @@ summary { cursor: pointer }
 #speedBox summary { padding: 7px 0 }
 .popup { position: absolute; z-index: 2; top: 100%; right: 0; width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); text-shadow: none }
 #speed { width: 100%; margin: 0 }
-#yearTakes { grid-column: 1 / -1; min-height: 1.3em }
+#orbitTakes { grid-column: 1 / -1; min-height: 1.3em }
+.popup .note { grid-column: 1 / -1; margin: 0 }
 #sizes { margin-top: auto; align-self: flex-end; text-align: right }
 #sizes summary { padding: 4px 0 }
 #sizes table { width: 190px; border-collapse: collapse; font-size: 11px }

@@ -136,7 +136,7 @@ impl Lists {
     fn complete(&mut self) -> bool {
         let n = self.m.len();
         self.gas.resize(n, 0.0); // older files leave it out
-        self.gas_carbon.resize(n, 0.0); // before version 1.36 all gas counted as hydrogen and helium
+        self.gas_carbon.resize(n, 0.0); // before version 1.38 all gas counted as hydrogen and helium
         self.gas_oxygen.resize(n, 0.0);
         self.heat.resize(n, 0.0); // before version 1.20 it was not followed, so such a run goes on cold
         let all = [&self.x, &self.y, &self.z, &self.vx, &self.vy, &self.vz, &self.ice, &self.metal, &self.sulfide, &self.oxides];

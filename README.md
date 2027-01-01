@@ -83,7 +83,7 @@ so you don't know what will grow. **This system again** repeats the one you see,
 type a name and press **Save preset**. Your presets come right after those two. Saving under the same name replaces one.
 
 - **Make gas giants.** Random systems have them now and then, mostly in heavy disks. To be sure, pick the preset Gas giants, quick (300 bodies), tap the speed at the top right, and turn it all the way up. The first
-  giants usually appear after 100 to 300 simulated years. The preset Gas giants (2,500 bodies in a lighter disk) makes fewer, and takes longer.
+  giants usually appear after 100 to 300 orbits. The preset Gas giants (2,500 bodies in a lighter disk) makes fewer, and takes longer.
 - **Play with gravity.** Under Change settings, **Gravity and size** holds how wide bodies and giants are, how strongly the gas calms orbits, and which bodies pull on each
   other. Giants near their real size swallow about half as much as wide ones, and stir up the rest. **All numbers** in the menu counts what is flung out for good.
 - **Catch moons.** Giants that pull in gas have a disk of it around them. It slows down bodies that fly through, so a giant can keep some as moons. Start Gas giants, quick, and watch
@@ -96,26 +96,26 @@ type a name and press **Save preset**. Your presets come right after those two. 
   makes rocky and icy worlds of up to a few millionths, and no giants. The Earth weighs 3.
 - **Move material towards the star.** Under Change settings, change **packed towards the star**. The usual 1.5 is the estimate for our own solar system. With 1, about a third as much
   starts inside 1.5 AU, where rocky planets grow. In a heavy disk, more material there mostly makes giants.
-- **Look close to the star.** The disk begins where one round takes a few days, as around most real young stars. Planets grow there first. Zoom in on the star, and set the speed to a day or so per second to see them go round.
+- **Look close to the star.** The disk begins where one round takes a few days, as around most real young stars. Planets grow there first. Zoom in on the star, and turn the speed almost all the way down to see them go round.
 - **Use many bodies.** Under Change settings, up to 50,000. More of them start smaller, which is closer to reality, but takes more work: see [How fast is it?](#how-fast-is-it)
 - **Grow planets more slowly.** Bodies are 50 times too wide, which makes planets grow about 1,000 times faster than in reality. The
   Slower growth preset makes them 10 times too wide instead, and the gas lasts 17 times longer to match. Give them an hour or more at full speed.
-- **Wait for the last big collisions.** Once the gas is gone and heavy bodies hold half of the material, the late stage begins, and the News says so. In the Light disk that takes about 30,000 years, in a random system anything from a few hundred years up. From then on
-  the years go by several times faster, and in a million of them, some hours at full speed, planets disturb each other's orbits and the last ones collide.
-- **Let a system end at a realistic pace.** Under Change settings, Gravity and size, set **real size from year** to 50,000 or so. Once the gas is gone, all bodies then shrink to their real size, and a year is a year. Big collisions
-  become rare, and it takes millions of simulated years, so this is for a computer that may run for days.
+- **Wait for the last big collisions.** Once the gas is gone and heavy bodies hold half of the material, the late stage begins, and the News says so. In the Light disk that takes about 30,000 orbits, in a random system anything from a few hundred up. From then on
+  the orbits go by several times faster, and in a million of them, some hours at full speed, planets disturb each other's orbits and the last ones collide.
+- **Let a system end at a realistic pace.** Under Change settings, Gravity and size, set **real size from orbit** to 50,000 or so. Once the gas is gone, all bodies then shrink to their real size, and nothing is sped up any more. Big collisions
+  become rare, and it takes millions of orbits, so this is for a computer that may run for days.
 - **Change the star.** Try the Small star and Big star presets. Ice begins at 2.7 AU around a star like the Sun, at 1.7 around one of half that mass, and at 4.3 around one of twice the mass. A heavy star also pulls harder, so everything goes round faster.
 - **Fly to a planet.** Click it in the list at the left. The view goes close enough to look at it and its moons, and stays with it while it goes around the star.
   Close its details, or click the empty sky, to see more of it; the button with its name brings them back. Dragging the view lets go of it. **Whole system** or the round button at the top right brings you back. To follow a body from farther away, click it in the sky and press **Follow**.
 - **On a phone** the same things are behind the tabs at the bottom: Speed, Planets, News, Masses and Menu. Tap the sky to put a sheet away. Turn the phone and the sheet moves beside the sky.
 - **Click any body** to see what it is made of, how it grew, where its material came from and what hit it.
 - **Leave it on a screen.** Tap the speed at the top right and tick **auto**, then press the full screen button at the top right (it also leaves full screen). A system
-  grows up as fast as the computer can go. In the late stage it races through the quiet years and slows down whenever two planets
+  grows up as fast as the computer can go. In the late stage it races through the quiet times and slows down whenever two planets
   are about to hit or just miss each other. When no planets have merged for a long time, the system has settled, and after ten quiet minutes a new one starts, with
   a star and disk drawn anew and the number of bodies you began with. The finished one is kept in the gallery. It goes on without a page open, and carries on where it was when you start the engine again. The speed slider
-  goes even slower: 6 hours per second.
+  goes even slower: one orbit in 17 minutes.
 - **Look back at finished systems.** **Gallery** in the menu holds every system that has settled, whether auto mode was on or not, with a small picture of its planets from the star outwards.
-  Click one to open it: it goes on from where it was, at half a year per second. That replaces the system that is running and switches auto mode off, so press **Keep this system now** first if you want to come back to it.
+  Click one to open it: it goes on from where it was, at half an orbit per second. That replaces the system that is running and switches auto mode off, so press **Keep this system now** first if you want to come back to it.
   That button works at any moment, also for a system that is still growing.
 - **Change the mix of sizes.** The biggest starting body has 100 times the mass of the smallest. Under Change settings, 1 makes them all equal, and
   a higher number gives a few big ones among rubble. Small bodies pull too, only more weakly.
@@ -135,7 +135,11 @@ a desert, a world under hot clouds, one with seas, a frozen one, or a giant with
 
 **Planets**, at the left, lists every planet from the star outwards, with its mass, its distance and its number of moons. **Show all** names them all in the sky and dims everything else.
 Masses are compared with the star, because that means something in any system: 1 is a millionth of the star's mass. In our own solar system the Earth is 3 and Jupiter nearly 1,000.
-Distances are in AU: 1 is as far as the Earth is from the Sun. A year is one of ours.
+Distances are in AU: 1 is as far as the Earth is from the Sun.
+
+**Time** is counted in orbits. One orbit is the time in which a body at 1 AU from the star goes round it once. It is not called a year, because two things run at a different pace here: bodies go round the star as often as real ones,
+but planets grow about 1,000 times faster than real ones. A planet that is there at orbit 1,000 would really have taken about a million. Around a star like the Sun an orbit lasts a year, around a heavier one less.
+Where the page does say days or years, as for one round of a planet, they are ordinary ones.
 
 **Masses**, at the bottom right, unfolds into a small table that sorts all bodies by mass and shows which share of the total mass each group holds. At the start
 nearly everything is in small bodies. As they merge, the bars move down to the heavy groups.
@@ -145,7 +149,7 @@ nearly everything is in small bodies. As they merge, the bars move down to the h
 The gravity is careful: every body pulls on every other, and in our tests the energy stays the same to about 0.001% without giants. Heavy giants that throw each other
 around cost more, mostly less than 0.1% and at worst nearly 1%. The rest is simplified, so enjoy the patterns but do not trust the exact numbers:
 
-- **Bodies collide far too easily.** They count as 50 times wider than they are, so planets form in thousands of years, not millions.
+- **Bodies collide far too easily.** They count as 50 times wider than they are, so planets form in thousands of orbits, not millions.
 - **Giants depend on simple rules.** They form near and beyond the ice line, as expected, but their exact masses and distances
   follow from estimates of how much gas flows past a planet. In random systems they are rarer than around real stars.
 - **Collisions follow simple rules.** Bodies merge, bounce or break into a few pieces, and giants rarely keep their moons for long.
@@ -157,14 +161,14 @@ around cost more, mostly less than 0.1% and at worst nearly 1%. The rest is simp
 
 At full speed, for a young disk around a star like the Sun, on a fast desktop computer (Intel Core Ultra 7, NVIDIA RTX 5070 Ti):
 
-| bodies | simulated years per second |
+| bodies | orbits per second |
 |---|---|
 | 2,500 | 10 |
 | 10,000 | 3.4 |
 | 20,000 | 2 |
 | 50,000 | 0.7 |
 
-These were measured while another run used the same computer, so on a free one it is somewhat faster. It speeds up as bodies merge, and several times more in the late stage. So the usual 2,500 bodies need an hour or less to use up the gas, and some hours more for a million years. [results/BENCH.md](results/BENCH.md) has the details.
+These were measured while another run used the same computer, so on a free one it is somewhat faster. It speeds up as bodies merge, and several times more in the late stage. So the usual 2,500 bodies need an hour or less to use up the gas, and some hours more for a million orbits. [results/BENCH.md](results/BENCH.md) has the details.
 
 ## Good to know
 
