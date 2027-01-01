@@ -96,7 +96,9 @@ function moons(d) {
     ${d.moons.filter(m => m.id === null).map(m => `<p>Debris of a big impact at orbit ${d.at(m.made)} became this moon. Its mass is part of that of the planet, and tides change its distance.</p>`).join('')}
     <p class="note">The planet and the moons are drawn far larger than they are.</p>`;
 }
-const gasTable = gases => `<table>${[...gases].sort((a, b) => b.share - a.share).map(g => `<tr><td>${g.name}</td><td>${pct(g.share)}</td></tr>`).join('')}</table>`;
+// With two digits however small a share is: the traces are what sets one giant apart from another.
+const trace = v => v >= 0.0995 ? pct(v) : `${+(100 * v).toPrecision(2)}%`;
+const gasTable = gases => `<table>${[...gases].sort((a, b) => b.share - a.share).map(g => `<tr><td>${g.name}</td><td>${trace(g.share)}</td></tr>`).join('')}</table>`;
 function air(d) {
   if (d.gases) return `<h4>Its gases</h4>${gasTable(d.gases)}<p class="note">Counted in molecules. They depend on what the disk was made of, where the planet took them in and how warm it is. Where it is cold, water is hidden below the clouds.</p>`;
   if (!d.air) return '';
