@@ -13,6 +13,8 @@ Each part can be read by itself. In this order they follow a system from its sta
 - **Longer steps at both ends:** [the early stage](#the-early-stage), [the late stage](#the-late-stage)
 
 Units: distances in AU (1 = Earth to Sun), masses in Suns or Earths, time in years. The page shows masses in millionths of the star instead; around a star like the Sun one Earth is 3 of those.
+It counts time in orbits: rounds of a body at 1 AU, so years times the square root of the star's mass (Kepler's third law). That is exact for all orbits, while no single number of years could be right for the motion and for the
+[sped-up growth](#growth-speed-up) (`page/js/clock.js`).
 
 ## Real, shortcut or guess
 The rule (owner, 2026-12-27): what appears comes from real physics, and what cannot be modelled well is left out. Every rule and number was checked for version 1.26, and newer ones when they were added. They fall into four groups:
@@ -115,10 +117,10 @@ The last giant collisions take millions of years: the pulls between finished pla
 - Measured speed and accuracy: results/NOTES.md.
 
 ### Real size at the end
-The setting `realSizeFrom` (0 = never, the default) gives all bodies their real size from that year on, once the late stage has begun: rock 1 times, giants 1.3 times the width of a ball of rock.
-- Growth is not sped up any more then, so cooling and air are not either: from there on a year is a year. The age of the planets counts the years before it 1,000 times (in a usual run), and the ones after it once.
+The setting `realSizeFrom` (in orbits, as on the page; 0 = never, the default) gives all bodies their real size from then on, once the late stage has begun: rock 1 times, giants 1.3 times the width of a ball of rock.
+- Growth is not sped up any more then, so cooling and air are not either: from there on everything runs at its real pace. The age of the planets counts the years before it 1,000 times (in a usual run), and the ones after it once.
 - Small bodies are then hardly swept up any more, and planets throw each other onto more stretched orbits. Real rocky planets took some 100 million years to finish (Raymond et al. 2009, arXiv:0905.3750), which here is days of computing or more. A trial: results/NOTES.md.
-- ASSUMPTION: the year. Let planets grow first. Shrunk too early, bodies would need as long as real ones to grow, and there would be hardly anything to see. Morishima et al. 2008 (arXiv:0806.1689) did the same at about 100,000 years.
+- ASSUMPTION: the moment. Let planets grow first. Shrunk too early, bodies would need as long as real ones to grow, and there would be hardly anything to see. Morishima et al. 2008 (arXiv:0806.1689) did the same at about 100,000 years.
 - Auto mode waits 20 times longer before it calls such a system settled.
 
 ## The pull of the gas

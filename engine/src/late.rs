@@ -71,16 +71,17 @@ impl Sim {
         self.short_steps = self.short_steps_needed();
     }
 
-    /// With the setting `realSizeFrom`, bodies get their real size from that year on. Growth is no longer sped up then, so nothing else is either.
+    /// With the setting `realSizeFrom`, bodies get their real size from that moment on. Growth is no longer sped up then, so nothing else is either.
+    /// The setting counts as the clock of the page does (page/js/clock.js): in orbits, rounds of the star at 1 AU.
     fn shrink_if_due(&mut self) {
-        let from = self.settings.real_size_from;
-        let Some(late) = self.late.filter(|late| late.real_size_since.is_none() && from > 0.0 && self.time >= from) else { return };
+        let (from, orbits) = (self.settings.real_size_from, self.time * self.settings.star_mass.sqrt());
+        let Some(late) = self.late.filter(|late| late.real_size_since.is_none() && from > 0.0 && orbits >= from) else { return };
         let before = self.energy_and_spin();
         self.late = Some(Late { real_size_since: Some(self.time), ..late });
         self.find_pulls();
         // Pulls at very short distances are a little stronger now (`softening`). The books must know.
         self.books.explain(before, self.energy_and_spin());
-        self.event("All bodies shrink to their real size, and nothing is sped up any more: from now on a year is a year".to_string());
+        self.event("All bodies shrink to their real size, and their growth is not sped up any more".to_string());
     }
 
     pub fn real_size(&self) -> bool {

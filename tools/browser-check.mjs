@@ -77,7 +77,7 @@ async function openTab(url, phone = false) {
   await send('Page.addScriptToEvaluateOnNewDocument', { source: SPY });
   if (phone) await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
   await send('Page.navigate', { url });
-  await tab.until("window.F && document.getElementById('year').textContent"); // a slow computer shows the first picture a while after it came in
+  await tab.until("window.F && document.getElementById('clock').textContent"); // a slow computer shows the first picture a while after it came in
   return tab;
 }
 
@@ -88,7 +88,7 @@ try {
   const main = await openTab(HERE);
   check((await main.text('#version')) === `v${APP_VERSION}` && (await main.js('F.n')) === 2500, 'a new run is ready');
   await main.type('speed', '0');
-  check(await main.until("document.getElementById('speedv').innerText === '6 hours' && document.getElementById('yearTakes').textContent === 'A year takes 24 minutes.'"), 'the slowest speed is 6 hours per second');
+  check(await main.until("document.getElementById('speedv').innerText === '0.001 orbits' && document.getElementById('orbitTakes').textContent === 'An orbit takes 17 minutes.'"), 'at the slowest speed an orbit takes 17 minutes');
   await main.type('speed', '1'); await main.press('play');
   check(await main.until('F.playing && F.t >= 0.01', 20), 'a slow run still steps forward');
 
@@ -109,7 +109,7 @@ try {
   await main.choose('slower');
   check((await main.value('radiusInflation')) === '10' && (await main.text('#summary')).includes('10x too wide'), 'growth can be slowed down');
   await main.type('realSizeFrom', '50000');
-  check((await main.text('#summary')).includes('real size from year 50,000'), 'bodies can shrink to their real size at the end');
+  check((await main.text('#summary')).includes('real size from orbit 50,000'), 'bodies can shrink to their real size at the end');
   await main.choose('quick-giants');
   await main.type('pullsFrom', '0.1');
   check((await main.value('preset')) === 'custom', 'changed settings count as custom');
@@ -118,7 +118,7 @@ try {
   await main.press('restart'); await main.type('speed', '99');
   check(await main.until('F.cfg.n === 300 && F.diag.mergers > 20 && F.n < 300 && F.t > 20', 40), 'a run with a heavy disk plays, and bodies merge');
   await main.js("document.getElementById('speed').blur()");
-  check(await main.until("document.getElementById('yearTakes').textContent.startsWith('As fast as it can.') && F.actual < 100 && Math.abs(F.actual / F.fastest - 1) < 0.5"), 'the page shows the speed that is really reached');
+  check(await main.until("document.getElementById('orbitTakes').textContent.startsWith('As fast as it can.') && F.actual < 100 && Math.abs(F.actual / F.fastest - 1) < 0.5"), 'the page shows the speed that is really reached');
 
   // A friend who comes in through the public port sees the same run, but cannot change it.
   const phone = await openTab(AWAY, true);
@@ -137,7 +137,7 @@ try {
   const own = await openTab(TAILSCALE, true), hidden = "document.getElementById('play').offsetParent === null";
   check(await own.until("document.getElementById('play').offsetParent && document.getElementById('play').ariaLabel === 'Play'"), "the owner's phone has the controls");
   check(await own.js("document.documentElement.scrollWidth <= innerWidth && document.getElementById('menu').scrollWidth <= innerWidth"), 'and they fit on its screen');
-  check(await own.js("{ const year = document.getElementById('year'), before = year.innerText; year.innerText = 'Year 1,234,567'; document.body.style.zoom = 1.4; const fits = year.scrollWidth <= year.clientWidth && year.getBoundingClientRect().right <= document.getElementById('icons').getBoundingClientRect().left; document.body.style.zoom = ''; year.innerText = before; fits; }"), 'a long year does not end up behind the buttons, also with large letters');
+  check(await own.js("{ const clock = document.getElementById('clock'), before = clock.innerText; clock.innerText = 'Orbit 1,234,567'; document.body.style.zoom = 1.4; const fits = clock.scrollWidth <= clock.clientWidth && clock.getBoundingClientRect().right <= document.getElementById('icons').getBoundingClientRect().left; document.body.style.zoom = ''; clock.innerText = before; fits; }"), 'a large number of orbits does not end up behind the buttons, also with large letters');
   check(await own.js("{ const slider = document.getElementById('speed'), away = !slider.checkVisibility(); document.querySelector('[data-opens=speedBox]').click(); const r = document.querySelector('.popup').getBoundingClientRect(); const fits = r.left >= 0 && r.right <= innerWidth && slider.checkVisibility(); document.querySelector('[data-opens=speedBox]').click(); away && fits && !slider.checkVisibility(); }"), 'the speed slider is tucked away, and fits when it is opened');
   // The layout for phones: every tab opens its own sheet, and the sky ends where the sheet begins.
   check(await own.js(`(async () => {
@@ -165,7 +165,7 @@ try {
   check(await main.until('F.playing') && await own.until("document.getElementById('play').ariaLabel === 'Pause'"), 'its Play button starts the run for everyone');
   await own.type('speed', '3');
   await main.send('Page.bringToFront'); // a tab in the background does not draw
-  check(await main.until("document.getElementById('speedv').innerText === '7 days'"), 'its speed slider works, and the computer shows the new speed');
+  check(await main.until("document.getElementById('speedv').innerText === '0.02 orbits'"), 'its speed slider works, and the computer shows the new speed');
   await own.send('Page.bringToFront');
   await own.press('viewOnly');
   check(await own.js(hidden) && !(await main.js(hidden)), 'view only hides the controls there and nowhere else');
@@ -193,7 +193,8 @@ try {
   check(await main.until('window.drewAgain'), 'after losing the graphics chip the page draws again');
 
   // What floats over the sky, and the numbers in the menu.
-  check(await main.js("document.getElementById('year').innerText === `Year ${Math.floor(F.t)}` && document.getElementById('counts').innerText.startsWith(`${F.n}\\u00a0bodies`)"), 'the year and the number of bodies float over the sky');
+  check(await main.js("document.getElementById('clock').innerText === `Orbit ${Math.floor(F.t * Math.sqrt(F.cfg.starMass)).toLocaleString('en')}` && document.getElementById('counts').innerText.startsWith(`${F.n}\\u00a0bodies`)"), 'the clock and the number of bodies float over the sky');
+  check(await main.js("import('/js/clock.js').then(({ toOrbits, toYears, orbitNumber }) => toOrbits(100, 1) === 100 && toOrbits(100, 0.25) === 50 && toYears(50, 0.25) === 100 && orbitNumber(1000, 4) === '2,000')"), 'around a heavier star an orbit takes less time');
   check(await main.js("[...document.querySelectorAll('#sizes tbody tr')].reduce((a, r) => a + Number(r.cells[1].textContent.replaceAll(',', '')), 0) === F.n && Math.abs([...document.querySelectorAll('#sizes tbody i')].reduce((a, i) => a + parseFloat(i.style.width), 0) - 100) < 0.01"), 'every body is in one of the sizes, and their shares of the mass add up');
   await main.press('menuButton'); await main.js("document.getElementById('numbersSection').open = true");
   check(await main.until("[...document.querySelectorAll('#numbers tr')].some(r => r.innerText.startsWith('merged') && Number(r.cells[1].innerText) === F.diag.mergers)"), 'all numbers are in the menu, also during a pause');
@@ -230,7 +231,7 @@ try {
   check(await main.until(lookedAt), 'and flies to it, close enough to look at');
   const year = await main.js('F.t');
   // Slowly, and not for long: in more time the planet could still catch a moon, whose orbit is then drawn as well.
-  await main.type('speed', '8'); // a year per second
+  await main.type('speed', '8'); // an orbit per second
   await main.press('play'); await main.until(`F.t > ${year} + 0.2`); await main.press('play'); await main.until('!F.playing');
   await main.type('speed', '99'); await main.js("document.getElementById('speed').blur()");
   check(await main.until(lookedAt), 'where it stays in the middle while it goes around the star');
@@ -325,8 +326,8 @@ try {
     // Catching a moon and breaking a body take long, so these are made up.
     check(await tab.js(`import('/js/detail.js').then(({ DetailWindow }) => {
       const box = document.createElement('div'), moon = { id: 7, mass: 0.02, a: 0.01, e: 0.2, nearest: 1, days: 9, x: 0.008, y: 0, backwards: true, since: 40 }, made = { ...moon, id: null, made: 12, height: -0.5, along: 1, angle: 2 };
-      new DetailWindow(box, document.createElement('button'), { onClose() {}, onSelect() {} }).show({ ...D, moons: [moon, made], moonOf: moon, pieceOf: { id: 9, t: 12 }, breaks: 2 });
-      return box.querySelectorAll('[data-s=moons] ellipse').length === 2 && /impact in year 12 became this moon/.test(box.textContent) && /9, backwards/.test(box.textContent) && /Moon of #7/.test(box.textContent) && /A piece of #9/.test(box.textContent) && /broke off 2 times/.test(box.textContent) && !/NaN|undefined/.test(box.innerHTML); })`), 'moons are drawn and listed, and a piece says where it came from');
+      new DetailWindow(box, document.createElement('button'), { onClose() {}, onSelect() {} }).show({ ...D, moons: [moon, made], moonOf: moon, pieceOf: { id: 9, t: 12 }, breaks: 2 }, 1);
+      return box.querySelectorAll('[data-s=moons] ellipse').length === 2 && /impact at orbit 12 became this moon/.test(box.textContent) && /9, backwards/.test(box.textContent) && /Moon of #7/.test(box.textContent) && /A piece of #9/.test(box.textContent) && /broke off 2 times/.test(box.textContent) && !/NaN|undefined/.test(box.innerHTML); })`), 'moons are drawn and listed, and a piece says where it came from');
     await tab.js("document.querySelector('[data-s=impacts] [data-body]').click()");
     check(await tab.until(`document.querySelector('[data-s=summary]').innerText.startsWith('Merged into #${big.id}')`), 'a merged body links back to the survivor');
     await tab.js("document.querySelector('#detail .close').click()");
@@ -385,7 +386,7 @@ try {
   check(await main.until("document.getElementById('speed').disabled && F.playing && F.pace === 1000 && F.actual > 1"), 'auto mode plays at its own pace');
   const button = JSON.parse(await main.js("{ const b = document.getElementById('screen'); JSON.stringify(b.getBoundingClientRect()) }"));
   await main.click(button.x + button.width / 2, button.y + button.height / 2);
-  check(await main.until("['pace', 'menuButton', 'about', 'planets', 'events', 'sizes'].every(id => getComputedStyle(document.getElementById(id)).display === 'none') && document.getElementById('caption').innerText.startsWith('cycle 1') && document.getElementById('year').offsetHeight > 0"), 'full screen shows the system, the year and a caption');
+  check(await main.until("['pace', 'menuButton', 'about', 'planets', 'events', 'sizes'].every(id => getComputedStyle(document.getElementById(id)).display === 'none') && document.getElementById('caption').innerText.startsWith('cycle 1') && document.getElementById('clock').offsetHeight > 0"), 'full screen shows the system, the clock and a caption');
   await main.press('screen');
   check(await main.until("!document.fullscreenElement && document.getElementById('pace').offsetHeight > 0"), 'the same button leaves full screen');
   await main.press('auto');

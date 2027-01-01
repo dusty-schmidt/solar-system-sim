@@ -1,5 +1,6 @@
 // The gallery in the menu: systems that were kept, the newest first, each with a small picture of its planets. They come from engine/src/gallery.rs.
 import { bodyColors } from './colors.js';
+import { orbitNumber } from './clock.js';
 import { count } from './readouts.js';
 
 // The pictures all have the same scale, so that systems can be compared: distances from the star from NEAR to FAR, in AU, every
@@ -31,7 +32,7 @@ function describe({ id, year, starMass, planets, finished }) {
   const giants = planets.filter(p => p.kind === 'Gas giant').length, moons = planets.reduce((sum, p) => sum + p.moons.length, 0);
   return [
     [`${count(planets.length, 'planet')}${giants ? ` (${count(giants, 'gas giant')})` : ''}`, moons && count(moons, 'moon')].filter(Boolean).join(', '),
-    `star x ${+starMass.toPrecision(2)} \u00b7 year ${Math.floor(year).toLocaleString('en')}`,
+    `star x ${+starMass.toPrecision(2)} \u00b7 orbit ${orbitNumber(year, starMass)}`,
     `${new Date(id).toLocaleDateString('en', { day: 'numeric', month: 'short', year: 'numeric' })}${finished ? '' : ' \u00b7 kept by hand'}`,
   ];
 }

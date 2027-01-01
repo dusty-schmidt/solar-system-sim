@@ -3,6 +3,7 @@
 // (engine/src/server.rs), or someone chose "view only" on it.
 import { APP_VERSION } from '../version.js';
 import { Camera } from './camera.js';
+import { orbitNumber, toOrbits, toYears } from './clock.js';
 import { legendColors } from './colors.js';
 import { DetailWindow } from './detail.js';
 import { Engine } from './engine.js';
@@ -45,11 +46,11 @@ const engine = new Engine({
   presets(next) { ownPresets = next.presets; listPresets(); }, // only on devices that may control the run
   gallery({ systems }) { gallery.show(systems); }, // the same
   frame(next) { arrived = next; motion?.add(next); render(); },
-  detail({ detail: d }) { if (d.id === view.selected) { if (d.gone) putAway(false); detail.show(d); } }, // what became of it is worth showing
+  detail({ detail: d }) { if (d.id === view.selected) { if (d.gone) putAway(false); detail.show(d, frame.cfg.starMass); } }, // what became of it is worth showing
   export({ t, run }) {
     const link = document.createElement('a');
     link.href = URL.createObjectURL(new Blob([JSON.stringify(run)], { type: 'application/json' }));
-    link.download = `solar-sim-${Math.round(t)}yr.json`; link.click(); URL.revokeObjectURL(link.href);
+    link.download = `solar-sim-orbit-${orbitNumber(t, run.cfg.starMass).replaceAll(',', '')}.json`; link.click(); URL.revokeObjectURL(link.href);
   },
   error({ message }) { status(message); },
 });
@@ -81,11 +82,11 @@ function bringOldPresets() {
 // The slider has a step for each of STEPS, and one more at the end: as fast as the computer can.
 let steps = STEPS.length; // how many of them this computer can keep up with
 function showSlider(f) {
-  const slider = $('speed');
+  const slider = $('speed'), [fastest, speed] = [f.fastest, f.speed].map(years => toOrbits(years, f.cfg.starMass));
   if (document.activeElement !== slider) { // not while someone is moving it
-    while (steps > 1 && STEPS[steps - 1] > f.fastest) steps--;
-    while (steps < STEPS.length && STEPS[steps] < 0.8 * f.fastest) steps++; // with a margin, so that a step does not come and go
-    const nearest = STEPS.findLastIndex(v => v <= 1.2 * f.speed);
+    while (steps > 1 && STEPS[steps - 1] > fastest) steps--;
+    while (steps < STEPS.length && STEPS[steps] < 0.8 * fastest) steps++; // with a margin, so that a step does not come and go
+    const nearest = STEPS.findLastIndex(v => v <= 1.2 * speed);
     slider.max = steps; slider.value = Math.min(steps, Math.max(0, f.speed >= FULL_SPEED ? steps : nearest));
   }
   slider.disabled = f.pace !== null;
@@ -170,7 +171,7 @@ function showPreset(cfg, id = [...Object.keys(ownPresets).map(name => `my:${name
   const c = complete(cfg), random = id === RANDOM;
   $('preset').value = id; $('deletePreset').hidden = !id.startsWith('my:');
   for (const k of DRAWN) $(k).disabled = random;
-  $('summary').textContent = [random && 'A star and a disk drawn from the spread that astronomers measured, so every run is another kind of system', `${c.n.toLocaleString('en')} bodies`, c.sizeRange === 1 ? 'all equal' : c.sizeRange !== SETTINGS.sizeRange.default && `the biggest ${tidy(c.sizeRange).toLocaleString('en')}x as heavy as the smallest`, c.giantWidth !== SETTINGS.giantWidth.default && `giants ${tidy(c.giantWidth)}x too wide`, c.realSizeFrom && `real size from year ${c.realSizeFrom.toLocaleString('en')}`, c.dragStrength !== 1 && `gas drag x ${tidy(c.dragStrength)}`, c.pieces !== SETTINGS.pieces.default && (c.pieces ? `up to ${c.pieces} pieces per hit` : 'bodies never break'), c.gasPull !== SETTINGS.gasPull.default && (c.gasPull ? `pull of the gas x ${tidy(c.gasPull)}` : 'gas without gravity'),
+  $('summary').textContent = [random && 'A star and a disk drawn from the spread that astronomers measured, so every run is another kind of system', `${c.n.toLocaleString('en')} bodies`, c.sizeRange === 1 ? 'all equal' : c.sizeRange !== SETTINGS.sizeRange.default && `the biggest ${tidy(c.sizeRange).toLocaleString('en')}x as heavy as the smallest`, c.giantWidth !== SETTINGS.giantWidth.default && `giants ${tidy(c.giantWidth)}x too wide`, c.realSizeFrom && `real size from orbit ${c.realSizeFrom.toLocaleString('en')}`, c.dragStrength !== 1 && `gas drag x ${tidy(c.dragStrength)}`, c.pieces !== SETTINGS.pieces.default && (c.pieces ? `up to ${c.pieces} pieces per hit` : 'bodies never break'), c.gasPull !== SETTINGS.gasPull.default && (c.gasPull ? `pull of the gas x ${tidy(c.gasPull)}` : 'gas without gravity'),
     c.pullsFrom && `below ${num(millionths(c.pullsFrom, c.starMass))} they ignore each other`,
     ...(random ? [] : [`solids of ${num(millionths(c.diskMass, c.starMass))} millionths of the star`, `out to ${num(cfg.rOut ?? SETTINGS.rOut.default)} AU`, c.diskSlope !== SETTINGS.diskSlope.default && `packed towards the star: ${tidy(c.diskSlope)}`, c.starMass !== 1 && `star of ${num(c.starMass)} x the usual mass`, `seed ${c.seed}`]), c.radiusInflation !== SETTINGS.radiusInflation.default && `slower growth (bodies ${tidy(c.radiusInflation)}x too wide)`].filter(Boolean).join(', ');
 }
@@ -204,7 +205,7 @@ $('restart').onclick = () => {
 
 // ---- controls of the run ----
 $('play').onclick = () => { if (arrived) engine.send({ type: 'play', value: !arrived.playing }); };
-$('speed').oninput = e => engine.send({ type: 'speed', value: +e.target.value === steps ? FULL_SPEED : STEPS[e.target.value] });
+$('speed').oninput = e => engine.send({ type: 'speed', value: +e.target.value === steps ? FULL_SPEED : toYears(STEPS[e.target.value], frame.cfg.starMass) });
 $('speed').onchange = e => setTimeout(() => e.target.blur(), 1000); // so that it shows changes made elsewhere again, once the engine has answered
 $('auto').onchange = e => engine.send({ type: 'auto', value: e.target.checked });
 $('export').onclick = () => engine.send({ type: 'export' });
