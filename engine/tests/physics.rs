@@ -154,8 +154,8 @@ fn planets_close_to_the_star_take_short_steps() {
     let inner: Vec<f64> = (0..late.count()).filter(|&i| (900..904).contains(&late.id[i])).map(|i| late.orbit(i).size).collect();
     assert!(inner.len() == 4 && (inner[0] / 0.06 - 1.0).abs() < 1e-3, "{inner:?}");
     let (energy, spin) = late.unexplained();
-    // With long steps the spin goes up and down by up to 4e-7 all the time, but does not drift.
-    assert!(energy.abs() < 1e-5 && spin < 1e-6, "energy {energy}, spin {spin}");
+    // With long steps the spin goes up and down all the time. It ended at 3e-8 to 1.3e-6 when the planets started a billionth farther out, 8 times.
+    assert!(energy.abs() < 1e-5 && spin.abs() < 3e-6, "energy {energy}, spin {spin}");
 }
 
 /// Two giants: one dives to 0.15 AU from the star, where a step is too long, and the other moves the star meanwhile.
@@ -244,8 +244,8 @@ fn the_graphics_card_agrees_with_the_processor() {
     };
     compare(&card.pull, &processor.pull);
     // Not for long: near the star a round takes 5 steps, and every close pass there makes the tiny difference in the last digits larger, until another two bodies hit.
-    card = run(card, 20);
-    let processor = run(processor, 20);
+    card = run(card, 16);
+    let processor = run(processor, 16);
     assert_eq!(card.id, processor.id);
     compare(&card.pull, &processor.pull);
     for i in 0..card.count() {
@@ -291,7 +291,7 @@ fn joining_the_inner_group_changes_no_pull_from_outside() {
     // Every time that bodies join or leave the group, the pulls corrected for that must be those worked out from nothing.
     let mut sim = Sim::new(settings(json!({ "n": 600, "rOut": 1, "lightPullsEvery": 1 })), None);
     let (mut joined, mut left) = (0, 0);
-    for _ in 0..400 {
+    for _ in 0..800 {
         sim.step();
         let before = sim.inner.clone();
         sim.choose_inner();

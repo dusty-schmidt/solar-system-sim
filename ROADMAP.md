@@ -3,7 +3,7 @@ Version 1.0 (2026-12-24) was an engine in Rust with gravity on the graphics card
 
 Since then: slower growth on request (1.3), control from a phone (1.4), one kind of body of all sizes (1.5), giants near their real size (1.6), moons (1.7), bodies that break (1.9), the pull of the gas (1.11),
 giants that set their own size (1.14), a port for watching only (1.18), planets that look like what they are (1.20), a fast late stage (1.21), metal cores, air and climate (1.22 to 1.25),
-drag and gas from published formulas (1.26), random systems as measured (1.27), planets close to the star (1.30) smooth runs with up to 50,000 bodies (1.30.5) coarser steps until the first heavy planet (1.31), a gallery of finished systems (1.32), real sizes at the end on request (1.33), planets that turn as the hits left them (1.34), moons from big impacts (1.35) and gas that can be seen (1.37). Next:
+drag and gas from published formulas (1.26), random systems as measured (1.27), planets close to the star (1.30) smooth runs with up to 50,000 bodies (1.30.5) coarser steps until the first heavy planet (1.31), a gallery of finished systems (1.32), real sizes at the end on request (1.33), planets that turn as the hits left them (1.34), moons from big impacts (1.35), gas that can be seen (1.37) and systems that differ in what they are made of (1.38). Next:
 
 1. Kuiper belt: small bodies beyond the outer planets, with sensible starting orbits and a view that suits them.
 2. An asteroid belt that a giant keeps from becoming a planet. It takes bodies nearer their real size and more years (results/NOTES.md), so either much more speed,

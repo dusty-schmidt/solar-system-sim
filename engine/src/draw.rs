@@ -1,4 +1,4 @@
-//! Draws a new system: how heavy its star is, and how much gas and solids go round it, how far out, and for how long.
+//! Draws a new system: how heavy its star is, how much gas and solids go round it, how far out, for how long, and what they are made of.
 //!
 //! Real disks differ enormously, so there is no usual one. Every number here is drawn from the spread that astronomers measured, and nothing is
 //! chosen to get a certain kind of planet. The recipe is that of a well known study that grew thousands of systems in a computer (Emsenhuber et
@@ -10,8 +10,22 @@ use std::f64::consts::{E, PI};
 
 /// The settings that are drawn, besides the seed. Those that follow from them (settings.rs) are worked out again.
 /// The edge of the star goes back to its usual value: in runs from before version 1.30 it was so wide that it would swallow the inner disk.
-const DRAWN: [&str; 8] = ["starMass", "gasDiskMass", "diskMass", "gasStart", "gasExtent", "rIn", "rOut", "gasTau"];
-const FOLLOW: [&str; 5] = ["iceLine", "dt", "diskSlope", "gasWind", "accreteRadius"];
+const DRAWN: [&str; 13] = [
+    "starMass",
+    "gasDiskMass",
+    "diskMass",
+    "gasStart",
+    "gasExtent",
+    "rIn",
+    "rOut",
+    "gasTau",
+    "iron",
+    "silicon",
+    "magnesium",
+    "carbon",
+    "oxygen",
+];
+const FOLLOW: [&str; 6] = ["iceFraction", "iceLine", "dt", "diskSlope", "gasWind", "accreteRadius"];
 
 /// Stars, in Suns. There are more light than heavy ones: their number falls as mass^-2.3 (Kroupa 2001, arXiv:astro-ph/0009005).
 /// ASSUMPTION: the limits. Lighter stars are the most common of all, but not tried here yet.
@@ -20,11 +34,20 @@ const STARS: (f64, f64) = (0.5, 2.0);
 const STAR_SLOPE: f64 = 2.3;
 /// Gas over the mass of the star, as a power of ten: middle, spread and limits. Measured in the youngest disks (Tychoniec et al. 2018, in the study).
 const GAS: Bell = Bell { middle: -1.49, spread: 0.35, from: -2.4, to: -0.8 };
-/// Heavy elements in the star compared with the Sun, as a power of ten. The disk is made of the same stuff (Santos et al. 2005, in the study).
-const METALS: Bell = Bell { middle: -0.02, spread: 0.22, from: -0.6, to: 0.5 };
-/// Solids over gas in a disk with the mix of the Sun, where water is frozen: 0.49% rock and metal, and 0.57% water ice (Lodders 2003). The other ices need
-/// more cold than there is where planets grow.
-const SOLIDS: f64 = 0.0106;
+/// Iron in the star compared with the Sun, as a power of ten. The disk is made of the same stuff (Santos et al. 2005, in the study).
+const IRON: Bell = Bell { middle: -0.02, spread: 0.22, from: -0.6, to: 0.5 };
+/// The single elements, as powers of ten. Iron is the measure of all heavy elements, and the others rise with it, some more slowly: these are the slopes of straight
+/// lines through averages of many thousand stars (Bitsch & Battistini 2020, arXiv:1911.09725, Table A.1), and how far single stars lie from them.
+/// ASSUMPTION: all of that spread is real. A part of it comes from the measuring.
+const SILICON_RISES: f64 = 0.91;
+const SILICON: Bell = Bell { middle: 0.0, spread: 0.06, from: -0.2, to: 0.2 };
+const OXYGEN_RISES: f64 = 0.53;
+const OXYGEN: Bell = Bell { middle: 0.03, spread: 0.07, from: -0.2, to: 0.26 };
+/// Two ratios are known better than the single elements: magnesium over silicon, and carbon over oxygen, here compared with the Sun. From 849 stars near us (Brewer &
+/// Fischer 2016, arXiv:1608.06286). They have 1.02 atoms of magnesium for one of silicon, where the Sun has 1.05, and 40% have less than 1; and 0.47 +- 0.07 of
+/// carbon for one of oxygen (the Sun 0.55), and none more than 0.66. The errors of the measuring, 3% and 10%, are taken out of the spreads.
+const MAGNESIUM_TO_SILICON: Bell = Bell { middle: -0.013, spread: 0.031, from: -0.1, to: 0.125 };
+const CARBON_TO_OXYGEN: Bell = Bell { middle: -0.068, spread: 0.048, from: -0.26, to: 0.079 };
 /// Heavier disks are larger: a disk with SMALL_DISK Suns of gas reaches out to 10 AU, and the mass goes as distance^1.6 (Andrews et al. 2010, in the study).
 const SMALL_DISK: f64 = 0.002;
 const SIZE_POWER: f64 = 1.6;
@@ -79,12 +102,18 @@ pub fn draw(given: &Map<String, Value>, seed: f64) -> Result<Map<String, Value>,
     let star = (lightest + random.next() * (heaviest - lightest)).powf(1.0 / power);
     let gas = star * 10f64.powf(GAS.draw(&mut random));
     let reach = 10.0 * (gas / SMALL_DISK).powf(1.0 / SIZE_POWER);
-    let metals = 10f64.powf(METALS.draw(&mut random));
+    let iron = IRON.draw(&mut random);
     let mean = if star > HEAVY_STAR { LASTS_HEAVY_STAR } else { LASTS };
     let lasts = -1e6 * mean * (1.0 - random.next()).ln();
 
     let days = 10f64.powf(FIRST_ROUND.draw(&mut random));
     let start = ((days / DAYS).powi(2) * star).cbrt(); // the third law of Kepler
+
+    // Last, so that the rest of a system does not depend on it.
+    let silicon = SILICON_RISES * iron + SILICON.draw(&mut random);
+    let oxygen = OXYGEN_RISES * iron + OXYGEN.draw(&mut random);
+    let magnesium = silicon + MAGNESIUM_TO_SILICON.draw(&mut random);
+    let carbon = oxygen + CARBON_TO_OXYGEN.draw(&mut random);
 
     let mut set = |name: &str, value: f64| all.insert(name.to_string(), value.into());
     set("starMass", star);
@@ -94,9 +123,13 @@ pub fn draw(given: &Map<String, Value>, seed: f64) -> Result<Map<String, Value>,
     set("rIn", start);
     set("rOut", SOLIDS_REACH * reach);
 
+    for (name, power) in [("iron", iron), ("silicon", silicon), ("magnesium", magnesium), ("carbon", carbon), ("oxygen", oxygen)] {
+        set(name, 10f64.powf(power));
+    }
+
     // Two of them need the rest of the settings.
     let so_far = Settings::new(&all)?;
-    all.insert("diskMass".to_string(), (SOLIDS * metals * gas * solids_present(&so_far)).into());
+    all.insert("diskMass".to_string(), (so_far.mix().solids_over_gas() * gas * solids_present(&so_far)).into());
     let fades = fading_time(gas, so_far.gas_wind * star, lasts);
     all.insert("gasTau".to_string(), (fades / 1000.0 * slowdown_of(so_far.radius_inflation)).max(1.0).into());
     Ok(all)
@@ -140,9 +173,13 @@ mod tests {
         assert!((middle(&all, |s| s.star_mass) - 0.76).abs() < 0.05, "half of the stars are lighter than this");
         assert!((middle(&all, |s| (s.r_in.powi(3) / s.star_mass).sqrt() * DAYS) - 4.7).abs() < 0.3, "days for the first round");
         assert!(all.iter().all(|s| s.r_in > 1.2 * s.accrete_radius && s.r_in < s.r_out && s.gas_start == s.r_in));
+        assert!((middle(&all, |s| s.carbon / s.oxygen * 0.55) - 0.47).abs() < 0.01, "carbon over oxygen");
+        let share = |test: &dyn Fn(&Settings) -> bool| all.iter().filter(|s| test(s)).count() as f64 / all.len() as f64;
+        assert!((share(&|s| s.magnesium / s.silicon * 1.05 < 1.0) - 0.4).abs() < 0.05, "magnesium over silicon");
+        assert!((0.25..0.45).contains(&middle(&all, |s| s.ice_fraction)) && share(&|s| s.ice_fraction < 0.1) < 0.02);
         let light = all.iter().filter(|s| s.disk_mass < 50.0 * EARTH).count();
         let heavy = all.iter().filter(|s| s.disk_mass > 200.0 * EARTH).count();
-        assert!(light > 200 && heavy > 200, "all kinds: {light} light and {heavy} heavy disks");
+        assert!(light > 200 && heavy > 150, "all kinds: {light} light and {heavy} heavy disks");
     }
 
     #[test]

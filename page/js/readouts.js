@@ -1,4 +1,5 @@
 // Everything that is written on the page about the run: the few lines that float over the sky, and "All numbers" in the menu.
+import { elementLines, makeup } from './makeup.js';
 import { orbitNumber, toOrbits } from './clock.js';
 import { SETTINGS, millionths, num } from './settings.js';
 
@@ -34,7 +35,7 @@ function showNow(f) {
   $('counts').textContent = [count(f.n, 'body', 'bodies'), planets > 0 && count(planets, 'planet'), moons > 0 && count(moons, 'moon')]
     .filter(Boolean).map(part => part.replaceAll(' ', '\u00a0')).join('\u00a0\u00b7 '); // lines break only between the parts
   // Takes the place of the speed where that is hidden: in full screen, on phones, and on devices that only watch.
-  $('caption').textContent = [f.pace !== null && `cycle ${f.cycle}`, f.cfg.starMass !== 1 && `star of ${+f.cfg.starMass.toPrecision(2)} x the usual mass`,
+  $('caption').textContent = [f.pace !== null && `cycle ${f.cycle}`, f.cfg.starMass !== 1 && `star of ${+f.cfg.starMass.toPrecision(2)} x the usual mass`, makeup(f.cfg),
     !f.playing ? 'paused' : `${amount(toOrbits(f.actual, f.cfg.starMass), 'orbit')} / s`].filter(Boolean).join('  \u00b7  ');
 }
 
@@ -72,6 +73,7 @@ function showNumbers(f, drawn) {
     'What became of them': [['merged', d.mergers], ['bounced off', d.hitRuns], ['broke', d.broken], ['fell into the star', d.accreted], ['flung out', d.flung]],
     'Mass, in millionths of the star': [['star (1 = usual)', d.starMass.toFixed(6)], ['solids at the start', `${mass(f.cfg.diskMass)} (usual ${num(millionths(SETTINGS.diskMass.default, 1))})`], ['all bodies', mass(d.diskMass)], ['heaviest body', mass(d.largest)], ['ice in them', `${(100 * d.iceMass / d.diskMass).toFixed(1)}%`], ['gas in them', mass(d.gasMass)],
       ['gas around the star', mass(d.gasLeft)], ['it fades in about', amount(toOrbits(f.cfg.gasTau, f.cfg.starMass), 'orbit')]],
+    'What it is made of (1 = usual)': elementLines(f.cfg),
     'The computing': [['energy error', error(d.dE)], ['spin error', error(d.dL)], ['gravity by', d.gravity], ...(drawn ? [['drawn', drawn]] : [])],
   };
   $('numbers').replaceChildren(...Object.entries(groups).flatMap(([title, lines]) => {

@@ -1,8 +1,10 @@
 //! Everything the page shows about one body, worked out from its state and its history. Masses are in millionths of the star's mass.
 use crate::disk::outer_end;
+use crate::giant_gas::molecules;
 use crate::history::{Birth, Break, Change};
 use crate::impact_moons::ImpactMoon;
 use crate::materials::*;
+use crate::mix::Mix;
 use crate::settings::*;
 use crate::sim::Sim;
 use crate::vectors::*;
@@ -155,7 +157,7 @@ impl Sim {
         let orbit = self.orbit(around_star);
         let bound = orbit.size > 0.0;
         let (temperature, surface) = self.surface_in_words(i);
-        let (materials, elements) = shares(mass, &self.matter[i]);
+        let (materials, elements) = shares(&s.mix(), mass, &self.matter[i]);
         let turning = match self.turning(i) {
             Ok(turning) => json!({ "days": turning.days, "tilt": turning.tilt, "locked": turning.locked }),
             Err(why) => json!({ "unknown": why }),
@@ -169,6 +171,9 @@ impl Sim {
             "turning": turning, "moonOf": moon_of, "moons": moons,
             "layers": self.matter[i].layer_ends(mass).into_iter().map(|(kind, end)| json!({ "kind": kind, "end": end })).collect::<Vec<_>>(),
             "air": self.can_have_air(i).then(|| self.air_above(i)),
+            "gases": (!self.has_ground(i)).then(|| {
+                molecules(&self.matter[i], temperature).into_iter().map(|(name, share)| json!({ "name": name, "share": share })).collect::<Vec<_>>()
+            }),
             "materials": materials, "elements": elements,
             "temperature": temperature, "surface": surface, "heat": self.glow(i),
             "born": born, "zones": zones.map(|_| (0..ZONES).map(zone_list).collect::<Vec<_>>()),
@@ -234,15 +239,16 @@ impl Sim {
 }
 
 /// Which part of the mass is each material, and each element. The elements are sorted, most common first.
-fn shares(mass: f64, matter: &Matter) -> (Vec<Value>, Vec<Value>) {
+fn shares(mix: &Mix, mass: f64, matter: &Matter) -> (Vec<Value>, Vec<Value>) {
     let amounts = all_materials(mass, matter);
-    let materials = MATERIALS
+    let materials = materials(mix)
         .iter()
         .zip(amounts)
         .filter(|(_, amount)| amount / mass > TRACE)
         .map(|(m, amount)| json!({ "key": m.key, "label": m.label, "group": m.kind, "share": amount / mass }))
         .collect();
-    let mut elements: Vec<(&str, f64)> = ELEMENTS.iter().map(|e| e.0).zip(all_elements(mass, matter)).filter(|e| e.1 > TRACE).collect();
+    let mut elements: Vec<(&str, f64)> =
+        ELEMENTS.iter().map(|e| e.0).zip(all_elements(mix, mass, matter)).filter(|e| e.1 > TRACE).collect();
     elements.sort_by(|a, b| b.1.total_cmp(&a.1));
     (materials, elements.into_iter().map(|(key, share)| json!({ "key": key, "share": share })).collect())
 }

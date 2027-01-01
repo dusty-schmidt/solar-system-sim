@@ -20,7 +20,7 @@ pub struct Air {
 
 /// Of the carbon of a body this much can come out as gas, with its oxygen counted. The rest sinks into the core or stays deep down. Chosen so that a planet
 /// like Venus gets the 92 bar that it has. (The Earth has about as much, in its limestone.)
-const COMES_OUT: f64 = 0.024;
+const COMES_OUT: f64 = 0.0198;
 /// Nitrogen and others that rain cannot wash out, as a part of the gases. Measured on Venus: 3.5% of its air, by number.
 const NITROGEN: f64 = 0.022;
 

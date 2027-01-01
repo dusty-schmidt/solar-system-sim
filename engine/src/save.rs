@@ -75,6 +75,10 @@ struct Lists {
     ice: Vec<f64>,
     #[serde(default)]
     gas: Vec<f64>,
+    #[serde(default, rename = "gasCarbon")]
+    gas_carbon: Vec<f64>,
+    #[serde(default, rename = "gasOxygen")]
+    gas_oxygen: Vec<f64>,
     metal: Vec<f64>,
     sulfide: Vec<f64>,
     oxides: Vec<f64>,
@@ -111,6 +115,8 @@ impl Lists {
             m: mass.to_vec(),
             ice: part(|m| m.ice),
             gas: part(|m| m.gas),
+            gas_carbon: part(|m| m.gas_carbon),
+            gas_oxygen: part(|m| m.gas_oxygen),
             metal: part(|m| m.metal),
             sulfide: part(|m| m.sulfide),
             oxides: part(|m| m.oxides),
@@ -130,6 +136,8 @@ impl Lists {
     fn complete(&mut self) -> bool {
         let n = self.m.len();
         self.gas.resize(n, 0.0); // older files leave it out
+        self.gas_carbon.resize(n, 0.0); // before version 1.38 all gas counted as hydrogen and helium
+        self.gas_oxygen.resize(n, 0.0);
         self.heat.resize(n, 0.0); // before version 1.20 it was not followed, so such a run goes on cold
         let all = [&self.x, &self.y, &self.z, &self.vx, &self.vy, &self.vz, &self.ice, &self.metal, &self.sulfide, &self.oxides];
         all.iter().chain(&[&self.organics, &self.co2, &self.co]).all(|list| list.len() == n)
@@ -139,6 +147,8 @@ impl Lists {
         let matter = Matter {
             ice: self.ice[i],
             gas: self.gas[i],
+            gas_carbon: self.gas_carbon[i],
+            gas_oxygen: self.gas_oxygen[i],
             metal: self.metal[i],
             sulfide: self.sulfide[i],
             oxides: self.oxides[i],

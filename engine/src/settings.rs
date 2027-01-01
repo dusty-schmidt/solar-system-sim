@@ -2,6 +2,7 @@
 //! same file. Change a default there and see what happens.
 //!
 //! Units everywhere: distance in AU (1 = Earth to Sun), mass in Suns, time in years.
+use crate::mix::Mix;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::f64::consts::PI;
@@ -58,6 +59,11 @@ pub struct Settings {
     pub blur: f64,
     pub ice_line: f64,
     pub ice_fraction: f64,
+    pub iron: f64,
+    pub silicon: f64,
+    pub magnesium: f64,
+    pub carbon: f64,
+    pub oxygen: f64,
     pub gas_accretion: bool,
     pub gas_disk_mass: f64,
     pub gas_start: f64,
@@ -103,7 +109,15 @@ impl Settings {
         };
         let star = number("starMass");
         let (inflation, slower) = (number("radiusInflation"), slowdown_of(number("radiusInflation")));
+        let mix = Mix {
+            iron: number("iron"),
+            silicon: number("silicon"),
+            magnesium: number("magnesium"),
+            carbon: number("carbon"),
+            oxygen: number("oxygen"),
+        };
         let follow = [
+            ("iceFraction", within_limits("iceFraction", mix.ice_fraction())),
             ("gasDiskMass", within_limits("gasDiskMass", GAS_TO_SOLIDS * number("diskMass"))),
             // While planets form, the gas that falls onto the star is what warms the disk, more than starlight does, and it goes as the mass of the star
             // (Kennedy & Kenyon 2008, arXiv:0710.1065, section 6.1).
