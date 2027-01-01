@@ -139,7 +139,10 @@ impl Sim {
     }
 
     fn larger_first(&self, i: usize, j: usize) -> (usize, usize) {
-        if self.mass[i] >= self.mass[j] { (i, j) } else { (j, i) }
+        // Pieces of one hit are equally heavy but for the last digits, and those depend on the computer. Then the older one counts as the larger.
+        let alike = (self.mass[i] / self.mass[j] - 1.0).abs() < 1e-5;
+        let i_first = if alike { self.id[i] < self.id[j] } else { self.mass[i] > self.mass[j] };
+        if i_first { (i, j) } else { (j, i) }
     }
 
     /// Slow hits merge. Fast grazing ones bounce, and the smaller body may break. Other fast ones merge into what is left, and the rest flies off
