@@ -133,6 +133,7 @@ And back: a button sends a short message such as `{ "type": "play", "value": tru
 | `main.js` | the controls, and the wiring between the others |
 | `engine.js` | the connection; unpacks the pictures |
 | `readouts.js` | every number and line of text about the run |
+| `clock.js` | counts time in orbits instead of years, and why |
 | `settings.js` | the settings with a box on the page, and the built-in presets |
 | `camera.js`, `renderer.js` | from AU to pixels and back; the drawing |
 | `star.js` | how large the star is drawn, and how the bodies near it are moved outwards on the screen to make room |
