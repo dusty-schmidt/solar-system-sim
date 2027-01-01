@@ -78,7 +78,7 @@ This prints the link to share. **Never point Funnel at 8765**, the port for your
 
 ## Things to try
 
-Open the **Menu** and press **Start this run**, then **Play**. Every new run is **A random system**: its star and its disk are drawn from the spread that astronomers measured,
+Open the **Menu** and press **Start this run**, then **Play**. Every new run is **A random system**: its star, its disk and the elements they are made of are drawn from the spread that astronomers measured,
 so you don't know what will grow. **This system again** repeats the one you see, and there are presets for certain kinds. To make your own, open **Change settings**, set what you want,
 type a name and press **Save preset**. Your presets come right after those two. Saving under the same name replaces one.
 

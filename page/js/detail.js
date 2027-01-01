@@ -94,11 +94,13 @@ function moons(d) {
     ${d.moons.filter(m => m.id === null).map(m => `<p>Debris of a big impact in year ${year(m.made)} became this moon. Its mass is part of that of the planet, and tides change its distance.</p>`).join('')}
     <p class="note">The planet and the moons are drawn far larger than they are.</p>`;
 }
+const gasTable = gases => `<table>${[...gases].sort((a, b) => b.share - a.share).map(g => `<tr><td>${g.name}</td><td>${pct(g.share)}</td></tr>`).join('')}</table>`;
 function air(d) {
+  if (d.gases) return `<h4>Its gases</h4>${gasTable(d.gases)}<p class="note">Counted in molecules. They depend on what the disk was made of, where the planet took them in and how warm it is. Where it is cold, water is hidden below the clouds.</p>`;
   if (!d.air) return '';
   if (d.air.bars < 1e-6) return '<h4>Air</h4><p>None.</p>';
   return `<h4>Air</h4><p>Presses on the ground with ${num(d.air.bars)} bar.</p>
-    <table>${[...d.air.gases].sort((a, b) => b.share - a.share).map(g => `<tr><td>${g.name}</td><td>${pct(g.share)}</td></tr>`).join('')}</table>`;
+    ${gasTable(d.air.gases)}`;
 }
 // A cut through the middle. The layers are drawn from the outside in, each on top of the one before.
 function inside(d) {

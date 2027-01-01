@@ -291,7 +291,7 @@ fn joining_the_inner_group_changes_no_pull_from_outside() {
     // Every time that bodies join or leave the group, the pulls corrected for that must be those worked out from nothing.
     let mut sim = Sim::new(settings(json!({ "n": 600, "rOut": 1, "lightPullsEvery": 1 })), None);
     let (mut joined, mut left) = (0, 0);
-    for _ in 0..400 {
+    for _ in 0..800 {
         sim.step();
         let before = sim.inner.clone();
         sim.choose_inner();

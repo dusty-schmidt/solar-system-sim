@@ -20,7 +20,7 @@ The rule (owner, 2026-12-27): what appears comes from real physics, and what can
 | | what | which |
 |---|---|---|
 | Physics | follows from a law or a published formula, with nothing to choose | gravity, orbits, when bodies merge, bounce or break, gas drag, the waves and the pull of the gas, how giants grow, the gas around giants and the moons it catches, how fast hits set planets turning, how heavy the debris of a big impact is and how tides move the moon it becomes |
-| Measured | a starting value taken from real disks, planets or meteorites | how much gas and solids there are and how they are spread, how warm the gas is, how long it lasts, how close to the star it begins, the wind, the sizes of the first bodies, the density of rock |
+| Measured | a starting value taken from real disks, planets or meteorites | how much gas and solids there are and how they are spread, which elements they are made of, how warm the gas is, how long it lasts, how close to the star it begins, the wind, the sizes of the first bodies, the density of rock |
 | Shortcut | not real, there because no computer could do it otherwise | the growth speed-up (bodies 50 times too wide, and all the gas does except gravity 1,000 times faster), at most 12 pieces per hit, a few thousand bodies that start as heavy as moons, 0.01 AU as the edge of the star (the Sun is half as wide), the early and late stages |
 | Guess | no good source for the exact number | `blur`, how strongly the gas is stirred (0.001; disks have 0.0001 to 0.01), how gradually giants get narrower, the first small wobbles of the orbits, ice and rock equally dense, how much tides brake (`Q`), which part of the debris of an impact becomes a moon |
 
@@ -227,7 +227,7 @@ Metal in the middle, rock around it, then water and ice, then gas. A record as w
 Code: [air.rs](engine/src/air.rs)
 
 Bookkeeping only: it never changes the motion. Followed for planets with ground to stand on. Everything is sped up as much as growth is.
-- Where it comes from: carbon in the rock. When rock melts it lets go of nearly all its gas (60 to 99% in Elkins-Tanton 2011, arXiv:1011.2710); here all of it. ASSUMPTION: 2.4% of the carbon of a planet can come out; that gives a planet
+- Where it comes from: carbon in the rock. When rock melts it lets go of nearly all its gas (60 to 99% in Elkins-Tanton 2011, arXiv:1011.2710); here all of it. ASSUMPTION: 2% of the carbon of a planet can come out; that gives a planet
   like Venus its 92 bar. 2.2% of the gas by weight is nitrogen, as measured on Venus. Left out: gas that comes out of volcanoes after the planet has hardened, and hydrogen caught from the disk by planets without a gas envelope.
 - What carries it off: light that is too violet to see. The young Sun gave 1.6e30 erg per second of it for 100 million years, then less, as age^-1.24, and a fifth of the energy goes into lifting gas (Zahnle & Catling 2017,
   arXiv:1702.03386). That works only on planets on the wrong side of a line: light = a constant times (escape speed)^4, found in the same paper from all known bodies with and without air. Here the line runs through Mars.
@@ -322,32 +322,34 @@ published study which grew thousands of systems in a computer (Emsenhuber et al.
 |---|---|---|
 | star | number falls as mass^-2.3, from 0.5 to 2 Suns; half are lighter than 0.76 | Kroupa 2001 |
 | gas | half of the disks have more than 3.2% of the star's mass; two thirds lie between 1.4 and 7%, all between 0.4 and 16% | the youngest disks, Tychoniec et al. 2018 |
-| solids | 0.49% of the gas as rock and metal, and 0.57% as water ice where it freezes (Lodders 2003), times how rich the star is in heavy elements (two thirds between 0.6 and 1.6 times the Sun). Ice that is vapour is left out | Santos et al. 2005 |
+| elements | iron first: two thirds of the stars have between 0.6 and 1.6 times as much as the Sun. Silicon, magnesium, carbon and oxygen rise with it, oxygen only half as steeply, and each star is a little off that line | Santos et al. 2005 (iron), Bitsch & Battistini 2020 (arXiv:1911.09725), Brewer & Fischer 2016 (arXiv:1608.06286) |
+| solids | follow from the elements (see [Materials](#materials)): for the mix of the Sun 0.51% of the gas as rock and metal, and 0.25% as water ice where it freezes. Ice that is vapour is left out | Lodders 2003, Oberg et al. 2011 |
 | size | the gas reaches 10 AU x (gas / 0.002 Suns)^0.625, the solids half as far | Andrews et al. 2010, Ansdell et al. 2018 |
 | where the disk begins | where one round takes as long as the young star needs to turn once, because its magnetism holds the gas off there: 4.7 days in the middle, 0.055 AU around a Sun; two thirds lie between 2.3 and 9.6 days | Venuti et al. 2017 |
 | how long the gas lasts | like radioactive atoms: 2.5 million years on average, 1.2 for stars above 1.3 Suns | Mamajek 2009 |
 
 - A disk counts as gone when it loses no more gas than the wind takes. From that follows how fast the gas has to fade (`gasTau`). The wind empties a very light disk sooner than some of the drawn lifetimes, and then the wind decides.
 - ASSUMPTION: the limits for stars. Lighter ones are the most common of all, but not tried here yet. Heavier ones are rare.
-- Until version 1.28 the solids were 1.49% of the gas, half of it ice. That also counted methane and ammonia ice, which need far more cold, and so gave 1.5 times too much rock and 1.4 times too many solids in all. Adding up the atoms in
-  engine/src/materials.rs gives 0.50% rock, and 0.57% water if all other oxygen is in water. Real bodies far out seem less icy than that: Pluto is about a third ice (McKinnon et al. 2017), and about 40% of the oxygen between the stars
-  has not been found (Öberg & Bergin 2021, arXiv:2010.03529). So the ice may be too much, the rock is not.
+- What the elements change: two thirds of the drawn disks are 29 to 50% ice far out, and in two thirds 29 to 35% of the rock near the star is metal. Solids are 0.6 to 1.2% of the gas. Middle values: 40%, 32% and 0.8%. Most stars near us have less carbon for their oxygen than
+  the Sun, which leaves more for water. ASSUMPTIONS: all differences between stars in Bitsch & Battistini are real, though some come from the measuring, and the elements differ independently apart from these rules.
+- Until version 1.28 the solids were 1.49% of the gas, half of it ice, with methane and ammonia ice, which need far more cold. Until 1.37 they were 1.06%, and every system had the same mix, 54% ice far out: all oxygen that rock does not need was taken to be in water. But much of it is in carbon
+  monoxide and carbon dioxide. That leaves 33% ice for the mix of the Sun. Pluto is about a third ice (McKinnon et al. 2017). About 40% of the oxygen between the stars has not been found (Öberg & Bergin 2021, arXiv:2010.03529), so the ice may still be too much.
 - Uncertain: lifetimes (Pfalzner et al. 2022, arXiv:2210.02420, argue that most disks last more than 5 million years), and the mass of young disks, because dust that has already grown into larger bodies does not show.
 - How often giants come out of this: results/NOTES.md. `solar-engine survey` repeats the count.
 
 ## Where solids and gas begin
 Code: [disk.rs](engine/src/disk.rs), [settings.json](engine/settings.json)
 
-- These are the defaults, for the preset Light disk and for what a random system does not draw. The disk spans 0.055 to 12 AU, and its inner edge is where one round takes 4.7 days (see Drawing a new system). iceLine 2.7 AU; far beyond it bodies are 54% ice, as in the mix of the Sun (Lodders 2003), and that ice makes the solids 2.2 times as dense there.
-- None of these borders is a sharp line (engine/src/disk.rs). From 1.8 to 4 AU the ice climbs from 0 to 54% and the density to x2.2, halfway
+- These are the defaults, for the preset Light disk and for what a random system does not draw. The disk spans 0.055 to 12 AU, and its inner edge is where one round takes 4.7 days (see Drawing a new system). iceLine 2.7 AU; far beyond it bodies are 33% ice, which follows from the mix of the Sun (see Materials), and that ice makes the solids 1.5 times as dense there.
+- None of these borders is a sharp line (engine/src/disk.rs). From 1.8 to 4 AU the ice climbs from 0 to 33% and the density to x1.5, halfway
   at 2.7. The solids fade out between 8 and 18 AU, with half left at 12, and fade in from 0.055 to 0.08 AU. One setting, `blur` (1.5, an
   ASSUMPTION), sets how wide all of these are. The width is a guess, but that they are gradual is not: the snow line moved while the bodies
   formed (Oka et al. 2011, arXiv:1106.2682), kinds of asteroids are mixed across the belt (DeMeo & Carry 2014, arXiv:1408.2787), and disks
   seen around other stars fit a fading edge better than a cut-off one (Hughes et al. 2008, arXiv:0801.4763).
 - Solids: 30 Earth masses by default, close to the minimum-mass solar nebula out to 12 AU (about 29, from 7.1 and 30 g/cm^2
   at 1 AU, falling as r^-1.5; Hayashi 1981). The preset Gas giants has 240.
-- How steeply the solids per area fall with distance is `diskSlope`, 1.5 by default as in Hayashi 1981. Then 5.3 of the 30 Earth masses start inside 1.5 AU (2.5 of them inside 0.5), and 8.1 inside
-  the snow line; with 1, the default before version 1.13 and still that of the presets with gas giants, 1.9 (0.6) and 3.7. Before version 1.30 the disk began at 0.5 AU, and these numbers were smaller. The gas always falls as r^-1, because the simple rule for its pull needs that.
+- How steeply the solids per area fall with distance is `diskSlope`, 1.5 by default as in Hayashi 1981. Then 7.0 of the 30 Earth masses start inside 1.5 AU (3.3 of them inside 0.5), and 10.3 inside
+  the snow line; with 1, the default before version 1.13 and still that of the presets with gas giants, 2.6 (0.8) and 4.9. Until version 1.37 there was more ice far out, so these were smaller. Before version 1.30 the disk began at 0.5 AU. The gas always falls as r^-1, because the simple rule for its pull needs that.
 - Gas: 100 times the solids, spread as r^-1 out to 30 AU (gasExtent), decaying as exp(-t/gasTau), 3000 yr by default.
 - Star mass also moves the snow line, as mass^(2/3): 1.7 AU around half a Sun, 4.3 around two. While planets form, the gas falling onto the star warms the disk more than the starlight does, up to about 3 Suns, and that inflow goes as the mass of the
   star (Kennedy & Kenyon 2008, arXiv:0710.1065, section 6.1). Until version 1.28 it went as mass^2, which fits the light of grown-up stars: 0.7 and 10.8 AU. A heavier star also shortens the step, and disk mass sets the gas, unless
@@ -377,11 +379,16 @@ Code: [gas.rs](engine/src/gas.rs)
   - Until version 1.13 a fixed limit of 318 Earth masses did this, or the gas within reach if that was less. Older saved runs go on with the new rule.
 
 ## Materials
-Code: [materials.rs](engine/src/materials.rs)
+Code: [mix.rs](engine/src/mix.rs), [materials.rs](engine/src/materials.rs), [giant_gas.rs](engine/src/giant_gas.rs)
 
-- Bookkeeping only: it never changes the motion. Each body's rock and ice are split by the disk temperature where it
+- Bookkeeping only: what a body is made of never changes its motion. But the mix of the whole system decides how many solids there are and how they are spread. Each body's rock and ice are split by the disk temperature where it
   starts, T = 170 K x (snow line / distance)^(1/2) (Hayashi 1981). The snow line moves with the mass of the star (above).
-- Abundances: Lodders 2003 (rock, metal, gas) and Oberg et al. 2011, Table 1 (carbon, ices). Combining them is an assumption.
+- The mix: star, gas and solids come out of one cloud. Five elements differ from system to system: iron, silicon, magnesium, carbon and oxygen, each compared with the Sun (Lodders 2003). ASSUMPTION: nickel goes with iron, and sulfur, calcium and aluminium go with silicon.
+- Who gets which atom: sulfur takes iron and the rest of the iron is metal. Silicon, magnesium, calcium and aluminium take the oxygen they need to become rock. Of the carbon 25% is in solid grains, 12.5% in carbon dioxide and 62.5% in carbon monoxide
+  (Oberg et al. 2011, Table 1), and both gases take oxygen too. All oxygen that is left is in water. So a star with much carbon has dry planets, and one with much oxygen icy ones. Others find the same trend (Bitsch & Battistini 2020). ASSUMPTION: carbon is split like that everywhere.
+- The gas: hydrogen and helium everywhere, and whatever is not frozen at that distance: steam inside the snow line, and carbon dioxide and carbon monoxide much farther out. A planet takes in gas with the mix at its own place, so a giant tells by its carbon and oxygen where it grew (Oberg et al. 2011).
+  The page shows them as molecules: below 1,150 K carbon is in methane, above it in carbon monoxide (from Lodders & Fegley 2002, Icarus 155, 393, at 1 bar).
+  Left out: nitrogen and noble gases, because nobody has measured how they differ between many stars; grains that drift inwards and turn into gas there; and solids that dissolve in the gas of a giant. Real giants therefore have more of everything heavy in their gas: Jupiter about 3 times the Sun.
 - Carbon and sulfur: bodies near the star have far less of them than the dust between the stars, because the inner disk was much hotter at first, and what turned into gas there did not come back (Li et al. 2021,
   arXiv:2104.02702). Closest in, 3% of the carbon and 8% of the sulfur are left, which gives what the Earth has (Wang et al. 2018, arXiv:1708.08718); a test compares its six main elements. Farthest out all of it is there.
   ASSUMPTION: in between they rise together with the ice. The iron of the lost sulfide stays as metal, which counts as 11% nickel, so there is about 3% nickel instead of 2.

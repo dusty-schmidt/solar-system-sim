@@ -197,6 +197,8 @@ try {
   check(await main.js("[...document.querySelectorAll('#sizes tbody tr')].reduce((a, r) => a + Number(r.cells[1].textContent.replaceAll(',', '')), 0) === F.n && Math.abs([...document.querySelectorAll('#sizes tbody i')].reduce((a, i) => a + parseFloat(i.style.width), 0) - 100) < 0.01"), 'every body is in one of the sizes, and their shares of the mass add up');
   await main.press('menuButton'); await main.js("document.getElementById('numbersSection').open = true");
   check(await main.until("[...document.querySelectorAll('#numbers tr')].some(r => r.innerText.startsWith('merged') && Number(r.cells[1].innerText) === F.diag.mergers)"), 'all numbers are in the menu, also during a pause');
+  check(await main.js("['iron', 'silicon', 'magnesium', 'carbon', 'oxygen'].every(name => [...document.querySelectorAll('#numbers tr')].some(r => r.cells[0].innerText === name && Number(r.cells[1].innerText) > 0))"), 'and so is what the system is made of');
+  check(await main.js("import('/js/makeup.js').then(({ makeup }) => { const usual = { iron: 1, silicon: 1, magnesium: 1, carbon: 1, oxygen: 1, iceFraction: 0.33 }; return makeup(usual) === '' && makeup({ ...usual, iron: 2, iceFraction: 0.1 }) === 'large metal cores, little ice'; })"), 'an unusual mix is put into words');
 
   // Names appear only in the planets view.
   const named = `(() => { const names = document.getElementById('names'), copy = new OffscreenCanvas(names.width, names.height).getContext('2d');

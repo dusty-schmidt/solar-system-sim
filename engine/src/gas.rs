@@ -6,6 +6,7 @@
 //! arXiv:1907.02627).
 use crate::gas_pull::{STIRRING, gap, headwind};
 use crate::heat::FALLING_GAS;
+use crate::materials::gas_at;
 use crate::settings::*;
 use crate::sim::Sim;
 use crate::vectors::*;
@@ -80,7 +81,7 @@ impl Sim {
             let gas_velocity = self.gas_velocity(self.position[i], star_velocity);
             self.velocity[i] = along(self.velocity[i], more / (mass + more), subtract(gas_velocity, self.velocity[i]));
             self.mass[i] += more;
-            self.matter[i].gas += more;
+            self.matter[i] += gas_at(&self.settings, length(self.position[i]), more);
             self.mix_heat(i, more / (mass + more), FALLING_GAS);
             self.gas.taken += more;
             gained = along(subtract(gained, momentum), self.mass[i], self.velocity[i]);

@@ -141,8 +141,8 @@ mod tests {
         // With a slope of 1 only the ice and the edges are left to see.
         let (soft, sharp) = (settings(json!({ "diskSlope": 1 })), settings(json!({ "diskSlope": 1, "blur": 1 })));
         let step = |s: &Settings, at: f64| crowding(s, at, at + 0.3) / crowding(s, at - 0.3, at);
-        assert!(step(&sharp, 2.7) > 1.7, "twice as many solids from the snow line on");
-        assert!(step(&soft, 2.7) < 1.6, "{}", step(&soft, 2.7));
+        assert!(step(&sharp, 2.7) > 1.35, "half as many solids again from the snow line on");
+        assert!(step(&soft, 2.7) < 1.3, "{}", step(&soft, 2.7));
         assert!(crowding(&sharp, 12.0, 20.0) == 0.0);
         let half = crowding(&soft, 11.7, 12.3) / crowding(&soft, 6.0, 8.0);
         assert!((half - 0.5).abs() < 0.08, "at rOut half is left, not {half}");

@@ -98,7 +98,7 @@ impl Sim {
     fn torn_apart_within(&self, i: usize, moon: f64) -> f64 {
         let (planet, matter) = (self.mass[i], self.matter[i]);
         let core = planet - matter.layers(planet)[0];
-        let of_moon = Matter { metal: 0.0, sulfide: 0.0, gas: 0.0, ..matter }.part(moon / core);
+        let of_moon = Matter { metal: 0.0, sulfide: 0.0, gas: 0.0, gas_carbon: 0.0, gas_oxygen: 0.0, ..matter }.part(moon / core);
         let density = |ball: Ball| ball.mass / ball.radius.powi(3);
         let ball = self.ball(i);
         2.456 * ball.radius * (density(self.ball(i)) / density(Ball::new(moon, &of_moon))).cbrt()

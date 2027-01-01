@@ -82,10 +82,12 @@ Everything is in `engine/src/`. Start with `settings.rs` and `sim.rs`; the other
 | `climate.rs`, `climate_fits.rs` | how warm the ground gets with that air, and whether water is sea, ice or steam |
 | `spin.rs` | how fast planets turn and how their axis is tilted, from the hits they took |
 | `surface.rs` | heat, air and climate put together: what a planet looks like |
+| `mix.rs` | the elements that a system is made of, and how much rock and ice that gives |
+| `giant_gas.rs` | the gases of a giant |
 | `materials.rs`, `history.rs`, `biography.rs` | what bodies are made of, what happened to them, and both for one body as shown on the page |
 | `save.rs` | saving a run and loading it |
 | `gallery.rs` | the systems that were kept, each in a file of its own, and the list of them for the page |
-| `draw.rs` | draws the star and the disk of a new system from what astronomers measured |
+| `draw.rs` | draws the star, the disk and the elements of a new system from what astronomers measured |
 | `survey.rs` | grows many systems and counts their giants, to compare with real stars |
 | `show.rs` | keeps the run going at the chosen speed, and makes the pictures for the page |
 | `auto.rs` | auto mode: when planets will meet, the pace that follows from it, and when to start a new system |
@@ -133,6 +135,7 @@ And back: a button sends a short message such as `{ "type": "play", "value": tru
 | `main.js` | the controls, and the wiring between the others |
 | `engine.js` | the connection; unpacks the pictures |
 | `readouts.js` | every number and line of text about the run |
+| `makeup.js` | what the system is made of, in a few words |
 | `settings.js` | the settings with a box on the page, and the built-in presets |
 | `camera.js`, `renderer.js` | from AU to pixels and back; the drawing |
 | `star.js` | how large the star is drawn, and how the bodies near it are moved outwards on the screen to make room |

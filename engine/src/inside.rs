@@ -26,6 +26,8 @@ impl Matter {
         let (gas, ice, rock, metal) = (share_of(gas), share_of(ice), share_of(rock), share_of(metal));
         Matter {
             gas: gas * self.gas,
+            gas_carbon: gas * self.gas_carbon,
+            gas_oxygen: gas * self.gas_oxygen,
             ice: ice * self.ice,
             co2: ice * self.co2,
             co: ice * self.co,
